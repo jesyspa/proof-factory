@@ -1,7 +1,7 @@
 {
   "id": "Products",
   "title": "Products",
-  "intro": "Points and counters are values with named compartments, and a pair is a value with two. A function can take a pair, or take its two inputs one at a time.",
+  "intro": "Points and counters are values with named fields, and a pair is a value with two. A function can take a pair, or take its two inputs one at a time.",
   "needs": ["Machines"],
   "layers": false,
   "types": [
@@ -18,7 +18,7 @@
       "values": [{ "p": "Point.mk 3 5" }, { "p": "Point.mk 4 0" }],
       "start": "Point.x p + _",
       "solution": "Point.x p + Point.y p",
-      "leanNote": "Lean calls a type like `Point` a structure and its compartments fields. The blocks that read a field are projections, and `p.x` is short for `Point.x p`."
+      "leanNote": "Lean calls a type like `Point` a structure. The machines that read a field are projections, and `p.x` is short for `Point.x p`."
     },
     {
       "id": "step_right",
@@ -67,11 +67,11 @@
       "allows": { "constants": ["Counter.mk", "Counter.start", "Counter.step"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "start": "Counter.mk (Counter.step c (Counter.start c)) _",
       "solution": "Counter.mk (Counter.step c (Counter.start c)) (fun k => Counter.step c k)",
-      "outro": "A compartment gives back what was packed into it, whether that is a number or a function."
+      "outro": "A field gives back what was put into it, whether that is a number or a function."
     },
     {
       "id": "pack",
-      "title": "Pack a number and a flag",
+      "title": "Make a pair from a number and a Bool",
       "kind": "def",
       "statement": "(n : Nat) (b : Bool) : Nat × Bool",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -82,7 +82,7 @@
     },
     {
       "id": "copy",
-      "title": "Pack the same number twice",
+      "title": "Make a pair from the same number twice",
       "kind": "def",
       "statement": "(n : Nat) : Nat × Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -100,7 +100,7 @@
       "start": "match x with\n  | Prod.mk a b => _",
       "solution": "match x with\n  | Prod.mk a b => a",
       "values": [{ "x": "Prod.mk 3 5" }],
-      "outro": "An arm's wires can stay unused."
+      "outro": "A case’s wires can stay unused."
     },
     {
       "id": "sum_pair",
@@ -133,7 +133,7 @@
       "id": "curry",
       "title": "Turn a function on pairs into a two-step function",
       "kind": "def",
-      "intro": "A function zone with two inputs hands out a function that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
+      "intro": "A blueprint with two inputs hands out a function that takes them one at a time. “add pair” is the level “Add the numbers in a pair”.",
       "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["input"],
@@ -153,11 +153,11 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Some values are divided into compartments. Every value of one kind has the same compartments, each with a name."
+          "text": "Some values are divided into fields. Every value of one kind has the same fields, each with a name."
         },
         {
           "id": "b2",
-          "text": "A `Point` has two, `x` and `y`, and each holds a number. The “point” block packs them, `x` first.",
+          "text": "A `Point` has two, `x` and `y`, and each holds a number. The “point” machine puts them together, `x` first.",
           "board": {
             "statement": "(a b : Nat) : Point",
             "term": "Point.mk a b",
@@ -167,7 +167,7 @@
         },
         {
           "id": "b3",
-          "text": "The “x” block reads one compartment of a point. For a point `q` the number it hands on is written `q.x`.",
+          "text": "The “x” machine reads one field of a point. For a point `q` the number it hands on is written `q.x`.",
           "board": {
             "statement": "(q : Point) : Nat",
             "term": "Point.x q",
@@ -180,16 +180,16 @@
     {
       "id": "counters",
       "before": "run_twice",
-      "title": "A function in a compartment",
+      "title": "A function in a field",
       "beats": [
         {
           "id": "b1",
-          "text": "A compartment can hold a function. A `Counter` keeps a number in `start` and, in `step`, a function that moves a number on.",
+          "text": "A field can hold a function. A `Counter` keeps a number in `start` and, in `step`, a function that moves a number on.",
           "board": { "statement": "(m : Nat) (g : Nat → Nat) : Counter", "term": "Counter.mk m g" }
         },
         {
           "id": "b2",
-          "text": "The “step” block takes a counter and a number, and uses the counter’s function on that number. With a function that adds 5, a 3 becomes 8.",
+          "text": "The “step” machine takes a counter and a number, and uses the counter’s function on that number. With a function that adds 5, a 3 becomes 8.",
           "board": {
             "statement": "(d : Counter) (m : Nat) : Nat",
             "term": "Counter.step d m",
@@ -207,12 +207,12 @@
       "short": [
         {
           "id": "s1",
-          "text": "A “pair” block packs a number and a flag into one value. Its type is `Nat × Bool`, which says what each part holds.",
+          "text": "A “pair” machine puts a number and a Bool together into one value. Its type is `Nat × Bool`, which says what each part holds.",
           "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
         },
         {
           "id": "s2",
-          "text": "A Match opens a pair, and its arm hands you both parts on wires of their own.",
+          "text": "A Match opens a pair, and its case hands you both parts on wires of their own.",
           "board": {
             "statement": "(x : Nat × Bool) : Nat",
             "term": "match x with\n  | Prod.mk a b => _",
@@ -221,20 +221,20 @@
         }
       ],
       "beats": [
-        { "id": "b1", "text": "A flag is `true` or `false`, and its type is `Bool`." },
+        { "id": "b1", "text": "A `Bool` is `true` or `false`." },
         {
           "id": "b2",
-          "text": "A “true” block makes the flag `true`.",
+          "text": "A “true” machine makes `true`.",
           "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
         },
         {
           "id": "b3",
-          "text": "A “pair” block packs a number and a flag into one value. Its type is `Nat × Bool`, which says what each part holds.",
+          "text": "A “pair” machine puts a number and a Bool together into one value. Its type is `Nat × Bool`, which says what each part holds.",
           "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
         },
         {
           "id": "b4",
-          "text": "A Match opens a pair. Its arm hands you both parts on wires of their own, so you can use either one.",
+          "text": "A Match opens a pair. Its case hands you both parts on wires of their own, so you can use either one.",
           "board": {
             "statement": "(x : Nat × Bool) : Nat",
             "term": "match x with\n  | Prod.mk a b => _",

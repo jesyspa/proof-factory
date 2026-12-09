@@ -1,7 +1,7 @@
 {
   "id": "Rules",
   "title": "Inductive predicates",
-  "intro": "A claim can be built from rules. One rule makes `0` even from nothing, and another makes a number even from a smaller even number.",
+  "intro": "A proposition can come from rules. One rule makes `0` even from nothing, and another makes a number even from a smaller even number.",
   "needs": ["Predicate", "Naturals"],
   "track": "proofs",
   "types": [
@@ -50,13 +50,13 @@
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "In the “two more” arm `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
+      "intro": "In the “two more” case `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Exists.intro", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
       "noInfer": ["Exists.intro 2"],
       "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (Nat.succ k) (congrArg (fun x => x + 2) hk)",
-      "outro": "Your proof finds the half of any even number by counting the “two more” blocks that made it even."
+      "outro": "Your proof finds the half of any even number by counting the “two more” machines that made it even."
     }
   ],
   "scenes": [
@@ -67,12 +67,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
+          "text": "A value of type `Even 0` is a proof that `0` is even. The “0 is even” machine makes one from nothing.",
           "board": { "statement": ": Even 0", "term": "Even.zero" }
         },
         {
           "id": "b2",
-          "text": "The “two more” block takes a proof that a number is even and makes one for the number two higher.",
+          "text": "The “two more” machine takes a proof that a number is even and makes one for the number two higher.",
           "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
         }
       ]
@@ -84,7 +84,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match on an `Even n` proof has an arm for each block that can make one.",
+          "text": "A Match on an `Even n` proof has a case for each machine that can make one.",
           "board": {
             "statement": "(n : Nat) (h : Even n) : Even (n + 2)",
             "term": "match h with | Even.zero => _ | Even.step k h' => _"
@@ -92,7 +92,7 @@
         },
         {
           "id": "b2",
-          "text": "In the first arm `n` is `0`. In the second it is two more than some `k`, and the arm hands you `h'`, the smaller proof that `k` is even."
+          "text": "In the first case `n` is `0`. In the second it is two more than some `k`, and the case hands you `h'`, the smaller proof that `k` is even."
         }
       ]
     }

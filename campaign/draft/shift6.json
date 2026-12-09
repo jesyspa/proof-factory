@@ -1,7 +1,7 @@
 {
   "id": "Naturals",
   "title": "Induction on numbers",
-  "intro": "The claims in this shift are equations between numbers.",
+  "intro": "The propositions in this topic are equations between numbers.",
   "needs": ["Recursion", "Cases"],
   "track": "proofs",
   "library": [
@@ -28,7 +28,7 @@
     {
       "id": "succ_congr",
       "title": "Add one to both sides",
-      "intro": "“both sides” takes a function. The loose “+1” block makes a number. Selecting it brings up Make blueprint, which turns it into a function whose input is the empty socket.",
+      "intro": "“both sides” takes a function. The loose “+1” machine makes a number. Selecting it brings up Make blueprint, which turns it into a function whose input is the one left empty.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -37,20 +37,20 @@
       "highlights": ["blueprint"],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Your build joins the Blocks panel as “+1 both sides”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
+      "outro": "Your machine joins the Machines panel as “+1 both sides”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
     },
     {
       "id": "zero_add",
       "title": "Zero plus n is n",
-      "intro": "Self works in proofs too. Fed `k`, it hands you a proof of `0 + k = k`, the same claim about the smaller number.",
+      "intro": "Self works in proofs too. Fed `k`, it hands you a proof of `0 + k = k`, the same proposition about the smaller number.",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add _)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
-      "outro": "Self proves the claim for `k`, and “+1 both sides” turns that into the claim for the number after `k`. So it holds at 0, then at 1, and at every number after.",
-      "leanNote": "This is proof by induction. The claim Self proves for the smaller number is called the induction hypothesis."
+      "outro": "Self proves the proposition for `k`, and “+1 both sides” turns that into the proposition for the number after `k`. So it holds at 0, then at 1, and at every number after.",
+      "leanNote": "This is proof by induction. The proposition Self proves for the smaller number is called the induction hypothesis."
     },
     {
       "id": "succ_add",
@@ -111,11 +111,11 @@
     {
       "id": "self_proof",
       "before": "zero_add",
-      "title": "One arm for each kind of number",
+      "title": "One case for each kind of number",
       "beats": [
         {
           "id": "b1",
-          "text": "`+` counts down its second number, so `0 + n` cannot run while `n` is unknown. In each arm of a Match on `n`, the claim is about that kind of number.",
+          "text": "`+` counts down its second number, so `0 + n` cannot run while `n` is unknown. In each case of a Match on `n`, the proposition is about that kind of number.",
           "board": {
             "statement": "(n : Nat) : 0 + n = n",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",

@@ -233,7 +233,7 @@ test('a broken scene fails at the field that broke it', () => {
   fails((s) => { s[1].before = 'nowhere'; }, /scenes\[1\] \(workshop\)\.before: expected a job of this shift or end, got nowhere/);
   fails((s) => { s[1].before = 'first_delivery'; }, /scenes\[1\] \(workshop\)\.before: a second scene before first_delivery/);
   fails((s) => { delete s[1].title; }, /scenes\[1\] \(workshop\)\.title/);
-  fails((s) => { s[0].beats[2].board.term = 'p'; }, /scenes\[0\] \(opening\)\.beats\[2\]\.board\.term: This socket takes/);
+  fails((s) => { s[0].beats[2].board.term = 'p'; }, /scenes\[0\] \(opening\)\.beats\[2\]\.board\.term: This input takes/);
   fails((s) => { s[0].beats[1].board.term = { detached: 'nope' }; }, /beats\[1\]\.board: Unknown name nope/);
   fails((s) => { s[1].beats[2].board.term = 'h (fun x => hqr (hpq x))'; delete s[1].beats[2].board.play; },
     /scenes\[1\] \(workshop\)\.beats\[2\]\.board\.term: shows part of the solution of ready_made_function/);
@@ -286,11 +286,20 @@ test('player text follows the writing rules', () => {
   assert.deepEqual(found, []);
 });
 
-test('the main campaign’s text does not use the word item', () => {
+test('the main campaign’s text avoids the words the game replaced', () => {
   const chapter = load('draft/numbers.json');
-  chapter.levels[0].intro = 'Add one to each item.';
-  assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, message }) => `${job} ${message}`),
-    [`${chapter.levels[0].id} “item” is not a word for the player: say “value” or “connection”`]);
+  const said = (text) => {
+    chapter.levels[0].intro = text;
+    return writingProblems(chapter, { names: true }).map(({ job, message }) => `${job} ${message}`);
+  };
+  const id = chapter.levels[0].id;
+  assert.deepEqual(said('Add one to each item.'), [`${id} “item” is not a word for the player: say “value or connection”`]);
+  assert.deepEqual(said('A solved job is a block on its socket.'),
+    [`${id} “job” is not a word for the player: say “level”`, `${id} “block” is not a word for the player: say “machine”`, `${id} “socket” is not a word for the player: say “input”`]);
+  assert.deepEqual(said('Your build uses a Build, “flag as number” and a function zone.'),
+    [`${id} “build” is not a word for the player: say “your machine”`, `${id} “function zone” is not a word for the player: say “blueprint”`]);
+  assert.deepEqual(said('Use in place on an arm of a Π zone.'),
+    [`${id} “arm” is not a word for the player: say “case”`, `${id} “Π zone” is not a word for the player: say “a plain description”`, `${id} “Use in place” is not a word for the player: say “Turn back into a zone”`]);
 });
 
 test('player text names an input only where the board shows it', () => {

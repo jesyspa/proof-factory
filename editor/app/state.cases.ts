@@ -176,8 +176,8 @@ test('Lean lists distinct faults once without printing gap diagnostics', () => {
   machine.wires = machine.wires.filter(w => w !== buildInput);
   machine.wires.push({ ...out, id: 'duplicate1' }, { ...out, id: 'duplicate2' });
   game.load(machine);
-  assert.equal(game.result.machines.at(-1)!.problems.filter(e => e.message === 'Socket already wired').length, 2);
-  assert.deepEqual(game.lean(), { text: '-- This build has errors:\n-- Socket already wired', ok: false });
+  assert.equal(game.result.machines.at(-1)!.problems.filter(e => e.message === 'Input already wired').length, 2);
+  assert.deepEqual(game.lean(), { text: '-- This machine has errors:\n-- Input already wired', ok: false });
   assert.equal(game.solved, false);
 });
 
@@ -438,7 +438,7 @@ test('a Match that cannot grow names what is in the way and asks nothing of its 
   const shown = game.scene.byId.get(match.id)!;
   assert.deepEqual([shown.cramped, shown.blockers], [true, [first.id]]);
   const texts = gameProblems(game).entries.map(e => e.text);
-  assert.ok(texts.includes('Match is too small to show its arms'), texts.join('; '));
+  assert.ok(texts.includes('Match is too small to show its cases'), texts.join('; '));
   assert.ok(!texts.some(t => /case$/.test(t)), texts.join('; '));
 });
 

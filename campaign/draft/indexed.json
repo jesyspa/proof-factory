@@ -42,7 +42,7 @@
       "showNames": ["v"],
       "start": "match v with\n  | Vec.cons k x xs => _",
       "solution": "match v with\n  | Vec.cons k x xs => x",
-      "outro": "A row of length `n + 1` always has a value in front, so the Match has no arm for an empty row."
+      "outro": "A row of length `n + 1` always has a value in front, so the Match has no case for an empty row."
     },
     {
       "id": "rest_items",
@@ -63,7 +63,7 @@
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Vec.cons k x (copies α x _)",
       "noInfer": ["Self 2"],
       "solution": "match n with\n  | Nat.zero => Vec.nil\n  | Nat.succ k => Vec.cons k x (copies α x k)",
-      "outro": "The Match on the number gives the type the shape it needs in each arm: `Vec α 0` for zero and `Vec α (k + 1)` for the next number."
+      "outro": "The Match on the number gives the type the shape it needs in each case: `Vec α 0` for zero and `Vec α (k + 1)` for the next number."
     },
     {
       "id": "count",
@@ -117,7 +117,7 @@
       "showNames": ["xs", "ys"],
       "start": "match xs with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x t => match ys with\n    | Vec.cons j y u => _",
       "solution": "match xs with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x t =>\n    match ys with\n    | Vec.cons j y u => Vec.cons k (Prod.mk x y) (pair_up α β k t u)",
-      "outro": "Both rows have length `n`, so each has a value wherever the other does, and the Match on `ys` needs no empty arm."
+      "outro": "Both rows have length `n`, so each has a value wherever the other does, and the Match on `ys` needs no empty case."
     }
   ],
   "scenes": [

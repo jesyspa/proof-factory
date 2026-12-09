@@ -104,12 +104,12 @@ export const isLocked = (n: Node | undefined) => !!n && 'locked' in n && !!n.loc
 
 export function nodeDeleteRefusal(m: Machine, id: NodeId): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n) return 'No such block';
+  if (!n) return 'No such machine';
   if (n.kind === 'machine') return 'The level cannot be removed';
-  if (n.kind === 'arm') return 'Delete the Match to remove its arms';
+  if (n.kind === 'arm') return 'Delete the Match to remove its cases';
   const gone = subtree(m, id);
   if (m.nodes.some((x) => gone.has(x.id) && isLocked(x)) ||
-    m.wires.some((w) => w.locked && (gone.has(w.from.node) || gone.has(w.to.node)))) return 'The statement is fixed';
+    m.wires.some((w) => w.locked && (gone.has(w.from.node) || gone.has(w.to.node)))) return 'The target is fixed';
 }
 
 export function removeNode(m: Machine, id: NodeId): string | undefined {
@@ -125,10 +125,10 @@ export function removeNode(m: Machine, id: NodeId): string | undefined {
 // a wire that no longer reaches its source in scope shows as an error.
 export function moveNode(m: Machine, id: NodeId, zone: NodeId): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n || !('zone' in n)) return 'This block cannot be moved';
-  if (isLocked(n)) return 'The statement is fixed';
+  if (!n || !('zone' in n)) return 'This machine cannot be moved';
+  if (isLocked(n)) return 'The target is fixed';
   if (n.zone === zone) return undefined;
-  if (subtree(m, id).has(zone)) return 'A block cannot go inside itself';
+  if (subtree(m, id).has(zone)) return 'A machine cannot go inside itself';
   n.zone = zone;
   return undefined;
 }
@@ -136,7 +136,7 @@ export function moveNode(m: Machine, id: NodeId, zone: NodeId): string | undefin
 export function removeWire(m: Machine, id: string): string | undefined {
   const w = m.wires.find((x) => x.id === id);
   if (!w) return 'No such wire';
-  if (w.locked) return 'This wire is part of the statement';
+  if (w.locked) return 'This wire is part of the target';
   m.wires = m.wires.filter((x) => x !== w);
   return undefined;
 }
@@ -146,9 +146,9 @@ export function removeWire(m: Machine, id: string): string | undefined {
 export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | string {
   const nodes = nodeMap(m);
   const target = nodes.get(to.node), source = nodes.get(from.node);
-  if (!target || !source) return 'No such block';
-  if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the statement';
-  if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The statement is fixed';
+  if (!target || !source) return 'No such machine';
+  if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the target';
+  if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The target is fixed';
   if (isAbstracted(target, to.port)) return 'This input belongs to the function';
   const trial = { ...m, wires: m.wires.filter((w) => endKey(w.to) !== endKey(to)) };
   const wire: Wire = { id: fresh(trial, 'w'), from, to };
@@ -172,11 +172,11 @@ function hasSocket(n: Node, s: Socket) {
 
 function endpointFault(nodes: ReadonlyMap<NodeId, Node>, { from, to }: Wire): string | undefined {
   const source = nodes.get(from.node), target = nodes.get(to.node);
-  if (!source || !target) return 'No such block';
-  if (!outlets(source).some(p => samePort(p, from.port))) return 'No such outlet';
+  if (!source || !target) return 'No such machine';
+  if (!outlets(source).some(p => samePort(p, from.port))) return 'No such output';
   if (isAbstracted(target, to.port)) return 'This input belongs to the function';
-  if (!hasSocket(target, to.port)) return 'No such socket';
-  if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
+  if (!hasSocket(target, to.port)) return 'No such input';
+  if (from.node === to.node && from.port.kind === 'out') return 'A machine cannot feed itself';
 }
 
 // Follow the inputs a value needs, one outlet at a time. In particular, a
@@ -250,12 +250,12 @@ function cap(m: Machine, n: Extract<Node, { blueprint?: unknown }>, socket: Sock
 
 export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n || !canBlueprint(n)) return 'This block cannot be made a function';
-  if (isLocked(n)) return 'The statement is fixed';
+  if (!n || !canBlueprint(n)) return 'This machine cannot be made a blueprint';
+  if (isLocked(n)) return 'The target is fixed';
   if (n.blueprint) {
     if (n.kind === 'lambda') {
       const typeWire = (w: Wire) => w.to.node === id && w.to.port.kind === 'type' && isAbstracted(n, { kind: 'gap', port: w.to.port.port });
-      if (m.wires.some((w) => w.locked && typeWire(w))) return 'This wire is part of the statement';
+      if (m.wires.some((w) => w.locked && typeWire(w))) return 'This wire is part of the target';
       m.wires = m.wires.filter((w) => !typeWire(w));
     }
     delete n.blueprint;
@@ -277,8 +277,8 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
   const values = fed.filter((s) => !s.expected || analysis.metas.whnf(s.expected).tag !== 'sort');
   const taken = (values.length ? values : fed).map((s) => s.socket);
   const cut = (w: Wire) => w.to.node === id && taken.some((s) => samePort(w.to.port, s));
-  const refused = !taken.length ? 'This block has no input a function could take'
-    : m.wires.some((w) => w.locked && cut(w)) ? 'This wire is part of the statement' : undefined;
+  const refused = !taken.length ? 'This machine has no input a blueprint could take'
+    : m.wires.some((w) => w.locked && cut(w)) ? 'This wire is part of the target' : undefined;
   if (refused) { delete n.blueprint; return refused; }
   m.wires = m.wires.filter((w) => !cut(w));
   for (const socket of taken) cap(m, n, socket);
@@ -288,11 +288,11 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
 export function toggleCap(m: Machine, id: NodeId, socket: Socket): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
   if (!n || !canBlueprint(n) || !n.blueprint || !canCap(n, socket)) return 'This input cannot be capped';
-  if (isLocked(n)) return 'The statement is fixed';
+  if (isLocked(n)) return 'The target is fixed';
   const at = n.blueprint.abstract.findIndex((a) => samePort(a.socket, socket));
   const affected = (w: Wire) => w.to.node === id && (samePort(w.to.port, socket) ||
     (socket.kind === 'gap' && w.to.port.kind === 'type' && w.to.port.port === socket.port));
-  if (m.wires.some((w) => w.locked && affected(w))) return 'This wire is part of the statement';
+  if (m.wires.some((w) => w.locked && affected(w))) return 'This wire is part of the target';
   if (n.kind !== 'lambda' && at < 0 && m.wires.some(affected)) return 'A wired input cannot be capped';
   // A λ swaps a gap for a type socket.
   if (n.kind === 'lambda') m.wires = m.wires.filter((w) => !affected(w));
@@ -303,7 +303,7 @@ export function toggleCap(m: Machine, id: NodeId, socket: Socket): string | unde
 export function addPort(m: Machine, zone: NodeId): ZonePort | string {
   const z = m.nodes.find((x) => x.id === zone);
   if (!z || !isZone(z) || z.kind === 'arm') return 'Only a zone takes new inputs';
-  if (isLocked(z)) return 'The statement is fixed';
+  if (isLocked(z)) return 'The target is fixed';
   // The new input takes the letter after the zone's last one.
   const last = z.ports.at(-1)?.name ?? '';
   const p = newPort(m, /^[a-y]$/.test(last) ? ({ n: 'm', m: 'k' }[last] ?? String.fromCharCode(last.charCodeAt(0) + 1)) : undefined);
@@ -319,7 +319,7 @@ const touchesPort = (w: Wire, zone: NodeId, port: PortId) =>
 export function portDeleteRefusal(m: Machine, zone: NodeId, port: PortId): string | undefined {
   const z = m.nodes.find((x) => x.id === zone);
   if (!z || !isZone(z) || z.kind === 'arm' || isLocked(z) || !z.ports.some((p) => p.id === port)) return 'This input cannot be removed';
-  if (m.wires.some((w) => w.locked && touchesPort(w, zone, port))) return 'This wire is part of the statement';
+  if (m.wires.some((w) => w.locked && touchesPort(w, zone, port))) return 'This wire is part of the target';
 }
 
 export function removePort(m: Machine, zone: NodeId, port: PortId): string | undefined {

@@ -1,7 +1,7 @@
 {
   "id": "Machines",
   "title": "Functions",
-  "intro": "Jobs that take numbers in and send out a number or a function.",
+  "intro": "Levels that take numbers in and send out a number or a function.",
   "needs": [],
   "layers": false,
   "levels": [
@@ -15,8 +15,8 @@
       "start": { "detached": "Nat.succ _" },
       "solution": "Nat.succ n",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "leanNote": "Lean calls the `+1` block `Nat.succ`, the successor.",
-      "intro": "A tag shows the type of what a port carries, and `Nat` is the type of numbers."
+      "leanNote": "Lean calls the `+1` machine `Nat.succ`, the successor.",
+      "intro": "A label shows the type of what a port carries, and `Nat` is the type of numbers."
     },
     {
       "id": "plus_two",
@@ -31,7 +31,7 @@
     {
       "id": "plus_three",
       "title": "Add three",
-      "intro": "The Blocks panel holds the blocks a job can use, as many of each as it needs.",
+      "intro": "The Machines panel holds the machines a level can use, as many of each as it needs.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -41,19 +41,19 @@
     {
       "id": "sum",
       "title": "Add two numbers",
-      "intro": "The `+` block sends out the sum of the two numbers on its sockets.",
+      "intro": "The `+` machine sends out the sum of the two numbers on its inputs.",
       "kind": "def",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": { "detached": "_ + _" },
       "solution": "m + n",
       "values": [{ "m": "2", "n": "3" }, { "m": "0", "n": "4" }],
-      "leanNote": "Lean writes the `+` block between the numbers it adds, so `2 + 3` stands for `Nat.add 2 3`."
+      "leanNote": "Lean writes `+` between the numbers it adds, so `2 + 3` stands for `Nat.add 2 3`."
     },
     {
       "id": "double",
       "title": "Double a number",
-      "intro": "An outlet can feed as many sockets as you like, because each wire from it carries the same number.",
+      "intro": "An output can feed as many inputs as you like, because each wire from it carries the same number.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -72,7 +72,7 @@
     {
       "id": "plus_five",
       "title": "Add five",
-      "intro": "A Number block sends out the number written on it. Its − and + buttons change the number.",
+      "intro": "A Number machine sends out the number written on it. Its − and + buttons change the number.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
@@ -84,7 +84,7 @@
     {
       "id": "triple_plus_one",
       "title": "Triple, then add one",
-      "intro": "This zone triples the number that arrives at `x` and sends the result out of its outlet. The `+` in a zone’s corner gives the zone another input.",
+      "intro": "This zone triples the number that arrives at its input and sends the result out of its output. The `+` in a zone’s corner gives the zone another input.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
@@ -111,7 +111,7 @@
       "start": "f _",
       "solution": "f n",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "intro": "`Nat → Nat` is the type of a function that turns a number into a number, and `x ↦ x + 1` is the function that turns any number `x` into `x + 1`. A machine executes a function: “Use function”, offered on an outlet that carries a function, places a Build fed by that function."
+      "intro": "`Nat → Nat` is the type of a function that turns a number into a number, and `x ↦ x + 1` is the function that turns any number `x` into `x + 1`. “Use function”, offered on an output that carries a function, places a Build machine fed by that function."
     },
     {
       "id": "twice",
@@ -121,7 +121,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f (f n)",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "outro": "Your build joins the Blocks panel as `twice`. Its first socket takes a function, which a function zone can supply.",
+      "outro": "Your machine joins the Machines panel as `twice`. Its first input takes a function, which a blueprint can supply.",
       "startingBlocks": [
         { "id": "first", "kind": "built", "apply": 1, "x": 0, "y": 0 },
         { "id": "second", "kind": "built", "apply": 1, "inputs": { "arg:0": "first" }, "x": 0, "y": 0 }
@@ -131,7 +131,7 @@
     {
       "id": "add_four",
       "title": "Add four with twice",
-      "intro": "“Function zone” in the Blocks panel places a new zone that is already a function.",
+      "intro": "“Blueprint” in the Machines panel places a new blueprint, a zone that is already a function.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["twice", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -143,7 +143,7 @@
     {
       "id": "compose",
       "title": "Join two functions",
-      "intro": "The output takes a function, which is what a function zone sends out. The `?` types on a new function zone fill in once its outlet is wired.",
+      "intro": "The output takes a function, which is what a blueprint sends out. The `?` types on a new blueprint fill in once its output is wired.",
       "kind": "def",
       "statement": "(f g : Nat → Nat) : Nat → Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -161,7 +161,7 @@
       "id": "add_from",
       "title": "Make a function that adds m",
       "kind": "def",
-      "intro": "Wires from outside can run into a function zone. The function it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
+      "intro": "Wires from outside can run into a blueprint. The function it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
       "statement": "(m : Nat) : Nat → Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "fun n => _ + n",
@@ -186,10 +186,10 @@
       "before": "plus_one",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every value in this shift is a number." },
+        { "id": "b1", "text": "Every value in this topic is a number." },
         {
           "id": "b2",
-          "text": "A `+1` block hands on one more than it gets, so the 3 that comes in at `m` leaves as a 4.",
+          "text": "A `+1` machine hands on one more than it gets, so the 3 that comes in at `m` leaves as a 4.",
           "board": { "statement": "(m : Nat) : Nat", "term": "Nat.succ m", "play": "run", "values": { "m": "3" } }
         }
       ]
@@ -201,12 +201,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A zone is a walled area. Its inputs come in on wires, so the number on `m` arrives inside at `x`.",
+          "text": "A zone is a walled area. Its inputs come in on wires, so the number on `m` arrives inside the zone as its input.",
           "board": { "statement": "(m : Nat) : Nat", "term": "(fun x => x + 5) m" }
         },
         {
           "id": "b2",
-          "text": "The work inside happens on that number, and the result leaves through the outlet at the bottom of the zone.",
+          "text": "The work inside happens on that number, and the result leaves through the output at the bottom of the zone.",
           "board": {
             "statement": "(m : Nat) : Nat",
             "term": "(fun x => x + 5) m",
@@ -216,7 +216,7 @@
         },
         {
           "id": "b3",
-          "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom outlet.",
+          "text": "Wires may run into a zone from outside, but nothing leaves except through that bottom output.",
           "board": {
             "statement": "(m k : Nat) : Nat",
             "term": "(fun x => x + Nat.succ k) m",
@@ -229,16 +229,16 @@
     {
       "id": "blueprint",
       "before": "double_plus_one_twice",
-      "title": "Function zones",
+      "title": "Blueprints",
       "beats": [
         {
           "id": "b1",
-          "text": "Make blueprint turns a zone into a function. What leaves a function zone is that function on a wire, so its work can be done somewhere else.",
+          "text": "Make blueprint turns a zone into a function. What leaves a blueprint is that function on a wire, so its work can be done somewhere else.",
           "board": { "statement": "(m : Nat) : Nat", "term": "let f := fun x => x + 5; f m" }
         },
         {
           "id": "b2",
-          "text": "A Build uses the function it gets on the number it gets. Two Builds on one wire use the same function zone twice, so 3 becomes 8 and then 13.",
+          "text": "A Build uses the function it gets on the number it gets. Two Builds on one wire use the same blueprint twice, so 3 becomes 8 and then 13.",
           "board": {
             "statement": "(m : Nat) : Nat",
             "term": "let f := fun x => x + 5; f (f m)",
@@ -255,12 +255,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An input can carry a function too, like the wire from a function zone. A Build uses whatever function arrives on `g`.",
+          "text": "An input can carry a function too, like the wire from a blueprint. A Build uses whatever function arrives on `g`.",
           "board": { "statement": "(g : Nat → Nat) (m : Nat) : Nat", "term": "g m", "focus": ["g"] }
         },
         {
           "id": "b2",
-          "text": "So the same build adds five when `g` adds five.",
+          "text": "So the same machine adds five when `g` adds five.",
           "board": {
             "statement": "(g : Nat → Nat) (m : Nat) : Nat",
             "term": "g m",
@@ -283,11 +283,11 @@
     {
       "id": "machine_out",
       "before": "add_from",
-      "title": "A job that makes functions",
+      "title": "A level that makes functions",
       "beats": [
         {
           "id": "b1",
-          "text": "A function zone hands a whole function to the output. This one adds 2 to whatever number it later gets.",
+          "text": "A blueprint hands a whole function to the output. This one adds 2 to whatever number it later gets.",
           "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
         }
       ]
@@ -299,7 +299,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“make adder” is the job “Make a function that adds m”. It takes 3 and hands its function to the Build, which feeds that function 5 and gets 8.",
+          "text": "“make adder” is the level “Make a function that adds m”. It takes 3 and hands its function to the Build, which feeds that function 5 and gets 8.",
           "board": {
             "statement": "(m n : Nat) : Nat",
             "term": "add_from m n",
@@ -309,7 +309,7 @@
         },
         {
           "id": "b3",
-          "text": "A value of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two sockets feeds it both numbers.",
+          "text": "A value of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two inputs feeds it both numbers.",
           "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "spelledOut": true }
         },
         {

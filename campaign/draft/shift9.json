@@ -1,7 +1,7 @@
 {
   "id": "Inductive",
   "title": "Induction on lists and trees",
-  "intro": "Proofs about the lists and trees you built.",
+  "intro": "Proofs about the lists and trees you made.",
   "needs": ["Lists", "Naturals"],
   "track": "proofs",
   "types": [
@@ -57,7 +57,7 @@
     {
       "id": "length_append",
       "title": "The length of a joined list",
-      "intro": "“length” and “join” are your jobs “Count the values” and “Join two lists”, ready to use.",
+      "intro": "“length” and “join” are your levels “Count the values” and “Join two lists”, ready to use.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -71,12 +71,12 @@
       "title": "Joining an empty list on the right",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Make blueprint turns a block into a function whose inputs are its empty sockets; a wired socket stays wired, and the function uses what it carries every time.\n\n“both sides” takes its function on {canvasLevel:1}, and only blocks on that layer can feed it. A block you pick and click onto an empty socket is wired to it, on the socket’s layer.",
+      "intro": "Make blueprint turns a machine into a function whose inputs are its empty inputs; a wired input stays wired, and the function uses what it carries every time.\n\n“both sides” takes its function on {canvasLevel:1}, and only machines on that layer can feed it. A machine you pick and click onto an empty input is wired to it, on the input’s layer.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (append_nil α j)",
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "The function puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the claim about `k :: j`."
+      "outro": "The function puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the proposition about `k :: j`."
     },
     {
       "id": "map_map",
@@ -116,13 +116,13 @@
       "id": "mirror_mirror",
       "title": "Mirror twice",
       "kind": "theorem",
-      "intro": "Self proves the claim for any smaller tree.",
+      "intro": "Self proves the proposition for any smaller tree.",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": { "constants": ["Tree.leaf", "Tree.node", "mirror", "Eq.refl", "congrArg", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Self 1"],
       "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
-      "outro": "Each subtree gets its own proof from Self, and each “both sides” block uses one of them inside the branch.",
+      "outro": "Each subtree gets its own proof from Self, and each “both sides” machine uses one of them inside the branch.",
       "leanNote": "This is induction on trees, with one induction hypothesis for every subtree."
     }
   ],

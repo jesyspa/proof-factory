@@ -58,11 +58,11 @@ test("congrArg's function is on layer 1, and raising a block makes its wires Pro
   assert.equal(game.wire(out(succ), { node: congr, port: fn }), undefined);
   assert.deepEqual([game.presentation.layers[succ], game.presentation.layers[congr]], [1, 0], 'wiring moves nothing');
 
-  assert.equal(game.shiftLayer(congr, -1), 'This block cannot go lower');
+  assert.equal(game.shiftLayer(congr, -1), 'This machine cannot go lower');
   assert.equal(game.shiftLayer(congr, 1), undefined);
   const wire = game.machine.wires.find(w => w.to.node === congr && samePort(w.to.port, fn))!;
   const faults = gameProblems(game).entries.filter(e => e.kind === 'error' && e.target?.kind === 'wire' && e.target.wire === wire.id);
-  assert.ok(faults.some(e => e.text === "This wire's outlet is on layer 1, but its socket is on layer 2"));
+  assert.ok(faults.some(e => e.text === "This wire's output is on layer 1, but its input is on layer 2"));
   const again = deferredGame(naturals, store).resume();
   assert.equal(again.presentation.layers[congr], 1, 'a saved board keeps its layers');
   assert.ok(game.undo());

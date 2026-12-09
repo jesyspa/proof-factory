@@ -47,7 +47,7 @@ export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Read
   };
   // A value wired into a type socket raises no input: the zone would gain a layer
   // for a mistake.
-  const faulted = new Set(elab.errors.flatMap((e) => e.at.kind === 'wire' && /^This socket takes a (type|claim),/.test(e.message) ? [e.at.wire] : []));
+  const faulted = new Set(elab.errors.flatMap((e) => e.at.kind === 'wire' && /^This input takes a (type|proposition),/.test(e.message) ? [e.at.wire] : []));
   const mistyped = new Set(machine.wires.filter((w) => w.from.port.kind === 'port' && faulted.has(w.id))
     .map((w) => portLayerKey(w.to.node, w.to.port)));
   const layers: Layers = { node, port, max: 0, mistyped };
@@ -95,7 +95,7 @@ export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Read
 export function wireFault(layers: Layers, { from, to }: Pick<Wire, 'from' | 'to'>): string | undefined {
   const a = portLayer(layers, from.node, from.port), b = portLayer(layers, to.node, to.port);
   if (a === b || (from.port.kind === 'port' && (a > b || layers.mistyped.has(portLayerKey(to.node, to.port))))) return undefined;
-  return `This wire's outlet is on layer ${a}, but its socket is on layer ${b}`;
+  return `This wire's output is on layer ${a}, but its input is on layer ${b}`;
 }
 
 // The display clamps heights, so a strict rise can look flat at the top.
@@ -170,9 +170,9 @@ export function shiftLayers(machine: Machine, layers: Layers, chosen: ChosenLaye
   const moved = machine.nodes.filter(inside);
   for (const id of ids) {
     const n = nodes.get(id);
-    if (!n || !('zone' in n)) return 'This block has no layer of its own';
-    if (n.locked) return 'The statement is fixed';
-    if (layerOf(layers, id) + delta < layerOf(layers, n.zone)) return 'This block cannot go lower';
+    if (!n || !('zone' in n)) return 'This machine has no layer of its own';
+    if (n.locked) return 'The target is fixed';
+    if (layerOf(layers, id) + delta < layerOf(layers, n.zone)) return 'This machine cannot go lower';
   }
   if (moved.some((n) => layerOf(layers, n.id) + delta > MAX_LAYER)) return `Layer ${MAX_LAYER} is the highest`;
   for (const n of moved) if (choosesLayer(n)) chosen[n.id] = layerOf(layers, n.id) + delta;

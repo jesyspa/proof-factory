@@ -18,10 +18,17 @@ const features = /** @type {const} */ (['match', 'self', 'blueprint', 'build', '
 const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
 
 // Names from Lean and logic books belong in a job's leanNote.
-const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|propositions?|witness)\b`, 'i');
+const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|witness)\b`, 'i');
 
-// Words the main campaign's text avoids: a value on a wire is a “value”.
-const bannedWord = /\bitems?\b/i;
+// Words the main campaign's text avoids, with the word the game uses instead. A
+// machine's name in quotes may hold one, as in “flag as number”.
+const banned = /** @type {const} */ ([
+  [/\bitems?\b/i, 'value or connection'], [/\bshifts?\b/i, 'topic'], [/\bjobs?\b/i, 'level'], [/\bblocks?\b/i, 'machine'],
+  [/\bbuilds?\b/, 'your machine'], [/\bflags?\b/i, 'Bool'], [/\bchoices?\b/i, 'a value of a sum type'], [/\breasons?\b/i, 'proof'],
+  [/\bclaims?\b/i, 'proposition'], [/\bcompartments?\b/i, 'field'], [/\bpack(?:s|ed|ing)?\b/i, 'make or put together'], [/\btags?\b/i, 'label'],
+  [/\bsockets?\b/i, 'input'], [/\boutlets?\b/i, 'output'], [/\barms?\b/i, 'case'], [/\bstatements?\b/i, 'target'], [/\bsorts?\b/i, 'Type or Prop'],
+  [/Π zone/i, 'a plain description'], [/use in place/i, 'Turn back into a zone'], [/function zones?/i, 'blueprint'],
+]);
 
 // Blocks show a word for these, so player text uses the word too. A job's name
 // can be an English word, so only a code span of the name alone refers to its
@@ -37,16 +44,24 @@ const squash = (text) => text.replace(/\s+/g, ' ').trim();
 const contains = (text, term) => squash(text).split(squash(term)).some((before, i, parts) =>
   i > 0 && !/[\w']$/.test(parts[i - 1]) && !/^[\w']/.test(before));
 
-/** Writing rules for player text. `vocabulary` is off for the archived campaign; `names` is on for the main campaign's own shifts, which also avoid the word “item”. @param {Chapter} chapter @returns {Problem[]} */
+/** Writing rules for player text. `vocabulary` is off for the archived campaign; `names` is on for the main campaign's own shifts, which also avoid the words the game replaced with its own (see `banned`). @param {Chapter} chapter @returns {Problem[]} */
 export function writingProblems(chapter, { vocabulary = true, names = false } = {}) {
   /** @type {Problem[]} */
   const found = [];
   /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
+  const avoided = (at, text) => {
+    const quoted = new Set(boardWords.values());
+    const shown = names ? text?.replace(/“([^”]*)”/g, (all, name) => quoted.has(name) ? '' : all) : undefined;
+    for (const [word, instead] of banned) {
+      const hit = shown?.match(word);
+      if (hit) found.push({ ...at, message: `“${hit[0]}” is not a word for the player: say “${instead}”` });
+    }
+  };
+  /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
   const named = (at, text) => {
     const name = vocabulary && text?.replace(/`[^`]*\s[^`]*`/g, '…').match(leanConstant)?.[0];
     if (name) found.push({ ...at, message: `the board calls ${name} “${boardWords.get(name)}”` });
-    const banned = names && text?.match(bannedWord);
-    if (banned) found.push({ ...at, message: `“${banned[0]}” is not a word for the player: say “value” or “connection”` });
+    avoided(at, text);
   };
   /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
   const plain = (at, text) => {
@@ -75,9 +90,11 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
       }
     }
     // The note is readable before the job is solved.
+    avoided({ job: job.id, field: 'leanNote' }, job.leanNote);
     if (job.leanNote && contains(job.leanNote, job.solution)) found.push({ job: job.id, field: 'leanNote', message: 'contains the solution' });
   }
   for (const scene of chapter.scenes ?? []) {
+    named({ scene: scene.id, field: 'title' }, scene.title);
     scene.beats.forEach((beat, i) => plain({ scene: scene.id, beat: i, field: 'text' }, beat.text));
     scene.short?.forEach((beat, i) => plain({ scene: scene.id, beat: scene.beats.length + i, field: 'text' }, beat.text));
   }

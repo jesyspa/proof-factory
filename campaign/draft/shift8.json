@@ -36,7 +36,7 @@
         { "α": "Nat", "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }
       ],
-      "outro": "No value reaches the output, so the same build counts a list of any type."
+      "outro": "No value reaches the output, so the same machine counts a list of any type."
     },
     {
       "id": "append",
@@ -72,7 +72,7 @@
       "title": "Reverse a list",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
-      "intro": "“join” is your job “Join two lists”. It puts all the values of its first list in front of its second.",
+      "intro": "“join” is your level “Join two lists”. It puts all the values of its first list in front of its second.",
       "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => _\n  | List.cons k j => _",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
@@ -90,7 +90,7 @@
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Tree.leaf", "Tree.node"],
       "solution": "Tree.node Tree.leaf x Tree.leaf",
-      "leanNote": "Lean calls a type defined by the ways to build it an inductive type, and each of those ways a constructor."
+      "leanNote": "Lean calls a type defined by the ways to make it an inductive type, and each of those ways a constructor."
     },
     {
       "id": "mirror",
@@ -124,7 +124,7 @@
         },
         {
           "id": "b2",
-          "text": "An “add front” block puts a value at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
+          "text": "An “add front” machine puts a value at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
           "board": {
             "statement": "(n : Nat) (rest : List Nat) : List Nat",
             "term": "List.cons n rest",
@@ -134,7 +134,7 @@
         },
         {
           "id": "b3",
-          "text": "An “empty” block makes the list with nothing in it, written `[]`. Any list can be made by adding values to the front of that one.",
+          "text": "An “empty” machine makes the list with nothing in it, written `[]`. Any list can be made by adding values to the front of that one.",
           "board": { "statement": ": List Nat", "term": "List.nil" }
         }
       ]
@@ -146,7 +146,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every list is empty, or is a value added to the front of another list. So a Match on a list has an arm for each.",
+          "text": "Every list is empty, or is a value added to the front of another list. So a Match on a list has a case for each.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => _"
@@ -154,7 +154,7 @@
         },
         {
           "id": "b2",
-          "text": "The “add front” arm hands you the first value, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
+          "text": "The “add front” case hands you the first value, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => t",
@@ -168,15 +168,15 @@
       "id": "trees",
       "before": "single",
       "beats": [
-        { "id": "b1", "text": "A kind of value can be given by the blocks that make one. A tree is such a kind." },
+        { "id": "b1", "text": "A kind of value can be given by the machines that make one. A tree is such a kind." },
         {
           "id": "b2",
-          "text": "A `Tree Nat` value holds numbers. The `leaf` block makes an empty one.",
+          "text": "A `Tree Nat` value holds numbers. The `leaf` machine makes an empty one.",
           "board": { "statement": ": Tree Nat", "term": "Tree.leaf" }
         },
         {
           "id": "b3",
-          "text": "The “branch” block puts a left tree, a value and a right tree together into one tree. Those inner trees can be branches too.",
+          "text": "The “branch” machine puts a left tree, a value and a right tree together into one tree. Those inner trees can be branches too.",
           "board": { "statement": "(t : Tree Nat) (n : Nat) : Tree Nat", "term": "Tree.node t n t" }
         }
       ],

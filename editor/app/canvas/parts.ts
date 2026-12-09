@@ -125,6 +125,15 @@ export function named(type: Term, declared: readonly string[] = []): string[] {
 const mentioned = (elab: BoardAnalysis, node: NodeId, port: Parameters<typeof samePort>[0]) =>
   elab.mentions.some(m => m.node === node && m.on.some(p => samePort(p, port)));
 
+// The words of every type the board shows.
+function typeWords(elab: BoardAnalysis): Set<string> {
+  const words = new Set<string>();
+  const add = (t: Term | undefined) => { for (const w of t ? elab.metas.show(t).match(/[\w']+/g) ?? [] : []) words.add(w); };
+  for (const list of elab.outlets.values()) for (const o of list) add(o.type);
+  for (const list of elab.sockets.values()) for (const s of list) add(s.expected);
+  return words;
+}
+
 // The inputs of the player's machine whose names show: those a job declares,
 // and those another input's type or the output's type mentions.
 function shownInputs(machine: Machine, elab: BoardAnalysis, declared: readonly string[]): Set<string> {
@@ -206,6 +215,8 @@ function isTool(elab: BoardAnalysis, core: Core, type: Term): boolean {
 
 export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false, zones: ReadonlyMap<string, string> = new Map(), declared: ReadonlyMap<string, readonly string[]> = new Map()): Parts {
   const own = shownInputs(machine, elab, declared.get(machine.name) ?? []);
+  // A λ zone's input shows its name only where a type on the board mentions it; the board draws no name the player did not give it.
+  const typed = typeWords(elab);
   const errorAt = new Map<string, string>();
   const errors: string[] = [];
   for (const e of problems) {
@@ -266,11 +277,11 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (zone) {
       for (const p of n.ports) {
         const value = { kind: 'port', port: p.id } as const;
-        const outlet = { ...outletPlug(n, value, p.name), showName: !!p.name && (n.kind !== 'machine' || own.has(p.name)) };
+        const outlet = { ...outletPlug(n, value, p.name), showName: !!p.name && (n.kind === 'machine' ? own.has(p.name) : n.kind !== 'lambda' || typed.has(p.name)) };
         if (typedPort(n, p.id)) sockets.push(socketPlug(n, { kind: 'type', port: p.id }, `${p.name} type`));
         else if (n.kind === 'lambda') {
           const gap = socketPlug(n, { kind: 'gap', port: p.id }, p.name);
-          sockets.push({ ...gap, bare: true, showName: !!p.name, type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort });
+          sockets.push({ ...gap, bare: true, showName: !!p.name && typed.has(p.name), type: gap.type ?? outlet.type, sort: gap.type ? gap.sort : outlet.sort });
         }
         outs.push(outlet);
       }
@@ -335,7 +346,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       const claims = disjuncts(elab, n);
       for (const [i, q] of args.slice(0, 2).entries()) {
         const p = q.missing ? undefined : claims[i];
-        q.label = p ? elab.metas.show(p) : 'claim';
+        q.label = p ? elab.metas.show(p) : 'proposition';
         q.showName = true;
       }
     }

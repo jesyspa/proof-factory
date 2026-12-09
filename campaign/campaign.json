@@ -1,5 +1,5 @@
 {
-  "title": "First Shifts",
+  "title": "First Topics",
   "chapters": [
     "draft/numbers.json",
     "draft/products.json",
@@ -44,9 +44,9 @@
       "scenes": [
         { "id": "opening", "before": "plus_one" },
         { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
-        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Function zones" },
+        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Blueprints" },
         { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
-        { "id": "machine_out", "before": "add_from", "title": "A job that makes functions" },
+        { "id": "machine_out", "before": "add_from", "title": "A level that makes functions" },
         { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" }
       ]
     },
@@ -63,8 +63,8 @@
         { "id": "run_twice", "title": "Take two steps" },
         { "id": "count_up", "title": "Make a counter" },
         { "id": "advance", "title": "Move a counter on" },
-        { "id": "pack", "title": "Pack a number and a flag" },
-        { "id": "copy", "title": "Pack the same number twice" },
+        { "id": "pack", "title": "Make a pair from a number and a Bool" },
+        { "id": "copy", "title": "Make a pair from the same number twice" },
         { "id": "first_number", "title": "Take the first number from a pair" },
         { "id": "sum_pair", "title": "Add the numbers in a pair" },
         { "id": "swap", "title": "Swap the parts of a pair" },
@@ -73,7 +73,7 @@
       ],
       "scenes": [
         { "id": "opening", "before": "coord_sum" },
-        { "id": "counters", "before": "run_twice", "title": "A function in a compartment" },
+        { "id": "counters", "before": "run_twice", "title": "A function in a field" },
         { "id": "pairs", "before": "pack", "title": "Pairs" }
       ]
     },
@@ -84,12 +84,12 @@
         "Machines"
       ],
       "levels": [
-        { "id": "negate", "title": "Flip a flag" },
-        { "id": "both_true", "title": "Test whether both flags are true" },
-        { "id": "flag_to_number", "title": "Turn a flag into a number" },
-        { "id": "to_number", "title": "Turn a number or a flag into a number" },
-        { "id": "wrap", "title": "Pack a number as a choice" },
-        { "id": "mirror", "title": "Swap the sides of a choice" },
+        { "id": "negate", "title": "Flip a Bool" },
+        { "id": "both_true", "title": "Test whether both Bools are true" },
+        { "id": "flag_to_number", "title": "Turn a Bool into a number" },
+        { "id": "to_number", "title": "Turn a number or a Bool into a number" },
+        { "id": "wrap", "title": "Put a number into a sum" },
+        { "id": "mirror", "title": "Swap the sides of a sum" },
         { "id": "nothing", "title": "Make a value that holds no number" },
         { "id": "or_default", "title": "Supply a fallback for a missing number" }
       ],
@@ -115,7 +115,7 @@
       ],
       "scenes": [
         { "id": "counting", "before": "pred", "title": "What a number is made of" },
-        { "id": "self", "before": "add", "title": "A job that runs itself" }
+        { "id": "self", "before": "add", "title": "A level that runs itself" }
       ]
     },
     {
@@ -129,18 +129,18 @@
       "levels": [
         { "id": "same", "title": "Hand on a value of any type" },
         { "id": "swap", "title": "Swap a pair of any two types" },
-        { "id": "swap_numbers", "title": "Swap a number and a flag" },
+        { "id": "swap_numbers", "title": "Swap a number and a Bool" },
         { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
-        { "id": "mirror", "title": "Swap the sides of a choice of any two types" },
+        { "id": "mirror", "title": "Swap the sides of a sum of any two types" },
         { "id": "twice", "title": "Use a function twice, on any type" },
-        { "id": "twice_both", "title": "Use “twice” on a number and on a flag" },
+        { "id": "twice_both", "title": "Use “twice” on a number and on a Bool" },
         { "id": "compose", "title": "Join two functions of any types" },
         { "id": "flip", "title": "Swap the order of a function’s inputs" },
         { "id": "uncurry", "title": "Use a two-step function on a pair of any types" }
       ],
       "scenes": [
         { "id": "stamps", "before": "same" },
-        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for types" }
+        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Inputs for types" }
       ]
     },
     {
@@ -221,9 +221,9 @@
       "levels": [
         { "id": "use_rule", "title": "Use an if" },
         { "id": "use_true", "title": "Use a rule that asks for True" },
-        { "id": "both", "title": "Pack two reasons" },
-        { "id": "swap_and", "title": "Swap the reasons in a pair" },
-        { "id": "either_left", "title": "Pack the left side of an or" },
+        { "id": "both", "title": "Put two proofs together" },
+        { "id": "swap_and", "title": "Swap the proofs in a pair" },
+        { "id": "either_left", "title": "Prove an or from its left side" },
         { "id": "cases", "title": "Reach r either way" },
         { "id": "or_swap", "title": "Swap the sides of an or" },
         { "id": "compose", "title": "Join two ifs" },
@@ -234,23 +234,23 @@
         { "id": "explosion", "title": "Anything from False" },
         { "id": "contradiction", "title": "Anything from a clash" },
         { "id": "not_or_to_and_not", "title": "Rule out each side of an or" },
-        { "id": "and_not_to_not_or", "title": "Neither claim can hold" },
-        { "id": "or_not_to_not_and", "title": "Rule out both claims together" },
-        { "id": "iff_make", "title": "Pack both ways" },
+        { "id": "and_not_to_not_or", "title": "Neither proposition can hold" },
+        { "id": "or_not_to_not_and", "title": "Rule out both propositions together" },
+        { "id": "iff_make", "title": "Put both directions together" },
         { "id": "iff_use", "title": "Go back from q to p" }
       ],
       "scenes": [
         { "id": "claims", "before": "use_rule" },
-        { "id": "and", "before": "both", "title": "Two reasons in one value" },
+        { "id": "and", "before": "both", "title": "Two proofs in one value" },
         { "id": "open_and", "before": "swap_and", "title": "Opening an and" },
-        { "id": "or", "before": "either_left", "title": "One reason or another" },
+        { "id": "or", "before": "either_left", "title": "One proof or another" },
         { "id": "open_or", "before": "cases", "title": "Opening an or" },
         { "id": "make_if", "before": "compose", "title": "Make an if" },
-        { "id": "two_reasons", "before": "from_curried", "title": "Two reasons, one at a time" },
+        { "id": "two_reasons", "before": "from_curried", "title": "Two proofs, one at a time" },
         { "id": "not", "before": "not_elim", "title": "Saying no" },
         { "id": "false", "before": "explosion", "title": "Nothing to open" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
-        { "id": "closing", "before": "end", "title": "Reasons are values" }
+        { "id": "closing", "before": "end", "title": "Proofs are values" }
       ]
     },
     {
@@ -269,14 +269,14 @@
         { "id": "forall_trans", "title": "Every P is a Q" },
         { "id": "witness", "title": "Show P holds somewhere" },
         { "id": "some_number", "title": "Find a number with Q" },
-        { "id": "witness_both", "title": "One value for both claims" },
+        { "id": "witness_both", "title": "One value for both propositions" },
         { "id": "match_exists", "title": "Keep the value for P" },
         { "id": "match_exists_build", "title": "Get Q from some value" },
         { "id": "not_exists", "title": "Show P holds nowhere" }
       ],
       "scenes": [
-        { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
-        { "id": "values", "before": "generalize", "title": "Claims about values" },
+        { "id": "claim_from_number", "before": "pick_claim", "title": "A proposition about a number" },
+        { "id": "values", "before": "generalize", "title": "Propositions about values" },
         { "id": "some_value", "before": "witness", "title": "At least one" }
       ]
     },
@@ -291,13 +291,13 @@
       "levels": [
         { "id": "excluded_middle", "title": "Reach q whether p holds or not" },
         { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
-        { "id": "de_morgan", "title": "At least one claim is false" },
+        { "id": "de_morgan", "title": "At least one proposition is false" },
         { "id": "not_not_elim", "title": "Use a ¬¬p as a p" },
         { "id": "forall_em", "title": "Every number satisfies P, or not" }
       ],
       "scenes": [
-        { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
-        { "id": "statements", "before": "forall_em", "title": "Build a statement" }
+        { "id": "either_way", "before": "excluded_middle", "title": "Split on a proposition" },
+        { "id": "statements", "before": "forall_em", "title": "Make a proposition" }
       ]
     },
     {
@@ -336,7 +336,7 @@
       "track": "proofs",
       "levels": [
         { "id": "two_plus_two", "title": "Two plus two is four" },
-        { "id": "both_same", "title": "Test one flag against itself" }
+        { "id": "both_same", "title": "Test one Bool against itself" }
       ],
       "scenes": [
         { "id": "running", "before": "two_plus_two" }
@@ -361,7 +361,7 @@
         { "id": "iterate_succ", "title": "Using “+1” n times adds n" }
       ],
       "scenes": [
-        { "id": "self_proof", "before": "zero_add", "title": "One arm for each kind of number" },
+        { "id": "self_proof", "before": "zero_add", "title": "One case for each kind of number" },
         { "id": "closing", "before": "end", "title": "Every number" }
       ]
     },

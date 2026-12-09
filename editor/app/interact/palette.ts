@@ -33,7 +33,7 @@ export const SIZING_LINE = 'A click places it, a drag sizes it (Shift keeps plac
 const family = (name: string) => name === 'congrArg' ? 'Eq' : name.includes('.') ? name.split('.')[0] : null;
 // A family is headed in plain words, not by its type's name.
 const HEADINGS: Record<string, string> = {
-  Nat: 'Numbers', Bool: 'Flags', Unit: 'Single value', Prod: 'Pairs', Sum: 'Choices', Option: 'Optional values', List: 'Lists',
+  Nat: 'Numbers', Bool: 'Bools', Unit: 'Single value', Prod: 'Pairs', Sum: 'Sums', Option: 'Optional values', List: 'Lists',
   True: 'True', And: 'And', Or: 'Or', Iff: 'If and only if', Exists: 'There exists', Eq: 'Equality', Classical: 'Holds or not',
   Even: 'Even numbers', Vec: 'Rows', Light: 'Lights', Tree: 'Trees', Point: 'Points', Counter: 'Counters', State: 'State',
 };
@@ -62,7 +62,7 @@ export function paletteItems(game: Game): Section[] {
   const functions: Item[] = [];
   if (allows.build) functions.push({ key: 'build', label: 'Build', template: { kind: 'build' } });
   if (allows.lambda && needsZone(game)) functions.push({ key: 'lambda', label: lambdaTitle(allows.blueprint), template: { kind: 'lambda', blueprint: allows.blueprint } });
-  if (allows.pi) functions.push({ key: 'pi', label: 'Π zone', template: { kind: 'pi' } });
+  if (allows.pi) functions.push({ key: 'pi', label: 'Zone for a function type', template: { kind: 'pi' } });
   // One zone per container family the job offers, named by its family when there are several.
   const labels = zoneLabels(zones);
   for (const kind of ['map', 'bind'] as const) {
@@ -72,7 +72,7 @@ export function paletteItems(game: Game): Section[] {
     }
   }
   const sections: Section[] = [
-    { title: 'Blocks', items: blocks },
+    { title: 'Machines', items: blocks },
     ...[...groups].filter(([name]) => name).map(([name, names]): Section => ({ title: HEADINGS[name!] ?? name!, family: true, items: names.map(constant) })),
     { title: 'Structure', items: structure },
     { title: 'Functions', items: functions },
@@ -80,8 +80,8 @@ export function paletteItems(game: Game): Section[] {
   return sections;
 }
 
-export const FEEDING_LINE = 'Click or Enter places it under the pointer, wired to the selected socket';
-const SIZED_FEEDING_LINE = 'A click places it, a drag sizes it, wired to the selected socket';
+export const FEEDING_LINE = 'Click or Enter places it under the pointer, wired to the selected input';
+const SIZED_FEEDING_LINE = 'A click places it, a drag sizes it, wired to the selected input';
 
 export interface BoardDrop {
   over(e: { clientX: number; clientY: number }): boolean;
@@ -222,9 +222,9 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
         + (i.key === 'number' ? `<label class="num"><span>Value</span><input id="number" type="number" min="0" value="${esc(el.querySelector<HTMLInputElement>('#number')?.value ?? '0')}" aria-label="Number value"></label>` : '');
     };
     // The panel's own heading names the blocks that belong to no family.
-    el.innerHTML = (sections.length ? '<h2>Blocks</h2>' : '') + sections.map((s) => s.family
+    el.innerHTML = (sections.length ? '<h2>Machines</h2>' : '') + sections.map((s) => s.family
       ? `<details open><summary>${esc(s.title)}</summary>${s.items.map(button).join('')}</details>`
-      : `${s.title === 'Blocks' ? '' : `<h3>${esc(s.title)}</h3>`}${s.items.map(button).join('')}`).join('');
+      : `${s.title === 'Machines' ? '' : `<h3>${esc(s.title)}</h3>`}${s.items.map(button).join('')}`).join('');
   }
   function renderBar() {
     const rank = (key: string) => { const i = TOOLS_FIRST.indexOf(key); return i < 0 ? TOOLS_FIRST.length : i; };
@@ -283,7 +283,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       carry.hidden = !view.placing || !at || (layer === 0 && !ctx.game.hasLayerWork);
       carryLayer.textContent = `Layer ${Math.max(0, layer)}`;
       raise.hidden = lower.hidden = true;
-      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
+      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build machine' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
     },
   };
 }

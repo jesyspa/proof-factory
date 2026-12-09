@@ -32,7 +32,7 @@ const root = (game: Game) => game.machine.nodes.find((n) => n.kind === 'machine'
 
 test('the palette lists loose blocks and Number, then each family, Structure and Functions', () => {
   const sections = paletteItems(open('inductive.json', 'even_half'));
-  assert.deepEqual(sections.map((s) => [s.title, !!s.family]).slice(0, 3), [['Blocks', false], ['Numbers', true], ['Even numbers', true]]);
+  assert.deepEqual(sections.map((s) => [s.title, !!s.family]).slice(0, 3), [['Machines', false], ['Numbers', true], ['Even numbers', true]]);
   assert.deepEqual(sections[0].items.map((i) => i.key), ['const:double', 'number']);
   assert.deepEqual(sections.find((s) => s.title === 'Equality')?.items.map((i) => i.key).includes('const:congrArg'), true);
 });
@@ -78,7 +78,7 @@ test('drag sizing previews and commits the zone body, not the Map or Bind block'
     const drag = placementAim(game, view, press);
     assert.equal(drag.zone, root(game));
     const ghost = game.landing(placing, drag.zone!, drag.at, drag.options)!;
-    assert.deepEqual([ghost.w, ghost.h], [396, 344]);
+    assert.ok(Math.abs(ghost.w - 396) < 1e-6 && Math.abs(ghost.h - 344) < 1e-6, `${ghost.w} × ${ghost.h}`);
     assert.ok(ghost.w > natural.w || ghost.h > natural.h);
     assert.equal(game.place(placing, drag.zone!, drag.at, drag.options), undefined);
     const id = game.machine.nodes.at(-1)!.id;
@@ -303,7 +303,7 @@ test('a block let go on a Match, between its arms, is refused', () => {
   const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const gap = { x: (left.x + left.w + right.x) / 2, y: left.y + left.h / 2 };
   const { aim, blocked } = placementOutcome(game, view, gap);
-  assert.deepEqual([aim.refusal, blocked], ['Blocks go inside an arm', true]);
+  assert.deepEqual([aim.refusal, blocked], ['Machines go inside a case', true]);
 });
 
 test('a block let go just over a full output stands there and the build grows down', () => {

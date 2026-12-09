@@ -61,15 +61,15 @@ test('a Match on a predicate explains why it has no arms', () => {
   assert.notEqual(typeof addWire(m, { node: root.id, port: { kind: 'port', port: p.id } }, { node: match.id, port: { kind: 'scrutinee' } }), 'string');
   game.load(m);
   const list = gameProblems(game);
-  const error = list.entries.find((e) => e.text.startsWith('Match has no arms'));
-  assert.equal(error?.text, 'Match has no arms: “α → Prop” is a function’s type, with no constructors to split on.');
+  const error = list.entries.find((e) => e.text.startsWith('Match has no cases'));
+  assert.equal(error?.text, 'Match has no cases: “α → Prop” is a function’s type, with no constructors to split on.');
   assert.equal(error?.target?.kind, 'wire');
 });
 
 test('a required wire names its type, and an input on a higher layer is offered', () => {
   const game = job('predicate.json', 'forall_em');
   assert.deepEqual(texts(game), [
-    '∨ holds or not needs a claim',
+    '∨ holds or not needs a proposition',
   ]);
 
   // The output takes hp's type: hp is offered once it enters above the output.
@@ -127,8 +127,8 @@ test('an unfinished recursive definition is not accused of not terminating', () 
   removeWire(unfinished, base.id);
   game.load(unfinished);
   assert.equal(gameProblems(game).status, 'unfinished');
-  assert.deepEqual(texts(game), ['The 0 arm needs `Nat`']);
-  assert.deepEqual(game.lean(), { text: '-- Build unfinished', ok: false }, 'recursive gaps do not produce a draft');
+  assert.deepEqual(texts(game), ['The 0 case needs `Nat`']);
+  assert.deepEqual(game.lean(), { text: '-- Machine unfinished', ok: false }, 'recursive gaps do not produce a draft');
 
   const open = structuredClone(m);
   removeWire(open, call.id);
@@ -220,7 +220,7 @@ test('a proof wired where a claim is wanted fills nothing', () => {
   const m = structuredClone(game.machine);
   assert.notEqual(typeof addWire(m, { node: root.id, port: { kind: 'port', port: hp.id } }, { node: left.id, port: { kind: 'arg', index: 0 } }), 'string');
   game.load(m);
-  assert.deepEqual(texts(game).filter((t) => t.includes('claim')), ['∨ left’s first type input takes a claim, but the wire carries something of type p']);
+  assert.deepEqual(texts(game).filter((t) => t.includes('proposition')), ['∨ left’s first type input takes a proposition, but the wire carries something of type p']);
   const { analysis } = game.result.machines.at(-1)!;
   assert.doesNotMatch(analysis.metas.show(analysis.metas.instantiate(analysis.outlets.get(left.id)![0].value!)), /hp/);
 });

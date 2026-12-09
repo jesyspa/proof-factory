@@ -132,7 +132,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.TITLE - 1.5 }, `data-move-face="" fill="${P.floor[2]}"`);
     s += matchFlow(v, arms, P);
     s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
-    if (v.armless || v.cramped) s += label(v.cramped ? 'Too small: resize it ◢' : 'no arms', v.x + v.w / 2, v.y + (v.h + K.TITLE) / 2, v.w - 12, { fill: v.cramped ? P.bad : P.muted, font: SANS, size: 12, anchor: 'middle' });
+    if (v.armless || v.cramped) s += label(v.cramped ? 'Too small: resize it ◢' : 'no cases', v.x + v.w / 2, v.y + (v.h + K.TITLE) / 2, v.w - 12, { fill: v.cramped ? P.bad : P.muted, font: SANS, size: 12, anchor: 'middle' });
     return `<g data-node="${esc(v.id)}" class="part match${v.error ? ' error' : ''}">${s}</g>`;
   }
   const c = zoneColors(P, v);

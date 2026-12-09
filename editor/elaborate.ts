@@ -68,7 +68,7 @@ export function askedNow<T extends { node: NodeId; info: SocketInfo }>({ mention
 }
 
 // A bare sort in the game's words.
-export const sortWords = (label: string) => label === 'Type' ? 'a type' : label === 'Prop' ? 'a claim' : undefined;
+export const sortWords = (label: string) => label === 'Type' ? 'a type' : label === 'Prop' ? 'a proposition' : undefined;
 
 export interface SocketInfo {
   socket: Socket;
@@ -198,7 +198,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const target = nodes.get(w.to.node);
     if (target && isAbstracted(target, w.to.port)) {
       fail({ kind: 'wire', wire: w.id }, 'This input belongs to the function');
-    } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Socket already wired');
+    } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Input already wired');
     else wiresTo.set(key, w);
   }
   const root = rootOf(machine);
@@ -259,7 +259,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const [expected, actual] = c.check ? [fmt(c.check.meta), fmt(c.b)] : M.showDifference(c.b, c.a);
     // Where a type itself is wanted, a wire of anything else says what it holds.
     const carried = sortWords(actual) ?? (sortWords(expected) ? `something of type ${actual}` : actual);
-    fail(c.at, `This socket takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`);
+    fail(c.at, `This input takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`);
   }
 
   function attempt(c: Constraint): boolean {
@@ -399,7 +399,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   function wired(n: Node, s: Socket, w: Wire): Val | undefined {
     const from = nodes.get(w.from.node);
     const at: At = { kind: 'wire', wire: w.id };
-    if (!from) { fail(at, 'Source block is gone'); brokenWires.add(w.id); return undefined; }
+    if (!from) { fail(at, 'Source machine is gone'); brokenWires.add(w.id); return undefined; }
     const path = zonesBetween(nodes, socketScope(n, s), outletScope(nodes, from, w.from.port));
     if (!path) {
       errors.push({ at, message: 'A wire cannot leave its zone: what it carries exists only inside it', code: 'wire-scope' });
@@ -436,7 +436,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       const t = M.whnf(v.type);
       const [h] = spine(t);
       if (M.isUnsolved(h)) return 'stuck';
-      if (t.tag !== 'sort') throw new Fault(at, `This socket takes a type, but the wire carries ${fmt(v.term)} : ${fmt(v.type)}`);
+      if (t.tag !== 'sort') throw new Fault(at, `This input takes a type, but the wire carries ${fmt(v.term)} : ${fmt(v.type)}`);
       return 'done';
     });
   }
@@ -520,7 +520,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (!type) {
       if (portBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Wiring cycle');
       portBusy.add(key);
-      if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The arm’s fields are not known yet');
+      if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The case’s fields are not known yet');
       if (typedPort(z, port)) {
         const s: Socket = { kind: 'type', port };
         const annotation = socket(z, s, 'sort', wiresTo.has(endKey({ node: z.id, port: s })) ? 'plain' : 'inferable');
@@ -579,7 +579,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       }
       return s.tag === 'sort' ? s.level : undefined;
     };
-    task(at, 'Waiting for the function type’s sort', () => {
+    task(at, 'Waiting for the function type to be a Type or a Prop', () => {
       const result = level(codomain);
       if (result === undefined) return 'stuck';
       const levels = result === 0 ? [] : domains.map(level);
@@ -701,7 +701,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const p = postponed(m);
     const at: At = { kind: 'node', node: m.id };
     const arms = machine.nodes.filter((a): a is ArmZone => a.kind === 'arm' && a.match === m.id);
-    task(at, 'Match has no arms: the scrutinee’s type is not known yet.', () => {
+    task(at, 'Match has no cases: the scrutinee’s type is not known yet.', () => {
       const t = M.whnf(scrutinee.type);
       const [head, actual] = spine(t);
       if (M.isUnsolved(head)) return 'stuck';
@@ -709,7 +709,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       try { family = head.tag === 'const' ? core.declaration(head.name) : undefined; } catch { /* not a constant */ }
       if (family?.kind !== 'inductive' || actual.length !== family.arity) {
         const w = wiresTo.get(endKey({ node: m.id, port: { kind: 'scrutinee' } }));
-        throw new Fault(w ? { kind: 'wire', wire: w.id } : at, `Match has no arms: ${noArms(head, fmt(scrutinee.term), fmt(t))}.`);
+        throw new Fault(w ? { kind: 'wire', wire: w.id } : at, `Match has no cases: ${noArms(head, fmt(scrutinee.term), fmt(t))}.`);
       }
       const P = family.parameters;
       const params = actual.slice(0, P);
@@ -782,7 +782,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
         impossibleArms.set(m.id, impossible);
         active = arms.filter((a) => !impossible.has(a.ctor));
         for (const ctor of family.constructors.keys()) {
-          if (!impossible.has(ctor) && !active.some((a) => a.ctor === ctor)) throw new Fault(at, `Missing arm for ${ctor}`);
+          if (!impossible.has(ctor) && !active.some((a) => a.ctor === ctor)) throw new Fault(at, `Missing case for ${ctor}`);
         }
         complete = true;
         finish();

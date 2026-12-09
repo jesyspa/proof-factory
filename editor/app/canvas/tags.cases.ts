@@ -29,17 +29,17 @@ nightlyTest('fresh and solved campaign boards attach type labels to their walls'
   checkCampaignTags(deferredGame(shiftFixtures(...readManifest(dir).chapters.map(file => dir + file))));
 });
 
-test('a Match on False shrinks and says it has no arms', () => {
+test('a Match on False shrinks and says it has no cases', () => {
   const i = open('explosion');
   const solution = game.shift.machine(i, { solution: true });
   const nodes = [...game.machine.nodes, ...solution.nodes.filter(n => n.kind === 'match')];
   game.load({ ...game.machine, nodes });
   const placed = game.scene.full!.nodes.find(v => v.kind === 'match')!;
-  assert.doesNotMatch(draw(), /no arms/);
+  assert.doesNotMatch(draw(), /no cases/);
   game.load({ ...game.machine, wires: [...game.machine.wires, ...solution.wires.filter(w => w.to.port.kind === 'scrutinee')] });
   const wired = game.scene.full!.byId.get(placed.id)!;
   assert.ok(wired.h < placed.h);
-  assert.match(draw(), /no arms/);
+  assert.match(draw(), /no cases/);
 });
 
 test('a Match draws its value going into every arm and their results coming out', () => {

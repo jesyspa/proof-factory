@@ -269,7 +269,7 @@ export type HintEdit = Exclude<HintStep, { kind: 'output' | 'socket' }>;
 // Apply one step to the caller's edit copy, returning a refusal or the placed block.
 export function applyJobHint(m: Machine, step: HintEdit): { error?: string; placed?: NodeId } {
   if (step.kind === 'wire') {
-    if (hasWireInto(m, step.to)) return { error: 'This socket is already wired' };
+    if (hasWireInto(m, step.to)) return { error: 'This input is already wired' };
     const wire = addWire(m, step.from, step.to);
     return typeof wire === 'string' ? { error: wire } : {};
   }
@@ -285,8 +285,8 @@ export function applyJobHint(m: Machine, step: HintEdit): { error?: string; plac
   }
   if (step.kind === 'blueprint') {
     const n = nodesOf(m).get(step.node);
-    if (!n || n.locked || n.kind === 'machine' || n.kind === 'arm' || n.kind === 'sort' || n.kind === 'pi') return { error: 'This block cannot be made a function' };
-    if (m.wires.some(w => w.to.node === n.id && step.sockets.some(p => samePort(p, w.to.port)))) return { error: 'This socket is already wired' };
+    if (!n || n.locked || n.kind === 'machine' || n.kind === 'arm' || n.kind === 'sort' || n.kind === 'pi') return { error: 'This machine cannot be made a blueprint' };
+    if (m.wires.some(w => w.to.node === n.id && step.sockets.some(p => samePort(p, w.to.port)))) return { error: 'This input is already wired' };
     n.blueprint ??= { abstract: [] };
     for (const socket of step.sockets) {
       if (isAbstracted(n, socket)) continue;

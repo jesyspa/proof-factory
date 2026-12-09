@@ -1,27 +1,27 @@
 {
   "id": "Predicate",
   "title": "Predicate logic",
-  "intro": "Claims can be about every value, or about some value.",
+  "intro": "Propositions can be about every value, or about some value.",
   "needs": ["Stamps", "Reasons"],
   "track": "proofs",
   "levels": [
     {
       "id": "pick_claim",
       "title": "Prove Q for 3",
-      "intro": "The `n` socket of the Build takes its number on {canvasLevel:1}, where the target’s claim `Q 3` gets its 3.",
+      "intro": "The `n` input of the Build takes its number on {canvasLevel:1}, where the target’s proposition `Q 3` gets its 3.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "noInfer": ["Build 0"],
       "start": "h _",
       "solution": "h 3",
-      "outro": "The number goes on {canvasLevel:1} because it changes the claim, and so the type, of what the Build hands back: fed 3, the `∀ n, Q n` gives a reason for `Q 3`."
+      "outro": "The number goes on {canvasLevel:1} because it changes the proposition, and so the type, of what the Build hands back: fed 3, the `∀ n, Q n` gives a proof of `Q 3`."
     },
     {
       "id": "specialize_imp",
       "title": "Prove Q for 3 from P for 3",
       "kind": "theorem",
-      "intro": "After the number, the Build's next socket wants a reason for the claim that number makes.",
+      "intro": "After the number, the Build's next input wants a proof of the proposition that number makes.",
       "statement": "(P Q : Nat → Prop) (h : ∀ n, P n → Q n) (hp : P 3) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "noInfer": ["Build 0"],
@@ -79,14 +79,14 @@
     },
     {
       "id": "witness_both",
-      "title": "One value for both claims",
+      "title": "One value for both propositions",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (a : α) (hp : P a) (hq : Q a) : ∃ x, P x ∧ Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Exists.intro 2"],
       "start": "Exists.intro _ (And.intro hp hq)",
       "solution": "Exists.intro a (And.intro hp hq)",
-      "outro": "The one value `a` is packed once, and both reasons are about it."
+      "outro": "The one value `a` is made once, and both proofs are about it."
     },
     {
       "id": "match_exists",
@@ -120,25 +120,25 @@
     {
       "id": "claim_from_number",
       "before": "pick_claim",
-      "title": "A claim about a number",
+      "title": "A proposition about a number",
       "beats": [
         {
           "id": "b1",
-          "text": "A claim can mention a number. The input `Q` takes a number and hands back a claim about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of `h` and of the output.",
+          "text": "A proposition can mention a number. The input `Q` takes a number and hands back a proposition about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of `h` and of the output.",
           "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : Q 2", "term": "h" }
         },
         {
           "id": "b5",
-          "text": "The type of `Q` is made on {canvasLevel:2}, where `Prop` is the type of claims. So `Nat → Prop` is the type of a function that turns a number into a claim."
+          "text": "The type of `Q` is made on {canvasLevel:2}, where `Prop` is the type of propositions. So `Nat → Prop` is the type of a function that turns a number into a proposition."
         },
         {
           "id": "b2",
-          "text": "The input `h` takes any number `n` and hands back a reason for `Q n`. Its tag writes this `∀ n, Q n`: for every number `n`, `Q n`.",
+          "text": "The input `h` takes any number `n` and hands back a proof of `Q n`. Its label writes this `∀ n, Q n`: for every number `n`, `Q n`.",
           "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" }
         },
         {
           "id": "b3",
-          "text": "The type of `h` is made on {canvasLevel:1} in a zone marked `Π`. A number arrives inside at `n`, and the claim made from it, `Q n`, leaves through the upper `P` tag on the zone’s bottom wall; the lower `P` tag marks the whole zone as a claim."
+          "text": "The type of `h` is made on {canvasLevel:1} in a zone marked `Π`, which makes the type of a function whose result type depends on its input. A number arrives inside at `n`, and the proposition made from it, `Q n`, leaves through the upper `P` label on the zone’s bottom wall; the lower `P` label marks the whole zone as a proposition."
         },
         {
           "id": "b4",
@@ -152,17 +152,20 @@
       "beats": [
         {
           "id": "every_number",
-          "text": "Fed 3 and then 5, the one input `h` hands back reasons for `Q 3` and `Q 5`, and “both” joins them into `Q 3 ∧ Q 5`.",
+          "text": "Fed 3 and then 5, the one input `h` hands back proofs of `Q 3` and `Q 5`, and “both” joins them into `Q 3 ∧ Q 5`.",
           "board": {
             "upper": true,
             "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5",
             "term": "And.intro (h 3) (h 5)"
           }
         },
-        { "id": "b1", "text": "A claim can be about a value, such as a number, a flag or a value of any other type." },
+        {
+          "id": "b1",
+          "text": "A proposition can be about a value, such as a number, a Bool or a value of any other type."
+        },
         {
           "id": "b2",
-          "text": "Here `a` is a value of the type `α`, and `P a` is a claim about it, which `h` proves.",
+          "text": "Here `a` is a value of the type `α`, and `P a` is a proposition about it, which `h` proves.",
           "board": {
             "upper": true,
             "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a",
@@ -181,14 +184,14 @@
         },
         {
           "id": "b4",
-          "text": "A function zone makes such a function. The value `x` comes in through its wall, so whatever you make about `x` inside works for any value.",
+          "text": "A blueprint makes such a function. The value `x` comes in through its wall, so whatever you make about `x` inside works for any value.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
             "term": "fun x => And.intro (f x) (f x)"
           }
         }
       ],
-      "title": "Claims about values"
+      "title": "Propositions about values"
     },
     {
       "id": "some_value",
@@ -202,7 +205,7 @@
         },
         {
           "id": "b2",
-          "text": "The “example” block packs a value, which goes in on {canvasLevel:1}, together with a proof about it.",
+          "text": "The “example” machine puts a value, which goes in on {canvasLevel:1}, together with a proof about it.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (b : α) (hb : P b) : ∃ x, P x",
             "term": "Exists.intro b hb",
@@ -212,7 +215,7 @@
         },
         {
           "id": "b3",
-          "text": "A Match opens it again, so inside the arm you have a value and a proof about it. The proof is all you know about that value.",
+          "text": "A Match opens it again, so inside the case you have a value and a proof about it. The proof is all you know about that value.",
           "board": {
             "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x) : ∃ x, Q x",
             "term": "match h with | Exists.intro w k => _"

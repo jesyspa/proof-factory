@@ -35,17 +35,17 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `Option Nat` holds one number or nothing, as a `Unit ⊕ Nat` does, but with blocks of its own. A “some” block packs a number into it.",
+          "text": "A value of type `Option Nat` holds one number or nothing, as a `Unit ⊕ Nat` does, but with machines of its own. A “some” machine puts a number into it.",
           "board": { "statement": ": Option Nat", "term": "Option.some 3", "values": {} }
         },
         {
           "id": "b2",
-          "text": "A “none” block makes an empty option.",
+          "text": "A “none” machine makes an empty option.",
           "board": { "statement": ": Option Nat", "term": "Option.none", "values": {} }
         },
         {
           "id": "b3",
-          "text": "A Match on such a value has two arms. The “some” arm hands you the number, and the “none” arm has nothing to hand you.",
+          "text": "A Match on such a value has two cases. The “some” case hands you the number, and the “none” case has nothing to hand you.",
           "board": {
             "statement": "(o : Option Nat) : Nat",
             "term": "match o with\n  | Option.none => _\n  | Option.some a => _"

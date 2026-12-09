@@ -642,7 +642,7 @@ export class Game {
       const refused = wired ? this.checkEdit((m, p) => {
         const made = this.addPlacement(m, p, t, zone, layer, feeds);
         if ('error' in made) return made.error;
-      }) : this.placementZone(this.machine, zone) ? undefined : 'Blocks go inside your build';
+      }) : this.placementZone(this.machine, zone) ? undefined : 'Machines go inside your machine';
       return typeof refused !== 'string';
     });
   }
@@ -686,12 +686,12 @@ export class Game {
   private addPlacement(m: Machine, p: Presentation, t: Placement, zone: NodeId, layer?: number | null,
     feeds?: End<Socket>): PlacementEdit {
     const target = this.placementZone(m, zone);
-    if (!target) return { error: 'Blocks go inside your build' };
+    if (!target) return { error: 'Machines go inside your machine' };
     if (t.kind === 'build-from') {
       const { from } = t;
-      if (!this.canApplyFunction(from)) return { error: 'This outlet does not carry a function' };
+      if (!this.canApplyFunction(from)) return { error: 'This output does not carry a function' };
       const nodes = new Map(m.nodes.map(n => [n.id, n]));
-      if (target.kind !== 'machine' && isLocked(target)) return { error: 'The statement is fixed' };
+      if (target.kind !== 'machine' && isLocked(target)) return { error: 'The target is fixed' };
       if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'A wire cannot leave its zone: what it carries exists only inside it' };
       const [id] = addBlock(m, { kind: 'build' }, zone);
       // An input can feed any layer up to its own; another outlet only its own.
@@ -734,7 +734,7 @@ export class Game {
   private movePlacement(m: Machine, p: Presentation, id: NodeId, zone: NodeId, relative: number) {
     const n = m.nodes.find(x => x.id === id);
     if (!n || !('zone' in n) || !this.fullScene.byId.has(zone)) return 'This part cannot move';
-    if (this.isFixed(id)) return 'The statement is fixed';
+    if (this.isFixed(id)) return 'The target is fixed';
     const refusal = n.zone === zone ? undefined : moveNode(m, id, zone);
     if (refusal) return refusal;
     const delta = layerOf(this.layers, zone) + relative - layerOf(this.layers, id);
@@ -938,7 +938,7 @@ export class Game {
     if (verdict.lean) return { text: this.result.lean, ok: true };
     if (this.result.draftLean) return { text: this.result.draftLean, ok: false };
     const faults = [...new Set(errors.filter(e => !isGapError(e)).map(e => e.message))];
-    const notes = faults.length ? ['-- This build has errors:', ...faults.flatMap(text => text.split('\n').map(line => `-- ${line}`))] : ['-- Build unfinished'];
+    const notes = faults.length ? ['-- This machine has errors:', ...faults.flatMap(text => text.split('\n').map(line => `-- ${line}`))] : ['-- Machine unfinished'];
     if (this.result.rejectedLean) notes.push('', this.result.rejectedLean);
     return { text: notes.join('\n'), ok: false };
   }

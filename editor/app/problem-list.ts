@@ -42,8 +42,8 @@ export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved'
 export const STATUS_TEXT: Record<Status, string> = {
   unfinished: 'Still to wire',
   invalid: 'Check the wiring',
-  layers: 'Your build has wires between layers',
-  unproved: '✓ Your build checks, but does not prove the statement',
+  layers: 'Your machine has wires between layers',
+  unproved: '✓ Your machine checks, but does not prove the target',
   solved: '✓ Level solved',
 };
 
@@ -66,10 +66,10 @@ export interface ProblemInput {
 }
 
 // What a problem calls a block, as the palette lists it.
-const armName = (ctor: string) => `the ${armLabel(ctor)} arm`;
+const armName = (ctor: string) => `the ${armLabel(ctor)} case`;
 function blockName(n: Node, s: Socket, zones?: ReadonlyMap<string, string>): string {
   switch (n.kind) {
-    case 'machine': return s.kind === 'result' ? 'the output' : 'the statement';
+    case 'machine': return s.kind === 'result' ? 'the output' : 'the target';
     case 'arm': return armName(n.ctor);
     case 'const': {
       const zone = !n.locked && zones?.get(shownName(n.name));
@@ -78,7 +78,7 @@ function blockName(n: Node, s: Socket, zones?: ReadonlyMap<string, string>): str
       return symbol ? `${symbol} ${blockLabel(n.name)}` : blockLabel(n.name);
     }
     case 'lambda': return `the ${lambdaWord(n.blueprint)}`;
-    default: return { self: 'Self', build: 'Build', match: 'Match', pi: 'Π', sort: 'Sort', arrow: '→' }[n.kind];
+    default: return { self: 'Self', build: 'Build', match: 'Match', pi: 'Π', sort: 'Type', arrow: '→' }[n.kind];
   }
 }
 // Capitalizes `the`, leaving block names such as Π as the board writes them.
@@ -158,7 +158,7 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   const destArm = dest.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm');
   const location = destArm?.kind === 'arm' && destArm !== to ? ` in ${armName(destArm.ctor)}` : '';
   const feeds = `cannot feed ${destination(input, to, socket)}${location}`;
-  if (arm?.kind === 'arm') return `A wire from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own arm.`;
+  if (arm?.kind === 'arm') return `A wire from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own case.`;
   const word = zone.kind === 'lambda' ? lambdaWord(zone.blueprint) : 'zone';
   const name = zone.kind === 'lambda' ? word : `${blockName(zone, socket)} zone`;
   return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that ${word}. Only the ${word}’s own result leaves it.`;
@@ -347,10 +347,10 @@ export function problemList(input: ProblemInput): ProblemList {
     if (count === 1) continue;
     const [first, ...rest] = entries.filter((e) => e.text === text);
     for (const e of rest) entries.splice(entries.indexOf(e), 1);
-    first.text = `${text} (${count} sockets)`;
+    first.text = `${text} (${count} inputs)`;
   }
 
-  for (const id of input.cramped ?? []) entries.push({ kind: 'error', text: 'Match is too small to show its arms', target: { kind: 'node', node: id, layer: layerOf(layers, id) } });
+  for (const id of input.cramped ?? []) entries.push({ kind: 'error', text: 'Match is too small to show its cases', target: { kind: 'node', node: id, layer: layerOf(layers, id) } });
 
   for (const p of problems) {
     if (isGapError(p)) continue;
@@ -366,10 +366,10 @@ export function problemList(input: ProblemInput): ProblemList {
     const block = at.kind === 'node' ? { node: at.node } : undefined;
     let text = wire && root ? scopeMessage(input, nodes, root.id, wire) ?? p.message : p.message;
     // The checker's words for a recursion that does not shrink.
-    if (text.includes('smaller constructor field')) text = 'Self would run forever: none of its inputs is a smaller part that a Match arm hands out';
+    if (text.includes('smaller constructor field')) text = 'Self would run forever: none of its inputs is a smaller part that a Match case hands out';
     const to = beside && nodes.get(beside.node);
-    // The checker says `This socket`; a player needs to know which.
-    if (to) text = text.replace(/^This socket/, () => capital(destination(input, to, beside.port)));
+    // The checker says `This input`; a player needs to know which.
+    if (to) text = text.replace(/^This input/, () => capital(destination(input, to, beside.port)));
     entries.push({ kind: 'error', text, target, ...(beside ? { beside: { node: beside.node, socket: beside.port } } : block ? { beside: block } : {}) });
   }
 

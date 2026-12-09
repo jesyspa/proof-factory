@@ -54,7 +54,7 @@ test('a wire into an inferable input that disagrees is the error, on that wire',
   w.from = { node: root.id, port: { kind: 'port', port: root.ports[1].id } };
   m.wires = [...m.wires.filter((x) => x !== w), w];
   const e = elaborateMachine(core, m);
-  assert.deepEqual(e.errors, [{ at: { kind: 'wire', wire: w.id }, message: 'This socket takes a, but the wire carries b' }]);
+  assert.deepEqual(e.errors, [{ at: { kind: 'wire', wire: w.id }, message: 'This input takes a, but the wire carries b' }]);
   assert.equal(e.definition, undefined);
   assert.ok(e.candidate);
 });
@@ -70,7 +70,7 @@ test('a type an older wire fixed is not re-inferred from a newer one', () => {
   const result = wireInto(m, root.id, { kind: 'result' });
   m.wires = [...m.wires.filter((x) => x !== result), result];
   const e = elaborateMachine(core, m);
-  assert.deepEqual(e.errors, [{ at: { kind: 'wire', wire: result.id }, message: 'This socket takes a = a, but the wire carries b = b' }]);
+  assert.deepEqual(e.errors, [{ at: { kind: 'wire', wire: result.id }, message: 'This input takes a = a, but the wire carries b = b' }]);
   assert.equal(show(info(e, refl, { kind: 'arg', index: 0 }).filled!), 'Nat');
 });
 

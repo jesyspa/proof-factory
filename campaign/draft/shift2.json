@@ -1,13 +1,13 @@
 {
   "id": "Choices",
   "title": "Sums",
-  "intro": "A flag is a value that is `true` or `false`, and a choice holds one of two things. A choice can also hold a number or nothing.",
+  "intro": "A `Bool` is a value that is `true` or `false`, and a value of a sum type holds one of two things. One of the two can be a number, or nothing.",
   "needs": ["Machines"],
   "layers": false,
   "levels": [
     {
       "id": "negate",
-      "title": "Flip a flag",
+      "title": "Flip a Bool",
       "kind": "def",
       "statement": "(b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -17,7 +17,7 @@
     },
     {
       "id": "both_true",
-      "title": "Test whether both flags are true",
+      "title": "Test whether both Bools are true",
       "kind": "def",
       "statement": "(a b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -30,7 +30,7 @@
     },
     {
       "id": "flag_to_number",
-      "title": "Turn a flag into a number",
+      "title": "Turn a Bool into a number",
       "kind": "def",
       "statement": "(b : Bool) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
@@ -39,7 +39,7 @@
     },
     {
       "id": "to_number",
-      "title": "Turn a number or a flag into a number",
+      "title": "Turn a number or a Bool into a number",
       "kind": "def",
       "statement": "(x : Nat ⊕ Bool) : Nat",
       "allows": { "constants": ["flag_to_number"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -47,13 +47,13 @@
       "start": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => _",
       "solution": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => flag_to_number b",
       "values": [{ "x": "Sum.inr Bool.true" }, { "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.false" }],
-      "intro": "A solved job is a block from then on. “flag as number” is the job “Turn a flag into a number”."
+      "intro": "A solved level is a machine from then on. “flag as number” is the level “Turn a Bool into a number”."
     },
     {
       "id": "wrap",
-      "title": "Pack a number as a choice",
+      "title": "Put a number into a sum",
       "kind": "def",
-      "intro": "“left” and “right” take their type from the socket their output is wired to.",
+      "intro": "“left” and “right” take their type from the input their output is wired to.",
       "statement": "(n : Nat) : Nat ⊕ Bool",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Sum.inl", "Sum.inr"],
@@ -62,7 +62,7 @@
     },
     {
       "id": "mirror",
-      "title": "Swap the sides of a choice",
+      "title": "Swap the sides of a sum",
       "kind": "def",
       "statement": "(x : Nat ⊕ Bool) : Bool ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -73,7 +73,7 @@
     {
       "id": "nothing",
       "title": "Make a value that holds no number",
-      "intro": "`Unit` is a type with a single value, which the “only value” block makes. A value of type `Unit ⊕ Nat` holds a number on the right, or that value on the left to say there is no number.",
+      "intro": "`Unit` is a type with a single value, which the “only value” machine makes. A value of type `Unit ⊕ Nat` holds a number on the right, or that value on the left to say there is no number.",
       "kind": "def",
       "statement": ": Unit ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -99,7 +99,7 @@
       "short": [
         {
           "id": "s1",
-          "text": "A Match on a flag has an arm for `false` and one for `true`. Only the arm that fits the flag runs.",
+          "text": "A Match on a Bool has a case for `false` and one for `true`. Only the case that fits the Bool runs.",
           "board": {
             "statement": "(b : Bool) : Nat",
             "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
@@ -108,12 +108,12 @@
         },
         {
           "id": "s2",
-          "text": "A value of type `Nat ⊕ Bool` holds a number or a flag, never both. “left” packs a number into it and “right” packs a flag.",
+          "text": "A value of type `Nat ⊕ Bool` holds a number or a Bool, never both. “left” puts a number into it and “right” puts in a Bool.",
           "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
         },
         {
           "id": "s3",
-          "text": "Its Match has an arm for each side, and whichever arm runs has to fill the output.",
+          "text": "Its Match has a case for each side, and whichever case runs has to fill the output.",
           "board": {
             "statement": "(x : Nat ⊕ Bool) : Nat",
             "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",
@@ -124,7 +124,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match on a flag has two arms, one for `false` and one for `true`. Only the arm that fits the flag runs, so each arm has to fill the output by itself.",
+          "text": "A Match on a Bool has two cases, one for `false` and one for `true`. Only the case that fits the Bool runs, so each case has to fill the output by itself.",
           "board": {
             "statement": "(b : Bool) : Nat",
             "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
@@ -133,17 +133,17 @@
         },
         {
           "id": "b2",
-          "text": "A value of type `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it.",
+          "text": "A value of type `Nat ⊕ Bool` holds a number or a Bool, never both. A “left” machine puts a number into it.",
           "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
         },
         {
           "id": "b2r",
-          "text": "A “right” block packs a flag into it.",
+          "text": "A “right” machine puts a Bool into it.",
           "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inr Bool.true", "play": "run", "values": {} }
         },
         {
           "id": "b3",
-          "text": "Its Match has an arm for each side. You get the number in one arm and the flag in the other, and whichever arm runs has to fill the output.",
+          "text": "Its Match has a case for each side. You get the number in one case and the Bool in the other, and whichever case runs has to fill the output.",
           "board": {
             "statement": "(x : Nat ⊕ Bool) : Nat",
             "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",

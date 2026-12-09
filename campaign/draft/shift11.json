@@ -39,12 +39,12 @@
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match box with\n  | Option.none => Option.none\n  | Option.some x => _",
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
-      "outro": "Your build joins the Blocks panel as “and then”. It takes a value that may be empty and a step to run on what the option holds."
+      "outro": "Your machine joins the Machines panel as “and then”. It takes a value that may be empty and a step to run on what the option holds."
     },
     {
       "id": "three_steps",
       "title": "Three steps that can fail",
-      "intro": "“and then” takes its step as a function on its second socket. It runs the step only if the value on the first socket holds something, and otherwise hands on an empty option.",
+      "intro": "“and then” takes its step as a function on its second input. It runs the step only if the value on the first input holds something, and otherwise hands on an empty option.",
       "kind": "def",
       "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
       "allows": { "constants": ["and_then"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -56,7 +56,7 @@
     {
       "id": "add_maybe",
       "title": "Add two numbers that may be missing",
-      "intro": "A step can be a function zone. The number that the value holds arrives at the zone’s input.",
+      "intro": "A step can be a blueprint. The number that the value holds arrives at the zone’s input.",
       "kind": "def",
       "statement": "(a b : Option Nat) : Option Nat",
       "allows": { "constants": ["and_then", "Option.some", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -73,7 +73,7 @@
       "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append _ (for_each α β rest f)",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append (f x) (for_each α β rest f)",
-      "outro": "Your build joins the Blocks panel as “for each”. Its step can give several values for one, or none.",
+      "outro": "Your machine joins the Machines panel as “for each”. Its step can give several values for one, or none.",
       "leanNote": "This is `bind` for lists, which Lean calls `List.flatMap`."
     },
     {
@@ -116,7 +116,7 @@
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
-      "outro": "Your build joins the Blocks panel as “pass the count”. Each `State` counts on from where the one before it stopped.",
+      "outro": "Your machine joins the Machines panel as “pass the count”. Each `State` counts on from where the one before it stopped.",
       "leanNote": "`State` with this operation is known as the state monad."
     },
     {
@@ -128,7 +128,7 @@
       "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "pass_count _ _ tick (fun before => pass_count _ _ tick (fun after => _))",
       "solution": "pass_count _ _ tick (fun before =>\n  pass_count _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Run from 0, your build hands back the readings 0 and 1 and leaves the count at 2.",
+      "outro": "Run from 0, your machine hands back the readings 0 and 1 and leaves the count at 2.",
       "leanNote": "Handing back a value and leaving the state alone is `pure` for the state monad."
     }
   ],
@@ -189,7 +189,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A `State Nat` value works with a count. Its `run` compartment holds a function that takes the count and hands back a number together with the new count.",
+          "text": "A `State Nat` value works with a count. Its `run` field holds a function that takes the count and hands back a number together with the new count.",
           "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
         }
       ]

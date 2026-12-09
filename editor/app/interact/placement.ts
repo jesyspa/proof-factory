@@ -42,7 +42,7 @@ export function placementAt(game: Game, view: View, pointer: Pt) {
 // Why there is no zone to drop into at `pointer`.
 export function noZone(game: Game, pointer: Pt) {
   const root = (game.scene.full ?? game.scene).nodes[0];
-  return inside(root, pointer) ? 'That layer is hidden' : 'Blocks go inside your build';
+  return inside(root, pointer) ? 'That layer is hidden' : 'Machines go inside your machine';
 }
 
 export function sizesOnPlacement(tool: Placement) {
@@ -81,7 +81,7 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
 export const NO_ROOM = 'No room here';
 // A Match's own surface, between and around its arms, takes nothing: what is let
 // go there would land beside the whole Match.
-export const BETWEEN_ARMS = 'Blocks go inside an arm';
+export const BETWEEN_ARMS = 'Machines go inside a case';
 export function overMatch(game: Game, zone: NodeId, pointer: Pt, moving?: NodeId) {
   return game.scene.nodes.some(v => v.shape === 'match' && v.holder === zone && v.id !== moving && inside(v, pointer));
 }

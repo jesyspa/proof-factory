@@ -62,7 +62,7 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGEleme
       const node = game.scene.byId.get(plug?.node ?? cap?.split('|')[0] ?? el.getAttribute('data-node')!);
       if (!node) continue;
       // The whole build is titled by the job's id, which a player never sees.
-      const title = node.kind === 'machine' ? 'your build' : node.title;
+      const title = node.kind === 'machine' ? 'your machine' : node.title;
       const out = node.plugs.find(q => q.outlet?.kind === 'out');
       let label = title, formula = out?.type;
       if (cap) {
@@ -73,14 +73,14 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGEleme
         const row = plug.kind === 'outlet' ? node.plugs.find(r => r.outlet?.kind === 'port' && r.key === plug.key)
           : node.plugs.find(r => r.socket && r.key === plug.key);
         if (plug.kind === 'outlet') {
-          label = row ? labelOf(`parameter ${row.label}`, 'Outlet') : labelOf(title, 'Outlet');
+          label = row ? labelOf(`parameter ${row.label}`, 'Output') : labelOf(title, 'Output');
           formula = row ? row.type : out?.type;
         } else {
           // An unnamed argument counts among its own kind: type arguments apart.
           const kin = node.plugs.filter((r) => r.socket?.kind === 'arg' && (r.sort === undefined) === (row?.sort === undefined));
           const nth = kin.length > 1 ? ` ${kin.indexOf(row!) + 1}` : '';
           const name = row?.label || (plug.key.startsWith('arg:') ? `${row?.sort === undefined ? '' : 'type '}argument${nth}` : plug.key);
-          label = title ? labelOf(title, `${name} socket`) : `${name} socket`;
+          label = title ? labelOf(title, `${name} input`) : `${name} input`;
           formula = row?.type;
         }
       }
