@@ -141,10 +141,10 @@
       "title": "Two badges alike",
       "kind": "def",
       "statement": "(s t : Shape) : Part",
-      "start": "let badge := fun x => _; Part.stack (badge s) (badge t)",
+      "start": "let badge := fun x => _; Part.stack (badge (Shape.turn s)) (badge (Shape.turn t))",
       "values": [{ "s": "Shape.arrow", "t": "Shape.triangle" }, { "s": "Shape.triangle", "t": "Shape.arrow" }],
       "allows": { "constants": ["Colour.red", "Colour.blue", "Colour.yellow", "Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "let badge := fun x => Part.paint Colour.yellow (Shape.turn x); Part.stack (badge s) (badge t)"
+      "solution": "let badge := fun x => Part.paint Colour.yellow x; Part.stack (badge (Shape.turn s)) (badge (Shape.turn t))"
     },
     {
       "id": "apply",

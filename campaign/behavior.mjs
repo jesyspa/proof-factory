@@ -197,6 +197,7 @@ const shapeLeft = (s) => left(shapeType, colourType, s);
 /** @param {Term} c */
 const colourRight = (c) => right(shapeType, colourType, c);
 const stackBoth = fn(colourType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
+const paintAnyFn = fn(colourType, (c) => fn(shapeType, (s) => paint(c, s), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
 /** @param {Term} c @param {Term} s @param {Term} n */
 const order = (c, s, n) => call('Order.mk', c, s, n);
@@ -273,8 +274,8 @@ const suiteTable = {
     paint_with: [red, blue].flatMap((c) => examples([[c]], (f) => app(f, arrow))),
     paint_any: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
     paint_maker: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
-    use_both: examples([[constant('paint_any'), red, arrow], [constant('paint_maker'), blue, triangle], [stackBoth, red, turn(arrow)]]),
-    pick_colour: examples([[constant('paint_any'), red], [stackBoth, blue]], (f) => app(f, arrow)),
+    use_both: examples([[paintAnyFn, red, arrow], [paintAnyFn, blue, triangle], [stackBoth, red, turn(arrow)]]),
+    pick_colour: examples([[paintAnyFn, red], [stackBoth, blue]], (f) => app(f, arrow)),
     one_colour_two_shapes: examples([[blue, arrow, triangle], [yellow, square, arrow], [red, triangle, triangle]]),
   },
   Choices: {
