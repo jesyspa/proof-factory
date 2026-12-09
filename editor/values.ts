@@ -1,6 +1,6 @@
 // What each wire and Match arm input of a board carries for one choice of the machine's inputs.
 // No DOM here.
-import { evaluate } from '../campaign/behavior.mjs';
+import { evaluate, readable } from '../campaign/behavior.mjs';
 import { shownNames } from '../campaign/names.mjs';
 import type { Core } from '../core/checker.ts';
 import { floorConstant, numeral } from '../core/notation.ts';
@@ -24,9 +24,9 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
 }
 
 // A job with a type input has no clear example: its values show none.
+export const takesType = (t: Term): boolean => t.tag === 'sort' || (t.tag === 'pi' && takesType(t.body));
 export function hasTypeInput(shift: Shift, i: number, statement: string): boolean {
-  const ends = (t: Term): boolean => t.tag === 'sort' || (t.tag === 'pi' && ends(t.body));
-  return shift.boardTerms(i, statement, '_').docks.some((d) => ends(d.type));
+  return shift.boardTerms(i, statement, '_').docks.some((d) => takesType(d.type));
 }
 
 // What a solved job feeds the function it outputs.
@@ -53,8 +53,18 @@ function earlierJobs(term: Term, earlier: (name: string) => boolean): Term {
 export function exampleLabel(shift: Shift, i: number, statement: string, example: Example, core: Core): string {
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
   const shown = shownNames(statement, shift.level(i).showNames);
-  return [...exampleInputs(shift, i, statement, example)]
+  const inputs = exampleInputs(shift, i, statement, example);
+  // In the order of the job's inputs, as the board lays them out.
+  const order = shift.boardTerms(i, statement, '_').docks.map((d) => d.name);
+  return [...inputs].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
     .map(([name, term]) => `${shown.has(name) ? `${name} = ` : ''}${show(term, hooks)}`).join(', ');
+}
+
+// The positions of the job's examples that read in forms the player has met.
+export function readableRows(shift: Shift, i: number, statement: string, core: Core): number[] {
+  if (hasTypeInput(shift, i, statement)) return [];
+  const { values = [] } = shift.level(i);
+  return values.flatMap((row, k) => readable(exampleLabel(shift, i, statement, row, core)) ? [k] : []);
 }
 
 // The job's examples with what each should give, where that is data.
@@ -66,7 +76,8 @@ export function valueExamples(shift: Shift, i: number, core: Core, name: string)
     const args = shift.boardTerms(i, statement, '_').docks.map((d) => inputs.get(d.name));
     if (args.some((a) => !a)) return [];
     const result = evaluate(core, app(constant(name), ...args as Term[]));
-    return isData(core, result) ? [{ input: exampleLabel(shift, i, statement, row, core), expected: show(result, hooks), arrow: true }] : [];
+    const input = exampleLabel(shift, i, statement, row, core), expected = show(result, hooks);
+    return isData(core, result) && readable(input) && readable(expected) ? [{ input, expected, arrow: true }] : [];
   });
 }
 

@@ -3,6 +3,7 @@
 // use come first as hidden machines built from their reference solutions.
 import { behaviorGoal } from '../campaign/behavior-goals.mjs';
 import { behaviorCounterexample, behaviorExamples } from '../campaign/behavior.mjs';
+import { shownNames } from '../campaign/names.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import { boardPrerequisites } from '../campaign/prerequisites.mjs';
@@ -13,7 +14,7 @@ import type { Term, Var } from '../core/terms.ts';
 import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
-import { exampleInputs, toolInputs, valueExamples } from './values.ts';
+import { exampleInputs, hasTypeInput, toolInputs, valueExamples } from './values.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
@@ -168,11 +169,13 @@ export class Shift extends ChapterJobs {
       return { goal: 'Prove', claim: analysis.metas.show(output.expected!), examples: [] };
     }
     const goal = behaviorGoal(this.chapter.id, id);
+    const { statement, showNames } = this.level(i);
+    if (hasTypeInput(this, i, statement)) return { goal, examples: [] };
     const { core, machines } = this.check(i, this.machine(i, { solution: true }));
     const { definition, lean, errors } = machines.at(-1)!.verdict;
     if (!definition || !lean || errors.length) return { goal, examples: [] };
     const examples = values ? valueExamples(this, i, core, definition.name)
-      : behaviorExamples(this.chapter.id, id, core, definition, this.statementInputs(i));
+      : behaviorExamples(this.chapter.id, id, core, definition, this.statementInputs(i), shownNames(statement, showNames));
     return { goal, examples };
   }
 
@@ -184,7 +187,8 @@ export class Shift extends ChapterJobs {
     const { core } = result;
     try {
       if (reference && core.convertible(verdict.definition.type, reference.type)) {
-        return behaviorCounterexample(this.chapter.id, id, core, verdict.definition.name, reference, this.statementInputs(i));
+        return behaviorCounterexample(this.chapter.id, id, core, verdict.definition.name, reference, this.statementInputs(i),
+          shownNames(this.level(i).statement, this.level(i).showNames));
       }
     } catch { /* Without a reliable comparison there is no example to show. */ }
     return null;

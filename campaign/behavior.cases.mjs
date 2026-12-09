@@ -79,8 +79,8 @@ nightlyTest('feedback shows a small failing example with numerals, lists and fun
   assert.deepEqual(add, { input: 'm = 0, n = 3', actual: '0', expected: '3', scope: undefined });
 });
 
-test('a closed counterexample names the inputs, not the job', () => {
-  assert.match(checkProgram(load('data.json'), 'both', 'a').input, /^a = \S+, b = \S+$/);
+test('a closed counterexample goes by position where the board shows no input names', () => {
+  assert.match(checkProgram(load('data.json'), 'both', 'a').input, /^\S+, \S+$/);
 });
 
 test('feedback can show a failed open equation even when all concrete examples pass', () => {

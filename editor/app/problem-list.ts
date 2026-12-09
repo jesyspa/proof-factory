@@ -4,7 +4,9 @@
 import { zoneLabels } from '../../campaign/container-implementations.mjs';
 import { alphaEqual } from '../../core/alpha-equal.ts';
 import { implicitInfo } from '../../core/lean.ts';
-import { armLabel, blockLabel, blockSymbol, shownName } from '../../core/notation.ts';
+import { shownNames } from '../../campaign/names.mjs';
+import { takesType } from '../values.ts';
+import { armLabel, blockLabel, shownName } from '../../core/notation.ts';
 import type { Implementation } from '../../campaign/container-implementations.mjs';
 import type { Core } from '../../core/checker.ts';
 import type { Term } from '../../core/terms.ts';
@@ -63,6 +65,8 @@ export interface ProblemInput {
   containers?: ReadonlyMap<string, Implementation>;
   zoneNames?: ReadonlyMap<string, string>; // the palette's, by implementation
   cramped?: ReadonlySet<NodeId>; // Matches too small to show their arms
+  // The job's inputs in order: whether the board writes the name, and whether it takes a type.
+  inputs?: { shown: boolean; type: boolean }[];
 }
 
 // What a problem calls a block, as the palette lists it.
@@ -74,13 +78,14 @@ function blockName(n: Node, s: Socket, zones?: ReadonlyMap<string, string>): str
     case 'const': {
       const zone = !n.locked && zones?.get(shownName(n.name));
       if (zone) return zone;
-      const symbol = blockSymbol(n.name);
-      return symbol ? `${symbol} ${blockLabel(n.name)}` : blockLabel(n.name);
+      return blockLabel(n.name);
     }
     case 'lambda': return `the ${lambdaWord(n.blueprint)}`;
     default: return { self: 'Self', build: 'Build', match: 'Match', pi: 'Π', sort: 'Type', arrow: '→' }[n.kind];
   }
 }
+// A name ending in s takes only the apostrophe: `both sides’ input`.
+const possessive = (name: string) => name.endsWith('s') ? `${name}’` : `${name}’s`;
 // Capitalizes `the`, leaving block names such as Π as the board writes them.
 const capital = (s: string) => s.startsWith('the ') ? `The${s.slice(3)}` : s;
 
@@ -93,13 +98,20 @@ function inputsOf(t: Term): { name: string; type: boolean }[] {
   return out;
 }
 
-function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string, Implementation>, n: Node, s: Socket): string {
+function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string, Implementation>, n: Node, s: Socket, inputs?: ProblemInput['inputs']): string {
   switch (s.kind) {
     case 'arg': {
       const zone = n.kind === 'const' ? containers.get(n.name) : undefined;
       if (zone && s.index === (zone.first ? 2 : 3)) return 'container';
       if (n.kind === 'self') {
         const name = rootOf(machine)?.ports[s.index]?.name;
+        // The board names an input only where the level shows its name.
+        const own = inputs?.[s.index];
+        if (own && !own.shown && inputs) {
+          const same = inputs.filter((d) => d.type === own.type), at = same.indexOf(own);
+          if (own.type) return same.length > 1 ? `${ORDINALS[at]} type input` : 'type input';
+          return same.length > 1 ? (ORDINALS[at] ? `${ORDINALS[at]} input` : `input ${at + 1}`) : 'input';
+        }
         if (name) return `input \`${name}\``;
       }
       const skip = n.kind === 'const' ? implicitInfo(core, n.name)?.skip ?? 0 : 0;
@@ -164,7 +176,7 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that ${word}. Only the ${word}’s own result leaves it.`;
 }
 
-type Naming = Pick<ProblemInput, 'core' | 'machine' | 'containers' | 'zoneNames' | 'analysis'>;
+type Naming = Pick<ProblemInput, 'core' | 'machine' | 'containers' | 'zoneNames' | 'analysis' | 'inputs'>;
 
 // Why a block cannot feed a socket on another layer: what the socket takes and
 // where, and where the block stands, with what it gives if that would not do
@@ -209,10 +221,10 @@ function destination(input: Naming, n: Node, s: Socket, typed = false): string {
   if (n.kind === 'machine' && s.kind === 'result') return 'the output';
   // A Build's only input needs no number.
   const only = n.kind === 'build' && s.kind === 'arg' && input.analysis.sockets.get(n.id)?.filter((o) => o.socket.kind === 'arg').length === 1;
-  const name = only ? 'input' : socketName(input.core, input.machine, input.containers ?? new Map(), n, s);
+  const name = only ? 'input' : socketName(input.core, input.machine, input.containers ?? new Map(), n, s, input.inputs);
   const named = () => `${blockName(n, s, input.zoneNames)}${n.kind === 'arm' ? whichMatch(input, n) : ''}`;
   if ((n.kind === 'arm' && s.kind === 'result') || (typed && s.kind === 'arg' && /^(\w+ input|input|input \d+)$/.test(name))) return named();
-  return `${named()}’s ${name}`;
+  return `${possessive(named())} ${name}`;
 }
 
 // Where several Matches have an arm of this name, what the arm's own Match splits.
@@ -227,7 +239,7 @@ function whichMatch({ machine, analysis }: Naming, arm: Node & { kind: 'arm' }):
 // One of several sockets of a type: by the name its plug shows, else by position.
 function twinName(input: Naming, n: Node, s: Socket & { kind: 'arg' }): string {
   const name = n.kind === 'const' ? named(boardDeclaration(input.core, n.name).type)[s.index] : '';
-  return [...name].length > 1 ? `${blockName(n, s, input.zoneNames)}’s input \`${name}\`` : destination(input, n, s);
+  return [...name].length > 1 ? `${possessive(blockName(n, s, input.zoneNames))} input \`${name}\`` : destination(input, n, s);
 }
 
 // The socket's type for the message, with `?` for what is not known yet;
@@ -317,7 +329,7 @@ export function problemList(input: ProblemInput): ProblemList {
     const unnamed = () => {
       if (n.kind !== 'const' || s.kind !== 'arg' || s.index < hiddenArgs) return destination(input, n, s);
       const base = layerOf(layers, n.id), name = named(boardDeclaration(core, n.name).type)[s.index];
-      if (layer > base && name) return `${blockName(n, s, input.zoneNames)}’s input \`${name}\``;
+      if (layer > base && name) return `${possessive(blockName(n, s, input.zoneNames))} input \`${name}\``;
       const alone = !analysis.sockets.get(n.id)!.some((o) => o.socket.kind === 'arg'
         && o.socket.index !== s.index && portLayer(layers, n.id, o.socket) === layer);
       return layer === base && alone ? blockName(n, s, input.zoneNames) : destination(input, n, s);
@@ -377,6 +389,11 @@ export function problemList(input: ProblemInput): ProblemList {
   return { status, entries, unlisted: Math.max(0, listed.length - MISSING_SHOWN) };
 }
 
+function jobInputs({ shift, i, job }: Game): ProblemInput['inputs'] {
+  const shown = shownNames(job.statement, job.showNames);
+  return shift.boardTerms(i, job.statement, '_').docks.map((d) => ({ shown: shown.has(d.name), type: takesType(d.type) }));
+}
+
 export function gameProblems(game: Game): ProblemList {
   const { problems } = game;
   const { analysis } = game.result.machines.at(-1)!;
@@ -386,6 +403,7 @@ export function gameProblems(game: Game): ProblemList {
     solved: game.solved, blueprintAllowed: !!game.job.allows.blueprint,
     containers: new Map(Object.values(game.shift.zones[game.i]).flat().map((z) => [z.name, z])),
     zoneNames: zoneLabels(game.shift.zones[game.i]),
+    inputs: jobInputs(game),
     cramped: new Set((game.scene.full ?? game.scene).nodes.flatMap((v) => v.cramped ? [v.id] : [])),
   });
 }

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { readable } from '../campaign/behavior.mjs';
+import { inputNames } from '../campaign/names.mjs';
 import { readChapter } from '../campaign/read.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import { Shift } from './level.ts';
-import { exampleInputs, exampleLabel, hasTypeInput, toolInputs, valueExamples, wireValues } from './values.ts';
+import { exampleInputs, exampleLabel, hasTypeInput, readableRows, toolInputs, valueExamples, wireValues } from './values.ts';
 
 const shift = new Shift(readChapter('fixtures/values.json'));
 function carried(statement: string, term: string, example: Record<string, string>) {
@@ -71,4 +74,46 @@ test('a job with a type input has no examples', () => {
   assert.equal(hasTypeInput(shift, 0, '(α : Type) (a : α) : α'), true);
   assert.equal(hasTypeInput(shift, 0, '(F : Type → Type) (a : Nat) : Nat'), true);
   assert.equal(hasTypeInput(shift, 0, '(m : Nat) : Nat'), false);
+});
+
+const campaignChapters = (ids: string[]) => (JSON.parse(readFileSync(new URL('../campaign/campaign.json', import.meta.url), 'utf8')).chapters as string[])
+  .map((file) => readChapter(file)).filter((chapter) => ids.includes(chapter.id));
+
+test('an example function never reuses the name of an input', () => {
+  for (const chapter of campaignChapters(['Machines', 'Products', 'Recursion', 'Stamps', 'Chains', 'Lists'])) {
+    for (const { id, statement, values = [] } of chapter.levels) {
+      for (const row of values) for (const [, binder] of Object.values(row).join(' ').matchAll(/\bfun (\w+) =>/g))
+        assert.ok(!inputNames(statement).includes(binder), `${chapter.id}/${id}`);
+    }
+  }
+});
+
+test('examples use only forms the player has met, and a type input leaves none', () => {
+  const shown = new Map<string, number>();
+  for (const chapter of campaignChapters(['Products', 'Recursion', 'Stamps', 'Chains', 'Lists', 'Operators'])) {
+    const shift = new Shift(chapter);
+    for (const [i, level] of chapter.levels.entries()) {
+      if (level.kind !== 'def' || !['step_twice', 'three_steps', 'count_up', 'advance', 'tick', 'pass_count', 'no_items', 'same', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
+      const examples = shift.target(i).examples;
+      shown.set(level.id, examples.length);
+      for (const e of examples) assert.ok(readable(e.input) && readable(e.expected), `${level.id}: ${e.input}`);
+      if (hasTypeInput(shift, i, level.statement)) assert.deepEqual(examples, [], level.id);
+    }
+  }
+  // Examples that need Lean's match or field syntax drop out; the rest stay.
+  assert.equal(shown.get('count_up'), 0);
+  assert.equal(shown.get('tick'), 0);
+  assert.equal(shown.get('step_twice'), 0);
+  assert.equal(shown.get('three_steps'), 1);
+  assert.ok(shown.get('with_default')! > 0);
+});
+
+test('a level whose examples all need Lean syntax offers none to pick', () => {
+  const [chapter] = campaignChapters(['Chains']);
+  const shift = new Shift(chapter);
+  const i = chapter.levels.findIndex((l) => l.id === 'step_twice');
+  const { statement, values = [] } = shift.level(i);
+  const rows = readableRows(shift, i, statement, shift.check(i, shift.machine(i, { solution: true })).core);
+  assert.ok(values.length > 0);
+  assert.deepEqual(rows, []);
 });

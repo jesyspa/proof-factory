@@ -9,11 +9,11 @@
       "id": "with_default",
       "title": "Supply a fallback for a missing number",
       "kind": "def",
-      "statement": "(o : Option Nat) (d : Nat) : Nat",
+      "statement": "(d : Nat) (o : Option Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match o with\n  | Option.none => _\n  | Option.some a => a",
       "solution": "match o with\n  | Option.none => d\n  | Option.some a => a",
-      "values": [{ "o": "Option.none", "d": "5" }, { "o": "Option.some 3", "d": "5" }]
+      "values": [{ "d": "5", "o": "Option.none" }, { "d": "5", "o": "Option.some 3" }]
     },
     {
       "id": "safe_pred",

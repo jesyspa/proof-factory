@@ -108,7 +108,7 @@
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
       "outro": "Your machine joins the Machines panel as “repeat”. With 2 on `n` it does what `twice` does, and `n` can ask for any number of uses.",
-      "values": [{ "f": "fun x => Nat.succ x", "n": "3", "x": "5" }, { "f": "fun x => x + x", "n": "3", "x": "1" }]
+      "values": [{ "f": "fun k => Nat.succ k", "n": "3", "x": "5" }, { "f": "fun k => k + k", "n": "3", "x": "1" }]
     }
   ],
   "scenes": [

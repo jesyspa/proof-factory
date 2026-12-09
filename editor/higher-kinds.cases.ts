@@ -25,9 +25,8 @@ test('a def whose value is a type completes without hand-written cases', () => {
   }
 });
 
-test('type-valued examples read as applications', () => {
-  const inputs = shift.target(at('Comp')).examples.map((e) => `${e.input} = ${e.expected}`);
-  assert.ok(inputs.includes('Comp Option List Bool = Option (List Bool)'), inputs.join('; '));
+test('a type-valued def with type inputs shows no examples', () => {
+  assert.deepEqual(shift.target(at('Comp')).examples, []);
 });
 
 test('a wrong type operator gets a counterexample', () => {

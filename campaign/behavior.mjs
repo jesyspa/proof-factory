@@ -294,7 +294,7 @@ const suiteTable = {
   Records: records,
 
   Operators: {
-    with_default: examples([[none(nat), three], [some(nat, two), three]]),
+    with_default: examples([[three, none(nat)], [three, some(nat, two)]]),
     safe_pred: examples([[zero], [one], [four]]),
   },
   Chains: {
@@ -444,17 +444,24 @@ export function evaluate(core, term, fuel = { left: 512 }) {
   return t;
 }
 
-/** @param {string} chapter @param {string} job @param {Core} core @param {Definition} reference @param {number} [inputs] */
-export function behaviorExamples(chapter, job, core, reference, inputs) {
+// Whether an example reads in forms the player has met: numbers, Bools, pairs,
+// sums, lists and short functions. Lean's match, constructor and field syntax,
+// and a constructor's hidden length index, do not.
+/** @param {string} text */
+export const readable = (text) => !/\bmatch\b|=>|[\w)]\.\w|“|\bresult\b/u.test(text);
+
+/** @param {string} chapter @param {string} job @param {Core} core @param {Definition} reference @param {number} [inputs]
+ *  @param {ReadonlySet<string>} [named] the inputs whose names the board shows; the others go by position */
+export function behaviorExamples(chapter, job, core, reference, inputs, named) {
   const cases = (chapter === 'Lists' && job === 'map' ? mapExamples : casesOf(chapter, job, reference, inputs))
     .filter((c) => 'args' in c);
-  const shown = cases.length > 3 ? [cases[0], cases[cases.length - 2], cases[cases.length - 1]] : cases;
   const ref = constant(reference.name);
   const hooks = displayHooks(core);
-  return shown.map((c) => ({
-    input: caseInput(c, reference, hooks), arrow: true,
+  const written = cases.map((c) => ({
+    input: caseInput(c, reference, hooks, named), arrow: true,
     expected: show(evaluate(core, c.observe(app(ref, ...c.args))), hooks),
-  }));
+  })).filter((e) => readable(e.input) && readable(e.expected));
+  return written.length > 3 ? [written[0], written[written.length - 2], written[written.length - 1]] : written;
 }
 
 // Prefer smaller concrete inputs: count term nodes plus the magnitude of
@@ -472,15 +479,15 @@ function size(t) {
 
 // A closed case by what each input is, and what its result is then used on.
 /** @param {Extract<Case, { args: Term[] }>} c @param {Definition} reference
- *  @param {import('../core/show.ts').ShowHooks} hooks */
-function caseInput(c, reference, hooks) {
+ *  @param {import('../core/show.ts').ShowHooks} hooks @param {ReadonlySet<string>} [named] */
+function caseInput(c, reference, hooks, named) {
   // A type former reads as the application: `Comp Option List Nat`.
   if (c.former) return show(c.observe(app(constant(reference.name), ...c.args)), hooks);
   const parts = [];
   let type = reference.type;
   for (const arg of c.args) {
     if (type.tag !== 'pi') break;
-    parts.push(`${type.v.hint} = ${show(arg, hooks)}`);
+    parts.push(`${!named || named.has(type.v.hint) ? `${type.v.hint} = ` : ''}${show(arg, hooks)}`);
     type = type.body;
   }
   const result = variable('result');
@@ -501,8 +508,8 @@ export const behaviorCopy = {
 };
 
 /** @param {string} chapter @param {string} job @param {Core} core @param {string} name
- *  @param {Definition} reference @param {number} [inputs] */
-export function behaviorCounterexample(chapter, job, core, name, reference, inputs) {
+ *  @param {Definition} reference @param {number} [inputs] @param {ReadonlySet<string>} [named] */
+export function behaviorCounterexample(chapter, job, core, name, reference, inputs, named) {
   const cases = casesOf(chapter, job, reference, inputs).map((c) => ({ c, rank: 'args' in c
     ? c.args.reduce((sum, a) => sum + size(a), 0) : Infinity }));
   cases.sort((a, b) => a.rank - b.rank);
@@ -517,7 +524,7 @@ export function behaviorCounterexample(chapter, job, core, name, reference, inpu
     const stated = show(a, hooks);
     const [actual, expected] = showDifference(evaluate(core, a), scope ? b : evaluate(core, b), hooks);
     return {
-      input: 'args' in c ? caseInput(c, reference, hooks) : mine(stated),
+      input: 'args' in c ? caseInput(c, reference, hooks, named) : mine(stated),
       actual: mine(scope && actual === stated ? actual + behaviorCopy.stuck : actual), expected: mine(expected),
       scope: scope && [...scope].map(([v, type]) => `${v.hint} : ${show(type, hooks)}`).join(', '),
     };
