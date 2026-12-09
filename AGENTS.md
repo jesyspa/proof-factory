@@ -6,7 +6,6 @@
 - Keep the fast suite under 5 s of CPU time (user plus system, across all processes) and the CPU time of Chromium's processes, across all browser suites, under about 5 s; the point is to keep browser tests few. Add fast `*.cases.*` files to `proving-with-pipes.test.mjs`; register expensive sweeps with `nightlyTest`. Use the shared browser smoke test for UI wiring. Test properties of the whole campaign, without a browser, rather than of single levels, because levels change often.
 - Tests never assert the verbatim text players see: messages, labels, headings, captions, hints, problem-list entries and Lean notes. Assert behavior (refused, present, counted, error kind). A lookup that finds an element by its name may stay if it asserts nothing about the text.
 - Render screenshots and mockups of the game in light mode.
-- Promote `dev` to `main`, which deploys to playtest, only with the promotion script, `./promote.sh <commit>`, which updates `main` once the tests pass; `--dry-run` stops before the push. Promoting needs the operator's approval of that specific commit.
 - Use a browser, beyond running the browser smoke test, only when the task is visual design, and drive it from a cheap model such as Haiku rather than from Opus. Check everything else, campaign content included, with the test suites and the Lean sweep.
 - Play through the campaign, whole or by topic, only when the operator asks for it.
 - Use [campaign/README.md](campaign/README.md) to write campaign levels.
