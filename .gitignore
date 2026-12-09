@@ -1,4 +1,3 @@
-# Settled design decisions belong in design/; working material stays out of git.
 /design-notes.md
 /shared/
 editor/app/dist/

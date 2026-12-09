@@ -11,7 +11,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | [editor/](editor/) | The machine graph and elaborator in TypeScript, with the browser editor in `editor/app/`. |
 | [playtest/](playtest/) | Feedback and playtest recording in the browser, and the shared event schema. |
 
-See [AGENTS.md](AGENTS.md) for contributor rules and [DESIGN.md](DESIGN.md) for design decisions.
+See [AGENTS.md](AGENTS.md) for contributor rules.
 
 ## Running the editor
 
