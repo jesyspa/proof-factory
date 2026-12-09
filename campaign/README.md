@@ -14,16 +14,6 @@ Campaigns teach logic and programming through factory machines. They are plain J
 - `jobs.mjs::ChapterJobs`, extended by `editor/level.ts::Shift`, builds terms, implementations and rules for a job and its prerequisites on demand. `validate()` builds every job and checks its starting blocks in tests. `completes` checks that the definition's type is convertible to the reference solution's and a `def` passes its behavioral cases.
 - `BOTS_RUN_SLOW=1 ./test.sh campaign/campaign.cases.mjs` checks every job against its allowed features and runs Lean 4.33 on each shift.
 
-## Rules for levels and scenes
-
-Every level and scene follows these rules.
-
-1. Show example values only in introductory levels, where they can be expressed clearly. Never show a type as the value of a type input, and never print Lean syntax the board does not use.
-2. Every name on the board has a source the player can see.
-3. Never invent a word for the player; use the words the game already shows, such as "wire". The word "item" is banned: say "value" or "connection" instead.
-4. A level's starting board is ready for its solution: pre-placed blocks are placed and sized so that the player's pieces fit.
-5. Make a type and a value of that type clearly different to the player.
-
 ## Shift dependencies
 
 A shift may declare `needs`, a list of the ids of the shifts it builds on; `[]` is a shift that builds on none. A shift without `needs` builds on every shift before it in `chapters`, as every shift did before `needs` existed. The manifest's `outline` copies `needs`, so run `node campaign/outline.mjs` after changing it.
