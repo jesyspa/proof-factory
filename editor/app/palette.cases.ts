@@ -370,3 +370,21 @@ test('the placement areas take nothing on a Match outside its arms and the arms 
   assert.equal(fits(mid(arms[0])), true);
   assert.equal(fits({ x: match.x - 10, y: match.y + match.h / 2 }), true);
 });
+
+test('the polymorphic swap starts with a Match whose case takes a pair as it is, and only that case takes one inside the Match', () => {
+  const game = open('draft/shift4.json', 'swap');
+  const match = game.scene.nodes.find((v) => v.kind === 'match')!;
+  const arm = game.scene.nodes.find((v) => v.holder === match.id)!;
+  const pair: Placement = { kind: 'const', name: 'Prod.mk' };
+  const view = { placing: pair, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
+  const middle = { x: arm.x + arm.w / 2, y: arm.y + arm.h / 2 };
+  const check = game.placementCheck(pair, arm.id, middle, { centred: true });
+  assert.deepEqual([check.refusal, check.grown], [undefined, []], 'the case holds the pair without growing');
+  const areas = placementAreas(game, view);
+  const fits = (p: { x: number; y: number }) => areas.findLast((a) => inside(a.box, p))?.fits;
+  for (let x = match.x - 20; x <= match.x + match.w + 20; x += 6) for (let y = match.y - 20; y <= match.y + match.h + 20; y += 6) {
+    const p = { x, y };
+    if (inside(match, p) && !inside(arm, p)) assert.equal(fits(p), false, `${x},${y}`);
+  }
+  assert.equal(fits(middle), true);
+});

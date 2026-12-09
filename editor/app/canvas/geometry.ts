@@ -47,6 +47,7 @@ export const K = {
   ARM_SIDE: 28, // the outer gutters
   ARM_GUTTER: 40, // between arm columns
   ARM_FOOT: 24, // under the arms
+  ARM_ROOM_TYPED_W: 460, // an empty arm in a machine with a type input: wide enough to take a Prod pair drawn with its type tags
   ARMLESS_W: 150, // a Match with no arms is its band and a line saying so
   ARMLESS_BODY: 28,
   CHIP: 24, // the height of an arm's label and of the result badge's lane
@@ -599,6 +600,12 @@ export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: Ret
   return inputTagLayout(sockets, { x: 0, y: 0, w }, false, s => s.socket?.kind === 'gap' ? xs.get(portKey({ kind: 'port', port: s.socket.port })) : undefined);
 }
 
+// Whether the machine takes a type as an input. Its blocks then carry type tags that make them wider.
+const typedRoom = (ctx: Ctx) => {
+  const root = ctx.parts.order.find(id => ctx.parts.byId.get(id)!.kind === 'machine');
+  return root !== undefined && [...portLayers(ctx, root).keys()].some(r => r > 0);
+};
+
 // Lays out a zone and everything in it from scratch.
 function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const part = ctx.parts.byId.get(zone)!;
@@ -634,7 +641,7 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const flowH = flows.get(0)!.h;
   const emptyLambda = part.kind === 'lambda' && flowH === 0 && !result?.wired;
   const machine = part.kind === 'machine';
-  const least = machine ? K.FLOOR_W : emptyLambda ? 300 : part.kind === 'arm' && flowH === 0 ? 210 : 170;
+  const least = machine ? K.FLOOR_W : emptyLambda ? 300 : part.kind === 'arm' && flowH === 0 ? typedRoom(ctx) ? K.ARM_ROOM_TYPED_W : 210 : 170;
   const floorW = Math.max(least, contentW(0) + 2 * K.PAD, (top === 0 || part.kind === 'arm') && ports.has(0) ? portsWidth(part, ports.get(0)) + titleRailExtra(part) : 0,
     result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const workSpace = flowH === 0 ? part.kind === 'arm' ? 10 : 30 : result?.wired ? 0 : 16;
