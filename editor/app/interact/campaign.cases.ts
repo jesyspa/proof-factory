@@ -25,6 +25,7 @@ async function lastJob() {
   const campaign = setupCampaign({ game, refresh() {} } as unknown as Ctx, { shift: () => shift, load: async () => shift } as unknown as CampaignFiles,
     dialog as unknown as Parameters<typeof setupCampaign>[2], async (_shift, _number, scene) => { played.push(scene.id); },
     { resetBoard() {}, theme: { choice: () => 'system', set() {} }, leave() {}, visit() {},
+      sandbox: false, menuFirst: false, openSandbox() {}, openMainMenu() {},
       // The shift feedback prompt opens here, so the outro must be gone.
       afterOutro: (title, action) => { assert.equal(open, false); if (title) played.push(`end of ${title}`); action(); } },
     {} as HTMLButtonElement, {} as HTMLButtonElement, next);
