@@ -130,7 +130,7 @@
         { "id": "b1", "text": "Every value so far has had a type, such as `Nat`, `Bool` or `Unit ⊕ Nat`." },
         {
           "id": "b2",
-          "text": "Types are made on {canvasLevel:1}, the layer above the values, where one `Nat` machine gives the input `n` its type and another gives the output its type. A `T` marks a place where a type comes out or goes in.",
+          "text": "Types are made on {canvasLevel:1}, the layer above the values, where one `Nat` machine gives the input `n` its type and another gives the output its type. A pink `Type` label marks a place where a type comes out or goes in.",
           "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         },
         {
