@@ -127,7 +127,7 @@
       "statement": "(f : Nat → Nat → Nat) (x : Nat × Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match x with\n  | Prod.mk a b => f a b",
-      "values": [{ "f": "add_from", "x": "Prod.mk 3 5" }]
+      "values": [{ "f": "fun m n => m + n", "x": "Prod.mk 3 5" }]
     },
     {
       "id": "curry",

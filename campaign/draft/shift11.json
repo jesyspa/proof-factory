@@ -26,9 +26,9 @@
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match step n with\n  | Option.none => Option.none\n  | Option.some k => step k",
       "values": [
-        { "step": "fun x => safe_pred x", "n": "3" },
-        { "step": "fun x => safe_pred x", "n": "1" },
-        { "step": "fun x => safe_pred x", "n": "0" }
+        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "3" },
+        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "1" },
+        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "0" }
       ]
     },
     {
@@ -141,9 +141,12 @@
           "id": "twice",
           "text": "The first step back from 1 gives 0, and the second finds nothing before it. The result is an empty item, which says that there is no answer.",
           "board": {
-            "statement": "(n : Nat) : Option Nat",
-            "term": "match safe_pred n with\n  | Option.none => Option.none\n  | Option.some k => safe_pred k",
-            "values": { "n": "1" }
+            "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
+            "term": "match step n with\n  | Option.none => Option.none\n  | Option.some k => step k",
+            "values": {
+              "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k",
+              "n": "1"
+            }
           }
         },
         { "id": "b1", "text": "A step that can fail hands back an `Option`, which is empty when it fails." },
