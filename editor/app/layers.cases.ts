@@ -239,3 +239,18 @@ test("the player's blocks on layer 1 stand between the statement and the floor",
     return zero;
   });
 });
+
+test('a wire that needs its source lifted says why when the lift is refused', () => {
+  const game = open('succ_congr');
+  const zone = game.machine.nodes[0].id;
+  game.place({ kind: 'const', name: 'congrArg' }, zone);
+  const congr = game.machine.nodes.at(-1)!.id;
+  const fn = game.analysis.sockets.get(congr)!.map(s => s.socket).find(s => s.kind === 'arg' && s.index === 4)!;
+  assert.equal(game.place({ kind: 'lambda' } as never, zone), undefined);
+  const lambda = game.machine.nodes.at(-1)!.id;
+  assert.equal(game.place({ kind: 'const', name: 'Nat' }, lambda, undefined, { layer: MAX_LAYER }), undefined);
+  const before = game.machine;
+  const refusal = game.wire(out(lambda), { node: congr, port: fn });
+  assert.match(refusal!, /cannot be lifted to layer 1.*layer 3 is the highest/);
+  assert.equal(game.machine, before, 'the wire is not made');
+});

@@ -5,6 +5,7 @@ import { plugOf } from '../canvas/scene.ts';
 import { portKey } from '../../graph.ts';
 import { pendingPlug } from './wire.ts';
 import type { Ctx } from '../view.ts';
+import { clampBound, keyTarget } from './layer-bounds.ts';
 
 export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
   const { game, view } = ctx;
@@ -42,7 +43,7 @@ export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
     rail.querySelector('.layer-readout')!.textContent = range.lower === range.upper ? String(range.lower) : `${range.lower}–${range.upper}`;
   }
   function set(bound: keyof Range, layer: number) {
-    const next = Math.max(min(bound), Math.min(max(bound), layer));
+    const next = clampBound(game.range, top(), bound, layer);
     if (game.range[bound] === next) return;
     game.setRange({ ...game.range, [bound]: next });
     const sel = view.selected;
@@ -81,14 +82,8 @@ export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
     thumb.addEventListener('lostpointercapture', (event) => { if (drag?.id === event.pointerId) drag = undefined; });
     thumb.addEventListener('keydown', (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      let layer: number;
-      switch (event.key) {
-        case 'ArrowUp': case 'ArrowRight': case 'PageUp': layer = Math.min(game.range[bound], top()) + 1; break;
-        case 'ArrowDown': case 'ArrowLeft': case 'PageDown': layer = Math.min(game.range[bound], top()) - 1; break;
-        case 'Home': layer = min(bound); break;
-        case 'End': layer = max(bound); break;
-        default: return;
-      }
+      const layer = keyTarget(game.range, top(), bound, event.key);
+      if (layer === undefined) return;
       event.preventDefault();
       event.stopPropagation();
       set(bound, layer);

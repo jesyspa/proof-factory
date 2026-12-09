@@ -742,16 +742,19 @@ export class Game {
   }
   // A block with nothing wired stands where it was let go, so a first wire to a
   // higher layer takes it up there.
-  private lift(chosen: ChosenLayers, from: End<Outlet>, to: End<Socket>) {
+  private lift(chosen: ChosenLayers, from: End<Outlet>, to: End<Socket>): string | undefined {
     if (from.port.kind !== 'out' || !this.canShiftLayer(from.node)
       || this.machine.wires.some(w => w.from.node === from.node || w.to.node === from.node)) return;
     const delta = portLayer(this.layers, to.node, to.port) - portLayer(this.layers, from.node, from.port);
     const given = this.analysis.outlets.get(from.node)?.find(o => samePort(o.outlet, from.port))?.type;
     const wanted = this.analysis.sockets.get(to.node)?.find(s => samePort(s.socket, to.port))?.expected;
-    if (delta > 0 && given && wanted && this.analysis.metas.mayUnify([given, wanted])) shiftLayers(this.machine, this.layers, chosen, [from.node], delta);
+    if (!(delta > 0 && given && wanted && this.analysis.metas.mayUnify([given, wanted]))) return;
+    const refusal = shiftLayers(this.machine, this.layers, chosen, [from.node], delta);
+    return refusal && `This block cannot be lifted to layer ${portLayer(this.layers, to.node, to.port)} to reach that input: ${refusal.charAt(0).toLowerCase()}${refusal.slice(1)}`;
   }
   wire = (from: End<Outlet>, to: End<Socket>) => this.edit((m, p) => {
-    this.lift(p.layers, from, to);
+    const refusal = this.lift(p.layers, from, to);
+    if (refusal) return refusal;
     const w = this.connect(m, from, to);
     return typeof w === 'string' ? w : undefined;
   });
