@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const editorPage = '/editor/app/index.html';
 // Turns on logging and Send feedback in the game's page.
 export const playtestTag = '<meta name="proving-with-pipes-playtest" content="enabled">';
-export const editorAliases = new Set(['/', '/editor', '/next', '/next/', '/next/app', '/next/app/', '/next/app/index.html']);
+export const editorAliases = new Set(['/', '/editor']);
 const editorAsset = /^\/editor\/(style\.css|fonts\/(?:fonts\.css|[\w-]+\.(?:woff2|txt))|dist\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css))$/;
 const campaignAsset = /^\/campaign\/(?:[\w-]+\/)*[\w-]+\.json$/;
 export function assetFor(path) {
@@ -136,7 +136,7 @@ function countMap(value, keys, field, complete = false) {
 function eventFrom(body) {
   requireField(object(body), 'event');
   const { browserId, campaign = 'main', editor, type, level, floor } = body;
-  requireField(editor === undefined || editor === 'next' || editor === 'legacy', 'editor');
+  requireField(editor === undefined || editor === 'next', 'editor');
   requireField(typeof browserId === 'string' && uuid.test(browserId) && browserId.length === 36, 'browserId');
   requireField(recordedCampaigns.includes(campaign), 'campaign');
   const nullable = type === 'runtime-error' || type === 'feedback';

@@ -22,11 +22,9 @@ node build-browser.mjs
 node author-server.mjs   # --port 8010, --data-dir ~/.local/share/proving-with-pipes/local-playtest
 ```
 
-It serves the game at <http://127.0.0.1:8010/editor/> and the campaign editor at <http://127.0.0.1:8010/author/>, both from this working tree. `/` and `/next/app/` redirect to the game with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. The local server lets the player open any topic and level without solving earlier ones: it adds `<meta name="proving-with-pipes-free-play">` to the game page, which `playtest-server.mjs` never does. The map still marks topics complete, in progress, open or locked from the saved progress.
+It serves the game at <http://127.0.0.1:8010/editor/> and the campaign editor at <http://127.0.0.1:8010/author/>, both from this working tree. `/` redirects to the game with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. The local server lets the player open any topic and level without solving earlier ones: it adds `<meta name="proving-with-pipes-free-play">` to the game page, which `playtest-server.mjs` never does. The map still marks topics complete, in progress, open or locked from the saved progress.
 
 The game always offers Send feedback. Feedback and other playtest events are recorded as the [playtest server](#hosting-a-playtest) records them, in `--data-dir` (default `local-playtest` beside the authoring directory, `~/.local/share/proving-with-pipes/local-playtest`); import them into the campaign editor with `node campaign/import-feedback.mjs <events.jsonl>`.
-
-On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported levels open on fresh boards.
 
 ## Authoring
 
@@ -38,7 +36,7 @@ Levels and scenes are added, deleted and renamed from their forms. Renaming a le
 
 Edit starting board opens the level on the game's own board. Start writes what is on it to the level as `start`, with `startingBlocks` for single loose blocks, or as wired `startingBlocks` when a term cannot say it; Solution and Player view only look. The checkboxes set `highlights`. Layout is not saved. Select a port, block or zone and press C to comment on it; its numbered pin stays on the element however the board is laid out.
 
-The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked. Review shows a playtest comment’s screenshot and board until they expire; a board too large or slow to draw is left out, and one from the retired editor is only noted.
+The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked. Review shows a playtest comment’s screenshot and board until they expire; a board too large or slow to draw is left out.
 
 A scene opens its beat in the player's 16:9 frame above a filmstrip: drag to reorder, + adds. Clicking something on the preview's board toggles it in `focus`. The player runs `play`. Play scene opens the game's player on the unsaved draft.
 
@@ -66,16 +64,6 @@ ssh hostbot@jesyspa.dev /opt/bots/bin/host-deploy request jesyspa/proving-with-p
 ```
 
 The handler fast-forwards `~/deployments/proving-with-pipes`, runs `./test.sh`, then [deploy.sh](deploy.sh), which publishes the built app as `/opt/bots/lib/proving-with-pipes` and the kit in `listeners/proving-with-pipes/`. The host user's updater reinstalls the kit, which installs the unit and drop-in and restarts `proving-with-pipes-playtest.service`. Playtest data stays in `~/apps/proving-with-pipes-data`, outside every release. Change the unit or its hardening in the kit, never on the host. First-time setup on a host is `setup-listener proving-with-pipes` as the host user.
-
-### Comparing playtests with Lean
-
-On a Linux analysis machine with `bwrap` (Bubblewrap), `prlimit`, unprivileged user namespaces, and the Lean toolchain listed below, run:
-
-```sh
-node compare-playtest-lean.mjs /path/to/events.jsonl
-```
-
-The script replays each saved To Lean program in isolation and prints disagreements with their log line and level. Records without a complete program are skipped, and Lean’s `sorry` warning counts as an error. A level can also reject a program for a game rule that Lean does not check, such as a function computing the wrong answer. The exit status is 0 for agreement, 1 for disagreements, or 2 if any replay could not be checked. Run the script offline from the public server; submitted Lean text is untrusted code.
 
 ## Tests
 
