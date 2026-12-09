@@ -19,7 +19,7 @@ import { highlightProblems } from './campaign/lints.mjs';
 import { manifestFile, manifestFolder } from './campaign/read.mjs';
 import { anchorPlace, parseManifest } from './campaign/schema.mjs';
 import { checkShift } from './editor/check.ts';
-import { assetFor, editorAliases, media, pagePolicy, securityHeaders } from './playtest-server.mjs';
+import { assetFor, createPlaytestServer, editorAliases, media, pagePolicy, playtestTag, securityHeaders } from './playtest-server.mjs';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
 const HOST = '127.0.0.1';
@@ -197,9 +197,13 @@ function answerComment(dir, id, action, { text }) {
   return { ok: true };
 }
 
-export function createAuthorServer({ root = checkout, commentsDir = authoringDir() } = {}) {
+// The game it serves always offers Send feedback; feedback is recorded in
+// `playtestDir` as the playtest server records it, which is created on the
+// first submission.
+export function createAuthorServer({ root = checkout, commentsDir = authoringDir(), playtestDir } = {}) {
   root = resolve(root);
-  return createServer(async (req, res) => {
+  let feedback;
+  const server = createServer(async (req, res) => {
     for (const [name, value] of Object.entries(securityHeaders)) res.setHeader(name, value);
     try {
       const path = req.url.split('?', 1)[0];
@@ -209,6 +213,10 @@ export function createAuthorServer({ root = checkout, commentsDir = authoringDir
       if (!hosts.includes(req.headers.host)) throw new RequestError(403, 'Host not allowed');
       if (req.headers.origin !== undefined && !hosts.some((host) => req.headers.origin === `http://${host}`)) {
         throw new RequestError(403, 'Origin not allowed');
+      }
+      if (path === '/__playtest') {
+        feedback ??= createPlaytestServer({ dataDir: playtestDir });
+        return feedback.emit('request', req, res);
       }
       const file = fileRoute.exec(path)?.[1];
       if (file && req.method === 'PUT') {
@@ -252,7 +260,8 @@ export function createAuthorServer({ root = checkout, commentsDir = authoringDir
       const asset = file ? `/campaign/${file}` : own ? `/editor/app/author/${own}`
         : path === '/author/' ? '/editor/app/author/index.html' : assetFor(path);
       if (!asset) throw new RequestError(404, 'Not found');
-      const body = await readFile(join(root, asset));
+      let body = await readFile(join(root, asset));
+      if (asset === assetFor('/editor/')) body = body.toString('utf8').replace('<head>', `<head>\n${playtestTag}`);
       if (file) res.setHeader('ETag', versionOf(body));
       return send(res, 200, media[extname(asset)], body);
     } catch (error) {
@@ -264,6 +273,8 @@ export function createAuthorServer({ root = checkout, commentsDir = authoringDir
       json(res, 500, { error: error.message });
     }
   });
+  server.on('close', () => feedback?.close());
+  return server;
 }
 
 export async function listenOnLoopback(server, port, host = HOST) {
@@ -274,7 +285,10 @@ export async function listenOnLoopback(server, port, host = HOST) {
 }
 
 if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
-  const { values: { port } } = parseArgs({ options: { port: { type: 'string', default: '8010' } } });
+  const { values: { port, 'data-dir': playtestDir } } = parseArgs({ options: {
+    port: { type: 'string', default: '8010' }, 'data-dir': { type: 'string' },
+  } });
   expirePlaytest();
-  console.log(`Author server: ${await listenOnLoopback(createAuthorServer(), Number(port))}/author/`);
+  const origin = await listenOnLoopback(createAuthorServer({ playtestDir }), Number(port));
+  console.log(`Game: ${origin}/editor/\nCampaign editor: ${origin}/author/`);
 }

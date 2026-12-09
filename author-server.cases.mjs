@@ -27,7 +27,7 @@ async function fixture(t, options) {
   t.after(() => rm(root, { recursive: true, force: true }));
   await cp(source, join(root, 'campaign'), { recursive: true, filter: (path) => !path.endsWith('.mjs') });
   await cp(new URL('editor/app/author/', import.meta.url), join(root, 'editor/app/author'), { recursive: true });
-  const server = createAuthorServer({ root, ...options });
+  const server = createAuthorServer({ root, playtestDir: join(root, 'playtest'), ...options });
   const origin = await listenOnLoopback(server, 0);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const read = (name) => readFile(join(root, 'campaign', name), 'utf8');
@@ -53,6 +53,16 @@ async function cutImplication({ read, root }) {
   shift.scenes = shift.scenes.filter((scene) => shift.levels.some((job) => job.id === scene.before));
   await writeFile(join(root, 'campaign/implication.json'), formatChapter(shift));
 }
+
+test('the game it serves offers feedback and records it', async (t) => {
+  const { origin, root } = await fixture(t);
+  await cp(new URL('editor/app/index.html', import.meta.url), join(root, 'editor/app/index.html'));
+  assert.match(await (await fetch(`${origin}/editor/`)).text(), /<meta name="proving-with-pipes-playtest" content="enabled">/);
+  assert.deepEqual(await (await fetch(`${origin}/__playtest`)).json(), { enabled: true });
+  const sent = await fetch(`${origin}/__playtest`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(sent.status, 400);
+  await readdir(join(root, 'playtest')); // created for the submission
+});
 
 test('a save writes the shift and refreshes the outline', async (t) => {
   const files = await fixture(t);
