@@ -198,7 +198,6 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     bounds.h = Math.max(bounds.h, r.y + r.h - bounds.y);
   }
   const scene: Scene = { nodes, byId, wires: [], bounds, errors: parts.errors, ctx, range: { lower: 0, upper: Infinity } };
-  faceTools(scene, wires);
   alignDots(scene, wires);
   const requests: RouteRequest[] = [];
   for (const w of wires) {
@@ -214,29 +213,6 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
   }
   routes.update(requests, routeBudget);
   return { ...scene, wires: routedWires(scene, wires, routes) };
-}
-
-// A Build's function socket moves to its right wall for a wire from past that wall,
-// or for one from overhead while another input arrives from past the left wall.
-// Neither wire then has to cross the other. A wire from above a Match to a Build
-// off to one side of it goes round that side, so there the side decides.
-function faceTools(scene: Scene, wires: readonly Wire[]) {
-  const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
-  for (const { a, b, to } of ends) {
-    if (b.socket?.kind !== 'fn' || to.sheet) continue;
-    const right = to.x + to.w + K.FN_STUB * to.unit;
-    // The outermost Match the wire starts above, with this Build near one of its walls.
-    let round: boolean | undefined;
-    for (let v = scene.byId.get(to.holder!); v; v = scene.byId.get(v.holder!)) {
-      if (v.shape !== 'match' || a.at.y >= v.y) continue;
-      const off = to.x + to.w / 2 - (v.x + v.w / 2);
-      if (Math.abs(off) > v.w / 8) round = off > 0;
-    }
-    if (!(round ?? (a.at.x >= to.x
-      && (a.at.x > right || ends.some(e => e.to === to && e.b !== b && e.a.at.x < to.x))))) continue;
-    b.at = { x: right, y: b.at.y };
-    b.side = 'right';
-  }
 }
 
 // Where a wire drops between dots a few pixels out of line, one of them slides
