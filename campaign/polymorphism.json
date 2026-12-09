@@ -1,7 +1,7 @@
 {
   "id": "Polymorphism",
   "title": "Polymorphism",
-  "intro": "Swapping a pair is the same work whatever the pair holds. Here a function takes types as inputs, so you make it once and use it on many types, wiring them on {canvasLevel:1}, the layer above the values.",
+  "intro": "Swapping a pair is the same work whatever the pair holds. Here a function takes types as inputs, so you make it once and use it on many types, piping them on {canvasLevel:1}, the layer above the values.",
   "needs": ["Functions", "Products", "Sums"],
   "levels": [
     {
@@ -13,13 +13,13 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "x",
       "values": [{ "α": "Nat", "x": "3" }, { "α": "Bool", "x": "Bool.true" }],
-      "outro": "One function handles numbers, Bools and every other type, because it never looks inside the value. The wire from `α` only tells the board what type the value has.",
+      "outro": "One function handles numbers, Bools and every other type, because it never looks inside the value. The pipe from `α` only tells the board what type the value has.",
       "leanNote": "In Lean, `α : Type` says that the input `α` is a type. A definition with a type input like this is called polymorphic."
     },
     {
       "id": "swap",
       "title": "Swap",
-      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` block makes `α × β` for the pair and another makes `β × α` for the output.\n\nThe label in a Match’s corner shows its result type, the type its cases deliver, and reads `?` with a blank mark until the Match’s output is wired.",
+      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` block makes `α × β` for the pair and another makes `β × α` for the output.\n\nThe label in a Match’s corner shows its result type, the type its cases deliver, and reads `?` with a blank mark until the Match’s output is piped.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -34,7 +34,7 @@
     {
       "id": "swap_numbers",
       "title": "Number and Bool",
-      "intro": "Use “swap” on this pair by wiring both of its types. A block placed from the Blocks panel while an empty input on {canvasLevel:1} is selected comes already wired to that input.",
+      "intro": "Use “swap” on this pair by piping both of its types. A block placed from the Blocks panel while an empty input on {canvasLevel:1} is selected comes already piped to that input.",
       "kind": "def",
       "highlights": ["Bool"],
       "statement": "(x : Nat × Bool) : Bool × Nat",
@@ -49,13 +49,13 @@
       "id": "swap_back",
       "title": "Swap back",
       "kind": "def",
-      "intro": "Use “swap” again, where the types come in on inputs. Wire them to its type inputs on {canvasLevel:1}.",
+      "intro": "Use “swap” again, where the types come in on inputs. Pipe them to its type inputs on {canvasLevel:1}.",
       "statement": "(γ δ : Type) (x : δ × γ) : γ × δ",
       "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["swap 0", "swap 1"],
       "solution": "swap δ γ x",
       "values": [{ "γ": "Nat", "δ": "Bool", "x": "Prod.mk Bool.true 3" }],
-      "outro": "The type wires say what each block is handed, and the board checks them against the values that arrive. Here the wires come from the inputs `γ` and `δ`, so your function works whatever types they bring."
+      "outro": "The type pipes say what each block is handed, and the board checks them against the values that arrive. Here the pipes come from the inputs `γ` and `δ`, so your function works whatever types they bring."
     },
     {
       "id": "mirror",
@@ -83,7 +83,7 @@
     {
       "id": "twice_both",
       "title": "Twice, two types",
-      "intro": "Pair `f` used twice on `n` with `g` used twice on `b`. The type wired to a “twice” block on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
+      "intro": "Pair `f` used twice on `n` with `g` used twice on `b`. The type piped to a “twice” block on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
       "kind": "def",
       "highlights": ["twice"],
       "statement": "(f : Nat → Nat) (g : Bool → Bool) (n : Nat) (b : Bool) : Nat × Bool",

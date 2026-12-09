@@ -26,7 +26,7 @@ const banned = /** @type {const} */ ([
   [/\bitems?\b/i, 'value or connection'], [/\bshifts?\b/i, 'topic'], [/\bjobs?\b/i, 'level'], [/\bmachines?\b/i, 'block or board'],
   [/\bbuilds?\b/, 'your board'], [/\bflags?\b/i, 'Bool'], [/\bchoices?\b/i, 'a value of a sum type'], [/\breasons?\b/i, 'proof'],
   [/\bclaims?\b/i, 'proposition'], [/\bcompartments?\b/i, 'field'], [/\bpack(?:s|ed|ing)?\b/i, 'make or put together'], [/\btags?\b/i, 'label'],
-  [/\bsockets?\b/i, 'input'], [/\boutlets?\b/i, 'output'], [/\barms?\b/i, 'case'], [/\bstatements?\b/i, 'target'], [/\bsorts?\b/i, 'Type or Prop'],
+  [/\bsockets?\b/i, 'port or input'], [/\b(?:un|re)?wir(?:e|es|ed|ing)\b/i, 'pipe'], [/\boutlets?\b/i, 'output'], [/\barms?\b/i, 'case'], [/\bstatements?\b/i, 'target'], [/\bsorts?\b/i, 'Type or Prop'],
   [/Π zone/i, 'a plain description'], [/use in place/i, 'Turn back into a zone'], [/function zones?/i, 'blueprint'],
 ]);
 

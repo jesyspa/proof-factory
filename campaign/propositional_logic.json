@@ -49,7 +49,7 @@
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "This is the wiring of “Swap”: proofs follow the same rules as values, so you make, open and wire them the same way.",
+      "outro": "These are the pipes of “Swap”: proofs follow the same rules as values, so you make, open and pipe them the same way.",
       "start": "match h with\n  | And.intro a b => _"
     },
     {
@@ -60,7 +60,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Or.inl _",
       "solution": "Or.inl hp",
-      "outro": "Nothing wired into “left” says what `q` is, so the block takes it from the output it feeds.",
+      "outro": "Nothing piped into “left” says what `q` is, so the block takes it from the output it feeds.",
       "leanNote": "Lean calls “left” and “right” `Or.inl` and `Or.inr`, and writes `p ∨ q` for “p or q”."
     },
     {
@@ -205,7 +205,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A proposition is something that may be true, such as `ArrowIsRed`, “the arrow is red”. A value of type `ArrowIsRed` is a proof that it holds, which means it is true, and a wire that carries a proof is purple."
+          "text": "A proposition is something that may be true, such as `ArrowIsRed`, “the arrow is red”. A value of type `ArrowIsRed` is a proof that it holds, which means it is true, and a pipe that carries a proof is purple."
         },
         {
           "id": "b2",

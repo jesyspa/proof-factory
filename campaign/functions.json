@@ -44,7 +44,7 @@
       "hideBlocks": true,
       "start": { "detached": "Shape.turn _" },
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "The “turn” block gives the shape it gets a quarter turn clockwise. Wire the input through it to the output.",
+      "intro": "The “turn” block gives the shape it gets a quarter turn clockwise. Pipe the input through it to the output.",
       "allows": { "constants": ["Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Shape.turn s"
     },
@@ -160,7 +160,7 @@
       "statement": "(c : Color) : Shape → Image",
       "values": [{ "c": "Color.red" }, { "c": "Color.blue" }],
       "toolValues": ["Shape.arrow"],
-      "intro": "Wire the color input into “paint”, then make the block a blueprint. Pipes from outside can run into a blueprint, so it paints in whichever color arrives.",
+      "intro": "Pipe the color input into “paint”, then make the block a blueprint. Pipes from outside can run into a blueprint, so it paints in whichever color arrives.",
       "outro": "Each color gives a different painting function. The pipe to the output shows the one for this example painting an arrow.",
       "allows": { "constants": ["Image.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "solution": "fun s => Image.paint c s"

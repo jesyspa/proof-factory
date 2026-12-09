@@ -1,11 +1,11 @@
 # Campaign
 
-Campaigns teach logic and programming through factories of wired blocks. They are plain JSON and do not depend on the editor.
+Campaigns teach logic and programming through factories of piped blocks. They are plain JSON and do not depend on the editor.
 
 - `campaign.json` names the main campaign and lists its shift files in order. Its `outline` gives, per shift, the shift's `id` and `title` each job's `id`, `title` and `star`, and each scene's `id`, `before` and `title`: what the menus show without loading a shift. Run `node campaign/outline.mjs` after changing any of these; `campaign.cases.mjs` fails while an outline is stale. An optional `"stars": true` shows the jobs' ★ marks; the main campaign leaves it off. An optional `"hint": false` hides the job Hint button, for a campaign played with a person present who gives the hints; Hint is on by default. The main campaign's shift files sit in this directory, named after their topic ids. `sandbox/` is the one-job campaign behind the main menu's Sandbox, opened at `/editor/?sandbox`: an empty board with every prelude block, whose job is never reported solved.
 - Each shift file has an `id`, a `title`, an `intro`, optionally [`needs`](#shift-dependencies) and [`track`](#the-campaign-map), its own `types`, `zones` and [`scenes`](#scenes), and its `levels`.
 - An optional `library` on a shift lists jobs of earlier shifts that its jobs may use as constants, already built and never played. Each entry copies its job's `id`, `title`, `kind`, `statement` and `solution` and names the shift it comes from in `from`; the shift declares any of that shift's types the entry names, in the same words. `campaign.cases.mjs` checks the copies against the originals. Entries are listed in dependency order, before the shift's own jobs.
-- An optional `"layers": false` on a shift hides layer 1 and up: no layer control, and no type inputs or type blocks on the board. The checker alone fills what is hidden, so a job's `start` must supply any hidden wire it cannot infer.
+- An optional `"layers": false` on a shift hides layer 1 and up: no layer control, and no type inputs or type blocks on the board. The checker alone fills what is hidden, so a job's `start` must supply any hidden pipe it cannot infer.
 - `format.mjs` writes a shift file in the house style, which `author-server.cases.mjs` checks for every shift. The [author server](../README.md#authoring) saves through it.
 - `schema.mjs` is the authoring format: the types of a manifest and a shift, and `parseManifest` and `parseChapter`, which validate campaign files. A parser returns the authored value unchanged or throws with the path of the bad field. `read.mjs` reads and validates a campaign from disk for Node scripts and tests (`readChapters(dir)`, `readChapter(file)`). `fixtures/zones.json` is a shift no campaign lists, for the map and bind zone tests. `fixtures/boards.json` is one no campaign lists, holding copies of boards the editor tests need.
 - `text.mjs` renders the prose fields of a job (the format is under [Jobs](#jobs)). `editor/app/interact/dialog.ts::prose` supplies the board's names for layers.
@@ -35,12 +35,12 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 - A scene introduces an idea that needs more than a pointer, and shows things as they look in the game.
 - A scene shows the problem before the solution: first what goes wrong without the idea, then the idea fixing it.
-- The game states each rule of the board as a rule where the player first meets it, such as that a value can feed any number of inputs and a wire carries one value at a time.
+- The game states each rule of the board as a rule where the player first meets it, such as that a value can feed any number of inputs and a pipe carries one value at a time.
 - Consecutive slides keep the board's scale and position, so only what changes moves, and each step shows its result.
 
 ### The board
 
-- Every port carries its type label. Types become something the player wires in the Polymorphism topic.
+- Every port carries its type label. Types become something the player pipes in the Polymorphism topic.
 - A label states its type exactly: a port labeled α carries values of type α.
 - A type and a value of that type look clearly different, and each thing on the board has a label of its own.
 - A level shows the layers the player works on; a higher layer appears when the level needs it.
@@ -50,7 +50,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 ### Words and text
 
-- Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and wires; the "board" is where a level's blocks go.
+- Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and pipes; the "board" is where a level's blocks go. A "pipe" carries a value, and a "port" is where a pipe meets a block.
 - The campaign is made of topics, and a topic of levels.
 - A level title is a short name, usually one to three words, for what the player builds, such as “Identity”, “Regroup”, “Red?” or “Not both”. The goal line says what to do, so the title need not. A title uses only words the player has met by then.
 - Level text says what the player can do and what to achieve, and every sentence helps the player.
@@ -61,7 +61,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 ### Levels
 
-- A level's board suits what the player does on it: room for what they place, input and output aligned for a direct connection, and wires that run straight.
+- A level's board suits what the player does on it: room for what they place, input and output aligned for a direct connection, and pipes that run straight.
 - Pre-placed material stays where the level puts it.
 - A level is a small JSON file, checked with the test suites.
 - When a player's function is wrong, the game names the test it failed.
@@ -109,12 +109,12 @@ An optional shift field `track` is `"programs"` (the default) or `"proofs"`. The
 | `kind` | `theorem` or `def`. For each `def`, register behavioral cases by shift and job ID in `behavior.mjs`. Both editors require a passing check. A `def` whose value is a type or type operator needs no cases: they apply the job and the player's definition to library types (`Nat`, `Bool`, `Option`, `List`). A `theorem` cannot have a sort-valued type. |
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. |
 | `allows` | The editor features the job enables, listed below. |
-| `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. `campaign/no-infer.mjs` parses the entries once per chapter, and loading the chapter fails on an entry that names an unknown constant or an input past the block's arity. The rules come from the job, not the saved board. |
-| `startingBlocks` | Optional. An array of editable palette blocks for a fresh or restarted job. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the board’s top-left corner, which the editor replaces with its own layout. An optional `level` puts the block on that layer (default 0); a block that the reference solution uses above layer 0 starts on the same layer. A λ zone starts with its usual single input. Three options set it up: `blueprint` starts it as a function zone, `delivers` wires its output to the job’s output, and `inputType` names the statement input wired as its input’s type. A saved board takes precedence. An entry with an `id` is a wired block, written by the campaign editor for a board no term can say (format: `editor/wired-start.ts`). |
+| `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to pipe them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. `campaign/no-infer.mjs` parses the entries once per chapter, and loading the chapter fails on an entry that names an unknown constant or an input past the block's arity. The rules come from the job, not the saved board. |
+| `startingBlocks` | Optional. An array of editable palette blocks for a fresh or restarted job. Each entry has a `kind` (e.g. `built` or `lambda`) and `x` and `y` in canvas units relative to the board’s top-left corner, which the editor replaces with its own layout. An optional `level` puts the block on that layer (default 0); a block that the reference solution uses above layer 0 starts on the same layer. A λ zone starts with its usual single input. Three options set it up: `blueprint` starts it as a function zone, `delivers` pipes its output to the job’s output, and `inputType` names the statement input piped as its input’s type. A saved board takes precedence. An entry with an `id` is a piped block, written by the campaign editor for a board no term can say (format: `editor/wired-start.ts`). |
 | `highlights` | Optional. Controls that pulse until the player uses them: `built`, `lambda`, `match`, `self`, `pi`, `map`, `bind` or `number` for a palette function, a constant's name for its palette block and `input` or `blueprint` for a λ zone's Add input and Make blueprint. The main campaign highlights each function or block at most once, in the first job whose player has to reach for it, because highlighting it later would give the job away. |
-| `values` | Optional, `def` jobs only. Examples, each an expression for the job's inputs by name, such as `[{ "n": "3" }, { "n": "0" }]`. The board writes on each wire, and on each unwired input of a `match` arm, the value it carries for the one the player picks, the first to begin with, as a [scene board](#scenes) with `values` does. A `match` has values only in the arm the example takes; recursive calls have them once the build checks. |
-| `toolValues` | Optional, with `values`, for a job whose output is a function: an expression for each input the function takes, in order, such as `["1", "3"]`. Once the job is solved, the function is fed them: the wire to the output reads `1, 3 → 4`, and a function zone delivering it shows the values inside. |
-| `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and wires on a fresh board or restart. A saved board takes precedence. |
+| `values` | Optional, `def` jobs only. Examples, each an expression for the job's inputs by name, such as `[{ "n": "3" }, { "n": "0" }]`. The board writes on each pipe, and on each unpiped input of a `match` arm, the value it carries for the one the player picks, the first to begin with, as a [scene board](#scenes) with `values` does. A `match` has values only in the arm the example takes; recursive calls have them once the build checks. |
+| `toolValues` | Optional, with `values`, for a job whose output is a function: an expression for each input the function takes, in order, such as `["1", "3"]`. Once the job is solved, the function is fed them: the pipe to the output reads `1, 3 → 4`, and a function zone delivering it shows the values inside. |
+| `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and pipes on a fresh board or restart. A saved board takes precedence. |
 | `showNames` | Optional. Inputs of the job whose names show on the board, and on its block in later jobs. Default: no name shows, except on an input that another type refers to, as `n` in `h : Even n`. Declare a name where the job has a real ambiguity: `m - n` is ambiguous, `m + n` is not, though both inputs are `Nat`. Job text, goals and examples name an input only where its name shows; the lints check it in the main campaign. |
 | `nameNote` | Optional. `true` draws a note beside the job's first named input that says what names are for. Set it on the first job of the campaign with `showNames`. |
 | `hideBlocks` | Optional. `true` hides the Blocks panel and the Hotkeys bar, for a job whose only block is already on the board. Do not also highlight a palette block. |
@@ -137,7 +137,7 @@ Use blank lines (`\n\n` in JSON) between paragraphs and backticks for types, for
 - `blueprint`: the Blueprint button.
 - `numerals` (optional, default false): the Number block, which makes a numeral. Numerals in the statement need no permission.
 
-The λ entry shows only with `lambda`, and only when the reference solution has more λ zones than the starting board. A newly placed campaign λ zone has one input. It starts as a blueprint in a job with `blueprint`, and in place otherwise. An in-place zone receives its inputs on wires and delivers its result. Make blueprint on a block or a λ zone turns it into a function that takes the unwired inputs the player would supply.
+The λ entry shows only with `lambda`, and only when the reference solution has more λ zones than the starting board. A newly placed campaign λ zone has one input. It starts as a blueprint in a job with `blueprint`, and in place otherwise. An in-place zone receives its inputs on pipes and delivers its result. Make blueprint on a block or a λ zone turns it into a function that takes the unpiped inputs the player would supply.
 
 ## Scenes
 
@@ -168,8 +168,8 @@ A `board` has:
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
 | `spelledOut` | Optional. `true` keeps parentheses around an arrow's arrow result, `p → (q → r)`, and shows `p → False` as written instead of `¬p`. A `¬p` written in the statement stays `¬p`. |
 | `upper` | Optional. `true` shows the layers above layer 0, which a board otherwise cuts off, with their blocks at full size; set it when the caption is about them. |
-| `play` | Optional animation. `deliver` and `run` send values along the wires to the output, one step after another. `seal` folds each λ zone on layer 0 into a closed block where its output leaves. |
-| `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each wire, and on each unwired input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values along. Types, proofs, functions and wires still waiting on something show none. |
+| `play` | Optional animation. `deliver` and `run` send values along the pipes to the output, one step after another. `seal` folds each λ zone on layer 0 into a closed block where its output leaves. |
+| `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each pipe, and on each unpiped input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values along. Types, proofs, functions and pipes still waiting on something show none. |
 
 The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
 
@@ -207,14 +207,14 @@ Each record's text, screenshot (with its numbered boxes) and board go to their o
 
 ## Partial starts
 
-Write `start` in the same language as `solution`, using `_` to leave a socket unwired. A string connects the term to the job’s result. `{ "detached": "…" }` imports the parts and their wires but leaves that last connection for the player. A start cannot already solve the job. The palette controls what the player can add, not what the job can supply.
+Write `start` in the same language as `solution`, using `_` to leave a port unpiped. A string connects the term to the job’s result. `{ "detached": "…" }` imports the parts and their pipes but leaves that last connection for the player. A start cannot already solve the job. The palette controls what the player can add, not what the job can supply.
 
-- `"start": "fun x => _"` connects a blueprint whose inner result is unwired.
+- `"start": "fun x => _"` connects a blueprint whose inner result is unpiped.
 - `"start": "fun c => fun g => _"` is a function zone whose result is another function zone, drawn nested. `fun c g => _` is one function zone with two inputs. Write a `solution` or scene board the same way as the start it continues. A `fun` that is the whole body of another `fun` opens its own zone; any other source of terms, such as the prelude, reads as the two-input form.
-- `"start": { "detached": "fun (_ : q) => _" }` leaves both the inner result and the job’s result unwired, but supplies the blueprint parameter’s type.
-- `"start": "match n with | Nat.zero => _ | Nat.succ k => Nat.succ (add _ k)"` in the job `add` supplies a Match with two arms, a constant and a recursive Self. The `Nat.zero` arm’s result and Self’s first argument are unwired.
+- `"start": { "detached": "fun (_ : q) => _" }` leaves both the inner result and the job’s result unpiped, but supplies the blueprint parameter’s type.
+- `"start": "match n with | Nat.zero => _ | Nat.succ k => Nat.succ (add _ k)"` in the job `add` supplies a Match with two arms, a constant and a recursive Self. The `Nat.zero` arm’s result and Self’s first argument are unpiped.
 
-Each `start` describes one expression, not a list of free-standing parts or screen coordinates. Keep the supplied parts in the same graph shape in `solution` so Hint can continue from them. For a detached part outside the palette, include its term unchanged in `solution`. The checker may fill an unwired socket by inference; use `noInfer` where the player must wire such a socket explicitly.
+Each `start` describes one expression, not a list of free-standing parts or screen coordinates. Keep the supplied parts in the same graph shape in `solution` so Hint can continue from them. For a detached part outside the palette, include its term unchanged in `solution`. The checker may fill an unpiped port by inference; use `noInfer` where the player must pipe such a port explicitly.
 
 ## Behavioral cases
 
@@ -231,13 +231,13 @@ Set `zones` on the shift to map a zone kind and a unary type constructor to an i
 }
 ```
 
-A Map or Bind zone takes `F α` and exposes one value `x : α` inside. Map's inner result wants `β`; Bind's wants `F β`. Both deliver `F β`. Wire the container to select `F`; each mapping applies only to its named type, including a type from this shift's `types`. No typeclass is involved.
+A Map or Bind zone takes `F α` and exposes one value `x : α` inside. Map's inner result wants `β`; Bind's wants `F β`. Both deliver `F β`. Pipe the container to select `F`; each mapping applies only to its named type, including a type from this shift's `types`. No typeclass is involved.
 
 Each implementation is a prelude constant or a job in the same shift. A job that enables a zone sees only implementations from the prelude or from strictly earlier jobs; the zone appears in its palette once at least one implementation is available. The implementations do not need to be listed in `allows.constants`.
 
 An implementation's first two arguments are `α β : Type`, followed by the container `F α` and a callback (in either order). The callback's type is `α → β` for Map or `α → F β` for Bind, and the implementation returns `F β`.
 
-Write the reference as a saturated call with inferred element types and an unannotated `fun` in the callback position, for example `option_bind _ _ box (fun x => Option.some x)`. Omit implicit type arguments. This imports as a zone when the job enables that kind, so Hint places the zone and wires its container and body. Other calls import as ordinary blocks. See `fixtures/zones.json` for a test-only shift.
+Write the reference as a saturated call with inferred element types and an unannotated `fun` in the callback position, for example `option_bind _ _ box (fun x => Option.some x)`. Omit implicit type arguments. This imports as a zone when the job enables that kind, so Hint places the zone and pipes its container and body. Other calls import as ordinary blocks. See `fixtures/zones.json` for a test-only shift.
 
 ## Types
 
@@ -270,7 +270,7 @@ A solution uses only what a board can express:
 
 - names of docks, of the binders of λ zones and Match arms, and of palette constants;
 - applications of constants, of Self and of local functions;
-- `let x := v; body`, which makes `v` once and wires it to every use of `x`: `let double := fun (x : Nat) => x + x; double (double n)` is one function zone feeding two Builds;
+- `let x := v; body`, which makes `v` once and pipes it to every use of `x`: `let double := fun (x : Nat) => x + x; double (double n)` is one function zone feeding two Builds;
 - `fun`, `match` on a single scrutinee with one arm per constructor (a constructor whose indices cannot match the scrutinee's may be left out), and `nomatch`;
 - `_` for an input the checker fills in, like the editor's forced connections;
 - numerals, which need `numerals`, and `+`, `*`, `≤` and `<` on `Nat`, which are the constants `Nat.add`, `Nat.mul`, `Nat.le` and `Nat.lt` and need them in the palette.

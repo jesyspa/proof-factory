@@ -1,12 +1,12 @@
 {
   "id": "Wiring",
-  "title": "Wiring",
-  "intro": "A test fixture of three wiring jobs; no campaign lists it.",
+  "title": "Piping",
+  "intro": "A test fixture of three piping jobs; no campaign lists it.",
   "levels": [
     {
       "id": "deliver",
       "title": "Delivery",
-      "intro": "The input marked `p` carries a proof of `p`, exactly what the output needs. Dragging from an input to a socket makes a wire.",
+      "intro": "The input marked `p` carries a proof of `p`, exactly what the output needs. Dragging from an input to a port makes a pipe.",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     {
       "id": "build",
       "title": "Build",
-      "intro": "You have a proof of `p` and a function `p → q`; the output needs a proof of `q`. Build runs a function on its argument: when it receives `p → q`, its argument socket asks for a proof of `p`.",
+      "intro": "You have a proof of `p` and a function `p → q`; the output needs a proof of `q`. Build runs a function on its argument: when it receives `p → q`, its argument port asks for a proof of `p`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },

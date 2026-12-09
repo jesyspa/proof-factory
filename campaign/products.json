@@ -79,7 +79,7 @@
       "id": "first_number",
       "title": "The number",
       "kind": "def",
-      "intro": "Send out the number the pair holds. A case’s wires can stay unused.",
+      "intro": "Send out the number the pair holds. A case’s pipes can stay unused.",
       "statement": "(x : Nat × Shape) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "values": [{ "x": "Prod.mk 3 Shape.arrow" }, { "x": "Prod.mk 0 Shape.square" }],
@@ -100,7 +100,7 @@
       "id": "paint_pair",
       "title": "Painted pair",
       "kind": "def",
-      "intro": "Paint the shape in the pair with the color in the pair. Place a Match from the Blocks panel and wire the pair to it.",
+      "intro": "Paint the shape in the pair with the color in the pair. Place a Match from the Blocks panel and pipe the pair to it.",
       "statement": "(x : Color × Shape) : Image",
       "allows": { "constants": ["Image.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match"],
@@ -143,7 +143,7 @@
       "values": [{ "f": "paint_pair" }],
       "toolValues": ["Color.red", "Shape.arrow"],
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
-      "outro": "The wire to the output shows the function fed red and then an arrow. A function on pairs and a two-input function can each be built from the other, so either one can do the other’s work."
+      "outro": "The pipe to the output shows the function fed red and then an arrow. A function on pairs and a two-input function can each be built from the other, so either one can do the other’s work."
     }
   ],
   "scenes": [
@@ -208,7 +208,7 @@
       "short": [
         {
           "id": "s1",
-          "text": "To use one value of a pair by itself, open the pair with a Match. A pair has one case, which hands on the first and the second value on wires of their own.",
+          "text": "To use one value of a pair by itself, open the pair with a Match. A pair has one case, which hands on the first and the second value on pipes of their own.",
           "board": {
             "statement": "(x : Color × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => Shape.turn s",
@@ -220,7 +220,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A pair arrives on one wire, so to use one of its values by itself you have to open it. A Match does that: a pair has one case, which hands on the first and the second value on wires of their own.",
+          "text": "A pair arrives on one pipe, so to use one of its values by itself you have to open it. A Match does that: a pair has one case, which hands on the first and the second value on pipes of their own.",
           "board": {
             "statement": "(x : Color × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => Shape.turn s",
