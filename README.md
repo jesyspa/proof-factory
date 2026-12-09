@@ -1,6 +1,6 @@
 # Proving with Pipes
 
-A prototype for building Lean proofs and programs as factory machines: blocks wired together on nested zones, checked by a small dependent type checker and exported as Lean 4.
+A prototype for building Lean proofs and programs as factory machines: blocks joined by pipes on nested zones, checked by a small dependent type checker and exported as Lean 4.
 
 ## Map
 

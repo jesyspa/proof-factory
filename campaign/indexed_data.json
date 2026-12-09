@@ -98,7 +98,7 @@
     {
       "id": "pair_up",
       "title": "Paired rows",
-      "intro": "Pair the first value of `xs` with the first value of `ys`, then do the same with the rest.",
+      "intro": "Pair the first value of `xs` with the first value of `ys`, then do the same with the rest. This is Zip on rows: both rows have length `n`, so neither runs out before the other.",
       "kind": "def",
       "statement": "(α β : Type) (n : Nat) (xs : Vec α n) (ys : Vec β n) : Vec (α × β) n",
       "allows": { "constants": ["Vec.nil", "Vec.cons", "Prod.mk"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
