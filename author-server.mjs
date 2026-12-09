@@ -25,6 +25,8 @@ import { assetFor, createPlaytestServer, editorAliases, media, pagePolicy, playt
 const checkout = fileURLToPath(new URL('.', import.meta.url));
 const HOST = '127.0.0.1';
 const maxBody = 1024 * 1024;
+// Tells the game that every shift may be opened; only this local server sends it.
+const freePlayTag = '<meta name="proving-with-pipes-free-play" content="enabled">';
 const fileRoute = /^\/author\/api\/file\/campaign\/((?:[\w-]+\/)?[\w-]+\.json)$/;
 
 class RequestError extends Error {
@@ -263,7 +265,7 @@ export function createAuthorServer({ root = checkout, commentsDir = authoringDir
         : path === '/author/' ? '/editor/app/author/index.html' : assetFor(path);
       if (!asset) throw new RequestError(404, 'Not found');
       let body = await readFile(join(root, asset));
-      if (asset === assetFor('/editor/')) body = body.toString('utf8').replace('<head>', `<head>\n${playtestTag}`);
+      if (asset === assetFor('/editor/')) body = body.toString('utf8').replace('<head>', `<head>\n${playtestTag}\n${freePlayTag}`);
       if (file) res.setHeader('ETag', versionOf(body));
       return send(res, 200, media[extname(asset)], body);
     } catch (error) {

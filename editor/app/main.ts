@@ -54,6 +54,7 @@ function main() {
     : new CampaignFiles(campaignId, '/campaign/', campaignId === 'classic' ? 'classic.json' : 'campaign.json'))) as CampaignFiles;
   // Keep openings and edits responsive: route what fits in a frame, then finish the wires between frames.
   const game = new Game(files, authoring ? null : localStorage, campaignId, 12);
+  game.freePlay = !authoring && !!document.querySelector('meta[name="proving-with-pipes-free-play"]');
   let refining = 0;
   const refine = () => {
     refining = 0;

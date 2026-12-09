@@ -22,7 +22,7 @@ node build-browser.mjs
 node author-server.mjs   # --port 8010, --data-dir ~/.local/share/proving-with-pipes/local-playtest
 ```
 
-It serves the game at <http://127.0.0.1:8010/editor/> and the campaign editor at <http://127.0.0.1:8010/author/>, both from this working tree. `/` and `/next/app/` redirect to the game with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. Add `?campaign=classic` to play the earlier [campaign](campaign/README.md).
+It serves the game at <http://127.0.0.1:8010/editor/> and the campaign editor at <http://127.0.0.1:8010/author/>, both from this working tree. `/` and `/next/app/` redirect to the game with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. The local server lets the player open any topic and level without solving earlier ones: it adds `<meta name="proving-with-pipes-free-play">` to the game page, which `playtest-server.mjs` never does. The map still marks topics complete, in progress, open or locked from the saved progress. Add `?campaign=classic` to play the earlier [campaign](campaign/README.md).
 
 The game always offers Send feedback. Feedback and other playtest events are recorded as the [playtest server](#hosting-a-playtest) records them, in `--data-dir` (default `local-playtest` beside the authoring directory, `~/.local/share/proving-with-pipes/local-playtest`); import them into the campaign editor with `node campaign/import-feedback.mjs <events.jsonl>`.
 

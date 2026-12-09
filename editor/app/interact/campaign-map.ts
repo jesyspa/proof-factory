@@ -118,7 +118,7 @@ export function setupMap(game: Game, stars: () => boolean, hooks: MapHooks) {
     const allNeeds = (shift.needs ?? game.outline.slice(0, c).map((o) => o.id)).map((id) => game.outline.findIndex((o) => o.id === id));
     const chips = allNeeds.length ? `<div class="chips"><span class="quiet">Needs</span>${allNeeds.map((m) =>
       `<button class="chip ${states[m]}" data-shift="${m}"><span class="mark ${states[m]}"></span>${esc(game.outline[m].title)}</button>`).join('')}</div>` : '';
-    const unlocked = s !== 'locked';
+    const unlocked = s !== 'locked' || game.freePlay;
     const scenes = (before: string) => (shift.scenes ?? []).filter((o) => o.before === before).map((o) =>
       `<li><button data-scene="${c}:${esc(o.id)}" class="scene-row">▸ ${esc(o.title ?? 'Opening')}</button></li>`).join('');
     const firstUnsolved = shift.levels.findIndex((_, i) => !game.isSolved(c, i));
@@ -127,7 +127,7 @@ export function setupMap(game: Game, stars: () => boolean, hooks: MapHooks) {
       return `${scenes(job.id)}<li><button data-job="${c}:${i}" class="${won ? 'done' : ''}${i === firstUnsolved ? ' next' : ''}"${current ? ' aria-current="true"' : ''}><span class="num">${i + 1}.</span><span>${esc(job.title)}${star(c, i)}${won ? ' <b class="tick">✓</b>' : ''}</span></button></li>`;
     }).join('')}${scenes('end')}</ol>`;
     const target = Math.max(0, firstUnsolved);
-    const go = s === 'progress' ? `Continue · Level ${target + 1}` : s === 'open' ? 'Start · Level 1' : '';
+    const go = s === 'progress' ? `Continue · Level ${target + 1}` : s === 'open' || s === 'locked' && game.freePlay ? 'Start · Level 1' : '';
     return `<section class="float pad topic ${s}"><div class="eyebrow">${TRACK_WORDS[trackOf(shift)].slice(0, -1)} topic${s === 'complete' || s === 'locked' ? ` · ${STATE_WORDS[s]}` : ''}</div>`
       + `<h2>${esc(shift.title)}</h2>${chips}`
       + `<div class="jobcount"><span>${done} / ${total} levels</span><span class="bar"><i style="width:${100 * done / total}%"></i></span></div>`

@@ -209,7 +209,9 @@ export class Game {
 
   // Which shifts the saved progress opens, by position in the outline.
   openShifts = () => openShifts(this.outline, (shift, job) => this.store.won([shift, job]));
-  isOpen = (c: number) => this.openShifts()[c] ?? false;
+  // The local test server lets the player open any shift; the map still shows the saved progress.
+  freePlay = false;
+  isOpen = (c: number) => this.freePlay || (this.openShifts()[c] ?? false);
 
   start(layers: ChosenLayers = {}): Machine { return startMachine(this.shift, this.i, layers); }
 
