@@ -149,7 +149,7 @@ await writeFile(join(dataDir, 'made-up.jsonl'), JSON.stringify({ type: 'feedback
   level: { chapterId: 'Implication', levelId: 'first_delivery' }, text: 'Made up.', screenshotFile: 'made-up.png',
   floor: { machine: shift.machine(0), presentation: {} } }));
 importFeedback(join(dataDir, 'made-up.jsonl'), { dir: join(dataDir, 'authoring') });
-const authorServer = createAuthorServer({ commentsDir: join(dataDir, 'authoring') });
+const authorServer = createAuthorServer({ commentsDir: join(dataDir, 'authoring'), playtestDir: join(dataDir, 'local-playtest') });
 try {
   await once(server.listen(0, '127.0.0.1'), 'listening');
   const origin = `http://127.0.0.1:${server.address().port}`;

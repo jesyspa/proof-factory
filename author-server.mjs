@@ -11,7 +11,7 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { accept, playtest, review, ReviewError, screenshot } from './author-review.mjs';
-import { anchorChanges, anchoredText, anchorName, append, authoringDir, baseFor, expirePlaytest, find, newId, readComments, readShift } from './campaign/comments.mjs';
+import { anchorChanges, anchoredText, anchorName, append, authoringDir, baseFor, expirePlaytest, find, localPlaytestDir, newId, readComments, readShift } from './campaign/comments.mjs';
 import { namedInCode } from './campaign/behavior.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
@@ -200,7 +200,7 @@ function answerComment(dir, id, action, { text }) {
 // The game it serves always offers Send feedback; feedback is recorded in
 // `playtestDir` as the playtest server records it, which is created on the
 // first submission.
-export function createAuthorServer({ root = checkout, commentsDir = authoringDir(), playtestDir } = {}) {
+export function createAuthorServer({ root = checkout, commentsDir = authoringDir(), playtestDir = localPlaytestDir() } = {}) {
   root = resolve(root);
   let feedback;
   const server = createServer(async (req, res) => {
@@ -285,7 +285,7 @@ export async function listenOnLoopback(server, port, host = HOST) {
 }
 
 if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
-  const { values: { port, 'data-dir': playtestDir } } = parseArgs({ options: {
+  const { values: { port, 'data-dir': playtestDir = localPlaytestDir() } } = parseArgs({ options: {
     port: { type: 'string', default: '8010' }, 'data-dir': { type: 'string' },
   } });
   expirePlaytest();

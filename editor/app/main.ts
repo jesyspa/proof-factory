@@ -268,7 +268,8 @@ function main() {
   (window as unknown as { __next: unknown }).__next = {
     game, view, ctx,
     files,
-    async open(c: number, i: number) { await files.open(); await campaign.open(c, i, true); },
+    // Opens a fresh board; an unseen opening scene is marked seen, not played.
+    async open(c: number, i: number) { await files.open(); await campaign.open(c, i, true, true); },
     loadReference() { game.load(game.shift.machine(game.i, { solution: true })); campaign.skipOutro(); ctx.refresh(); return game.solved; },
     solved: () => game.solved,
   };

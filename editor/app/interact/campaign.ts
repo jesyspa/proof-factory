@@ -53,7 +53,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   const unseen = (shift: Shift, before: string) =>
     shift.chapter.scenes?.find((s) => s.before === before && !game.sawScene(shift.chapter.id, s.id));
 
-  async function open(c: number, i: number, fresh = false) {
+  // `skipScenes` marks an unseen opening scene as seen instead of playing it.
+  async function open(c: number, i: number, fresh = false, skipScenes = false) {
     const mine = ++request;
     if (!game.outline[c]?.levels[i]) { c = 0; i = 0; }
     if (!files.shift(c)) loading(game.outline[c].title);
@@ -63,7 +64,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     hooks.leave();
     const shift = files.shift(c)!;
     const scene = unseen(shift, shift.level(i).id);
-    if (scene) await play(shift, c, scene, 'Start job');
+    if (scene && skipScenes) game.markScene(shift.chapter.id, scene.id);
+    else if (scene) await play(shift, c, scene, 'Start job');
     if (mine !== request) return;
     game.open(c, i, fresh);
     started = true;

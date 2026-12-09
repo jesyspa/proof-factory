@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { constants, lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { chmod, lstat, open, readFile, realpath, unlink, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +10,6 @@ import { attemptCounters, chapterRatings, hasBoxComment, hintActions, maxBoxComm
 import { prunePlaytest } from './playtest-retention.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const defaultDataDir = join(homedir(), '.proving-with-pipes-playtest');
 const editorPage = '/editor/app/index.html';
 // Turns on logging and Send feedback in the game's page.
 export const playtestTag = '<meta name="proving-with-pipes-playtest" content="enabled">';
@@ -250,7 +248,7 @@ function json(res, status, body) {
 }
 
 export function createPlaytestServer({
-  dataDir = defaultDataDir, origin, maxStorage = 1024 * MiB, trustProxy = false, limits = defaultLimits, now = Date.now,
+  dataDir, origin, maxStorage = 1024 * MiB, trustProxy = false, limits = defaultLimits, now = Date.now,
   maxActiveSubmissions = 8,
 } = {}) {
   if (origin !== undefined) {
@@ -423,8 +421,9 @@ export async function listenOnSocket(server, path) {
 
 if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
   const {
-    HOST = '127.0.0.1', PORT = '8000', SOCKET, DATA_DIR = defaultDataDir, ORIGIN, TRUST_PROXY, MAX_STORAGE_MIB = '1024',
+    HOST = '127.0.0.1', PORT = '8000', SOCKET, DATA_DIR, ORIGIN, TRUST_PROXY, MAX_STORAGE_MIB = '1024',
   } = process.env;
+  if (!DATA_DIR) throw new Error('Set DATA_DIR to a private directory for the playtest data');
   if (!/^\d+$/.test(PORT) || Number(PORT) > 65535) throw new Error('PORT must be an integer from 0 to 65535');
   if (!/^\d+$/.test(MAX_STORAGE_MIB)) throw new Error('MAX_STORAGE_MIB must be a whole number of MiB');
   if (![undefined, '0', '1'].includes(TRUST_PROXY)) throw new Error('TRUST_PROXY must be 0 or 1');

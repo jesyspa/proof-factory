@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -47,6 +47,10 @@ export const expiredText = '(playtest text expired)';
 
 export function authoringDir(env = process.env) {
   return join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'proving-with-pipes', 'authoring');
+}
+/** Where the local author server records Send feedback, beside the authoring directory. */
+export function localPlaytestDir(env = process.env) {
+  return join(dirname(authoringDir(env)), 'local-playtest');
 }
 const logFile = (dir = authoringDir()) => join(dir, 'comments.jsonl');
 
