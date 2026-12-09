@@ -28,6 +28,7 @@ const nat = constant('Nat'), bool = constant('Bool');
 const num = (n) => constant(String(n));
 const [zero, one, two, three, four] = [0, 1, 2, 3, 4].map(num);
 const [no, yes] = ['Bool.false', 'Bool.true'].map(constant);
+const [unit, tt] = ['Unit', 'Unit.unit'].map(constant);
 /** @param {Term} x */
 const succ = (x) => call('Nat.succ', x);
 const inc = fn(nat, succ);
@@ -178,6 +179,10 @@ const choices = {
   uncurry: examples([[combine, pair(nat, nat, one, three)], [combine, pair(nat, nat, four, zero)]]),
   curry: [[one, three], [four, zero]].flatMap((ns) => examples([[combinePair]], (f) => app(f, ...ns))),
   pred: naturals.pred,
+  nothing: examples([[]]),
+  try_pred: examples([[zero], [one], [three]]),
+  or_default: examples([[left(unit, nat, tt), three], [right(unit, nat, two), three], [right(unit, nat, zero), three]]),
+  try_pred_twice: examples([[zero], [one], [two], [four]]),
   is_zero: examples([[zero], [one], [three]]),
   add: addition(false),
   is_even: examples([[zero], [one], [two], [three], [four]]),

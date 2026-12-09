@@ -165,6 +165,47 @@
       "outro": "At 0 there is no smaller number, so the “0” arm delivers 0 itself."
     },
     {
+      "id": "nothing",
+      "title": "Make an item that holds no number",
+      "intro": "`Unit` is a type with a single value, which the “only value” block makes. An item of type `Unit ⊕ Nat` holds a number on the right, or that value on the left to say there is no number.",
+      "kind": "def",
+      "statement": ": Unit ⊕ Nat",
+      "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Unit.unit"],
+      "solution": "Sum.inl Unit.unit"
+    },
+    {
+      "id": "try_pred",
+      "title": "Count one back, or say there is none",
+      "intro": "At 0 there is no smaller number, and the left side can say so.",
+      "kind": "def",
+      "statement": "(n : Nat) : Unit ⊕ Nat",
+      "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "n": "3" }, { "n": "0" }],
+      "solution": "match n with\n  | Nat.zero => Sum.inl Unit.unit\n  | Nat.succ k => Sum.inr k",
+      "outro": "“−1” gives 0 for both 1 and 0, but this tells the 0 that comes from 1 apart from no number at all."
+    },
+    {
+      "id": "or_default",
+      "title": "Supply a fallback for a missing number",
+      "kind": "def",
+      "statement": "(x : Unit ⊕ Nat) (d : Nat) : Nat",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "x": "Sum.inr 2", "d": "5" }, { "x": "Sum.inl Unit.unit", "d": "5" }],
+      "solution": "match x with\n  | Sum.inl u => d\n  | Sum.inr n => n"
+    },
+    {
+      "id": "try_pred_twice",
+      "title": "Count two back, or say there is none",
+      "intro": "A Match can open the item that a block hands on, as well as an input.",
+      "kind": "def",
+      "statement": "(n : Nat) : Unit ⊕ Nat",
+      "allows": { "constants": ["try_pred", "Sum.inl", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "n": "3" }, { "n": "1" }],
+      "solution": "match try_pred n with\n  | Sum.inl u => Sum.inl u\n  | Sum.inr k => try_pred k",
+      "outro": "Once a step finds no number, the next step has nothing to work on, so the left side is handed on as it is."
+    },
+    {
       "id": "is_zero",
       "title": "Test whether a number is 0",
       "kind": "def",
