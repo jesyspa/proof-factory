@@ -26,7 +26,7 @@ export function setupDialog(dialog: HTMLDialogElement) {
   });
 
   function show(title: string, html: string, choices: Choice[], options: {
-    primary?: boolean; stacked?: boolean; screen?: boolean; aside?: boolean; escape?: typeof onEscape; focus?: string;
+    primary?: boolean; stacked?: boolean; screen?: boolean; aside?: boolean; below?: boolean; escape?: typeof onEscape; focus?: string;
   } = {}) {
     if (!dialog.open) opener = document.activeElement as HTMLElement | null;
     onEscape = options.escape;
@@ -43,6 +43,7 @@ export function setupDialog(dialog: HTMLDialogElement) {
     dialog.classList.toggle('stacked', !!options.stacked);
     dialog.classList.toggle('screen', !!options.screen);
     dialog.classList.toggle('aside', !!options.aside);
+    dialog.classList.toggle('below', !!options.below);
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     const focus = (options.focus && dialog.querySelector<HTMLElement>(options.focus)) || actions.firstElementChild as HTMLElement;

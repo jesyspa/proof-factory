@@ -6,7 +6,7 @@ import type { ChapterOutline, Track } from '../../campaign/schema.mjs';
 
 export const NODE_W = 164;
 export const NODE_H = 78;
-const COLUMN_GAP = 68; // the channel between two columns, where edges run upright
+const COLUMN_GAP = 100; // the channel between two columns, where edges run upright
 const ROW_GAP = 30;
 const LANE_TOP = 40; // room for the lane's label
 const LANE_BOTTOM = 30; // as far under the last row as the gap between rows is deep, so a corridor there stays clear of the border

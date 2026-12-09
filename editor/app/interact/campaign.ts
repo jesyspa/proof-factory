@@ -126,11 +126,19 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
       [['Start', enter], ['Back', welcome]], { primary: true, escape: welcome, screen: true });
   }
 
+  function about() {
+    dialog.show('About Proving with Pipes', aboutText, [
+      ...(hooks.showPrivacy ? [['Privacy', hooks.showPrivacy] as [string, () => void]] : []),
+      ['Back', welcome],
+    ], { escape: welcome });
+  }
+
   function welcome() {
     dialog.show('Proving with Pipes', themeChoice(), [
       ['Campaign (suggested)', () => started ? dialog.close() : game.returning ? enter() : intro()],
       ['Sandbox', hooks.openSandbox],
-    ], { primary: true, stacked: true, escape: started ? undefined : false, screen: !started });
+      ['About', about],
+    ], { primary: true, stacked: true, below: true, escape: started ? undefined : false, screen: !started });
     themeButtons();
   }
 
@@ -182,13 +190,9 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const where = `<p class="menu-where"><span>${esc(shiftLabel(game.c))}</span><strong>${esc(label(game.c, game.i))}${game.solved ? ' ✓' : ''}</strong></p>`;
     dialog.show('Menu', (started && !hooks.sandbox ? where : '') + themeChoice(), [
       ...(job ? [['Next level', () => advance(job)] as [string, () => void]] : []),
-      ...(hooks.sandbox ? [] : [['Topics', () => levels()] as [string, () => void]]),
       [hooks.sandbox ? 'Clear board…' : 'Restart level…', () => dialog.show(hooks.sandbox ? 'Clear the board?' : 'Restart this level?', prose(hooks.sandbox ? 'Every block and wire on this board will be removed.' : 'The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
-      ['About', () => dialog.show('About Proving with Pipes', aboutText, [
-        ...(hooks.showPrivacy ? [['Privacy', hooks.showPrivacy] as [string, () => void]] : []),
-        ['Back', menu],
-      ], { escape: menu })],
+      ...(hooks.sandbox ? [] : [['Campaign overview', () => levels()] as [string, () => void]]),
       ['Main menu', hooks.sandbox ? hooks.openMainMenu : welcome],
       ['Close'],
     ], { stacked: true });

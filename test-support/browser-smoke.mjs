@@ -44,7 +44,7 @@ async function play(page, origin) {
   assert.equal(await scene.count(), 0);
 
   await button('Menu').press('Enter');
-  await button('Topics').press('Enter');
+  await button('Campaign overview').press('Enter');
   await button('▸ Opening').press('Enter');
   await scene.waitFor();
   await page.keyboard.press('Escape');
