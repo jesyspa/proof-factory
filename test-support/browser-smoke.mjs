@@ -156,7 +156,7 @@ try {
   const session = await launchChromium();
   try {
     const errors = [];
-    const page = await session.browser.newPage({ viewport: { width: 900, height: 650 }, colorScheme: 'dark' });
+    const page = await session.browser.newPage({ viewport: { width: 900, height: 650 } });
     page.on('pageerror', error => errors.push(error.message));
     const authorPage = await session.browser.newPage();
     authorPage.on('pageerror', error => errors.push(error.message));
