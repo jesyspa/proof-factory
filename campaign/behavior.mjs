@@ -194,6 +194,12 @@ const paintTurned = (c) => fn(shapeType, (s) => paint(c, turn(s)));
 const turnFn = fn(shapeType, turn);
 const stackBoth = fn(colourType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
+/** @param {Term} c @param {Term} s @param {Term} n */
+const order = (c, s, n) => call('Order.mk', c, s, n);
+const orders = [[order(red, arrow, three)], [order(blue, turn(triangle), zero)]];
+const paintPairs = [[pair(colourType, shapeType, red, arrow)], [pair(colourType, shapeType, blue, turn(square))]];
+const stackPair = fn(pairType(colourType, shapeType), (p) => app(stackBoth,
+  call('Prod.fst', colourType, shapeType, p), call('Prod.snd', colourType, shapeType, p)));
 const addNat = fn(nat, (a) => fn(nat, (b) => call('Nat.add', a, b), 'b'), 'a');
 const choices = {
   pack: examples([[three, yes], [zero, no]]),
@@ -306,8 +312,14 @@ const suiteTable = {
     double: doubling,
   },
   Products: {
-    ...only(records, 'coord_sum', 'step_right', 'add_points', 'run_twice', 'count_up', 'advance'),
-    ...only(choices, 'pack', 'copy', 'first_number', 'sum_pair', 'swap', 'uncurry', 'curry'),
+    order_part: examples(orders), turned_order: examples(orders), double_order: examples(orders),
+    pack: examples([[red, arrow], [yellow, turn(square)]]),
+    with_turn: examples([[arrow], [turn(triangle)]]),
+    first_number: examples([[pair(nat, shapeType, three, arrow)], [pair(nat, shapeType, zero, square)]]),
+    sum_pair: choices.sum_pair,
+    paint_pair: examples(paintPairs), swap: examples(paintPairs),
+    uncurry: examples(paintPairs.map(([x]) => [stackBoth, x])),
+    curry: [[red, arrow], [blue, turn(square)]].flatMap((xs) => examples([[stackPair]], (f) => app(f, ...xs))),
   },
   Records: records,
 

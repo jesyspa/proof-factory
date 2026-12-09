@@ -93,7 +93,7 @@ test('examples use only forms the player has met, and a type input leaves none',
   for (const chapter of campaignChapters(['Products', 'Recursion', 'Stamps', 'Chains', 'Lists', 'Operators'])) {
     const shift = new Shift(chapter);
     for (const [i, level] of chapter.levels.entries()) {
-      if (level.kind !== 'def' || !['step_twice', 'three_steps', 'count_up', 'advance', 'tick', 'pass_count', 'no_items', 'same', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
+      if (level.kind !== 'def' || !['step_twice', 'three_steps', 'tick', 'pass_count', 'no_items', 'same', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
       const examples = shift.target(i).examples;
       shown.set(level.id, examples.length);
       for (const e of examples) assert.ok(readable(e.input) && readable(e.expected), `${level.id}: ${e.input}`);
@@ -101,7 +101,6 @@ test('examples use only forms the player has met, and a type input leaves none',
     }
   }
   // Examples that need Lean's match or field syntax drop out; the rest stay.
-  assert.equal(shown.get('count_up'), 0);
   assert.equal(shown.get('tick'), 0);
   assert.equal(shown.get('step_twice'), 0);
   assert.equal(shown.get('three_steps'), 1);

@@ -74,8 +74,17 @@ const only = (table, ...ids) => Object.fromEntries(ids.map((id) => [id, table[id
 /** @type {Record<string, Record<string, string>>} */
 const goals = {
   Products: {
-    ...only(records, 'coord_sum', 'step_right', 'add_points', 'run_twice', 'count_up', 'advance'),
-    ...only(choices, 'pack', 'copy', 'first_number', 'sum_pair', 'swap', 'uncurry', 'curry'),
+    order_part: 'Paint the order’s shape in the order’s colour.',
+    turned_order: 'Return the order with its shape turned a quarter turn clockwise.',
+    double_order: 'Return the order with its count doubled.',
+    pack: 'Pair the colour with the shape.',
+    with_turn: 'Pair the shape with the shape turned a quarter turn clockwise.',
+    first_number: 'Return the number in the pair.',
+    sum_pair: choices.sum_pair,
+    paint_pair: 'Paint the shape in the pair in the colour in the pair.',
+    swap: 'Return a pair with the shape first and the colour second.',
+    uncurry: 'Use the function on the colour and the shape in the pair, one at a time.',
+    curry: 'Return a function that takes a colour and a shape one at a time and uses the given function on them as a pair.',
   },
   Records: records,
   Choices: only(choices, 'negate', 'both_true', 'flag_to_number', 'to_number', 'wrap', 'mirror', 'nothing', 'or_default'),

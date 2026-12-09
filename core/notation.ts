@@ -54,11 +54,12 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Vec.cons', ['add front']], ['Vec.nil', ['empty']],
   ['Tree.leaf', ['leaf']], ['Tree.node', ['branch']],
   ['Point.mk', ['point']], ['Point.x', ['x']], ['Point.y', ['y']],
+  ['Order.mk', ['order']], ['Order.colour', ['colour']], ['Order.shape', ['shape']], ['Order.count', ['count']],
   ['Counter.mk', ['counter']], ['Counter.start', ['start']], ['Counter.step', ['step']],
   ['State.mk', ['state']], ['State.run', ['run']],
 
   ['match_and', ['swap', '∧']],
-  ['paint_with', ['paint with']], ['paint_any', ['paint any']], ['paint_maker', ['paint maker']], ['sum_pair', ['add pair']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
+  ['paint_with', ['paint with']], ['paint_any', ['paint any']], ['paint_maker', ['paint maker']], ['sum_pair', ['add pair']], ['paint_pair', ['paint pair']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
   ['two', ['two']], ['plusTwo', ['+2']], ['pred', ['−1']], ['add', ['add']], ['double', ['double']], ['mul', ['multiply']],
   ['succ_congr', ['+1 both sides']], ['zero_add', ['0 + n = n']], ['succ_add', ['move +1 out']], ['add_comm', ['swap the sum']],
   ['iterate', ['repeat']], ['negate', ['opposite']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']], ['try_pred', ['−1 if possible']], ['both_true', ['both true']],

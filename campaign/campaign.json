@@ -62,24 +62,22 @@
         "Machines"
       ],
       "levels": [
-        { "id": "coord_sum", "title": "Add x and y" },
-        { "id": "step_right", "title": "One step right" },
-        { "id": "add_points", "title": "Add two points" },
-        { "id": "run_twice", "title": "Take two steps" },
-        { "id": "count_up", "title": "Make a counter" },
-        { "id": "advance", "title": "Move a counter on" },
-        { "id": "pack", "title": "Make a pair from a number and a Bool" },
-        { "id": "copy", "title": "Make a pair from the same number twice" },
-        { "id": "first_number", "title": "Take the first number from a pair" },
+        { "id": "order_part", "title": "Paint the part an order asks for" },
+        { "id": "turned_order", "title": "Turn the shape in an order" },
+        { "id": "double_order", "title": "Order twice as many" },
+        { "id": "pack", "title": "Pair a colour with a shape" },
+        { "id": "with_turn", "title": "Pair a shape with its turn" },
+        { "id": "first_number", "title": "Take the number from a pair" },
         { "id": "sum_pair", "title": "Add the numbers in a pair" },
+        { "id": "paint_pair", "title": "Paint the shape in a pair" },
         { "id": "swap", "title": "Swap the parts of a pair" },
-        { "id": "uncurry", "title": "Use a two-step function on a pair" },
-        { "id": "curry", "title": "Turn a function on pairs into a two-step function" }
+        { "id": "uncurry", "title": "Use a two-input function on a pair" },
+        { "id": "curry", "title": "Turn a function on pairs into a two-input function" }
       ],
       "scenes": [
-        { "id": "opening", "before": "coord_sum" },
-        { "id": "counters", "before": "run_twice", "title": "A function in a field" },
-        { "id": "pairs", "before": "pack", "title": "Pairs" }
+        { "id": "opening", "before": "order_part" },
+        { "id": "pairs", "before": "pack", "title": "Pairs" },
+        { "id": "open_pair", "before": "first_number", "title": "Opening a pair" }
       ]
     },
     {
