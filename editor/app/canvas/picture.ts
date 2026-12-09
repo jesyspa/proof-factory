@@ -107,7 +107,7 @@ function glyph(shape: Shape, fill: string, ink: Ink): string {
 }
 
 const drop = (fill: string, ink: Ink) =>
-  `<path d="M8 1 C8 1 3 7 3 10.2 A5 5 0 0 0 13 10.2 C13 7 8 1 8 1Z" fill="${fill}" stroke="${ink.outline}" ${STROKE} stroke-linejoin="round"/>`;
+  `<path d="M8 1 C8 1 3 7 3 10.2 A5 5 0 0 0 13 10.2 C13 7 8 1 8 1Z" fill="${fill}" stroke="${ink.outline}" ${STROKE}/>`;
 
 const place = (d: Drawn, x: number, y: number) => `<g transform="translate(${x} ${y})">${d.svg}</g>`;
 
