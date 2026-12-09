@@ -100,7 +100,7 @@ test('a chosen block clicked onto an empty socket comes wired to it, on its laye
 });
 
 test('a block fed to a layer 1 socket of a wide arm stands over it, without widening the arm', () => {
-  const shifts = shiftFixtures('draft/shift8.json');
+  const shifts = shiftFixtures('draft/shift9.json');
   const game = deferredGame(shifts);
   game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'append_nil'), true);
   const [part, tool] = game.scene.nodes.flatMap(v => v.plugs.map(p => [v, p] as const)).find(([, p]) => p.text?.startsWith('f :'))!;

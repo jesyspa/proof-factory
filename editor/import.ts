@@ -203,6 +203,7 @@ export function machineBlockName(core: Core, name: string) {
   try { core.declaration(name); return floorConstant(name); } catch { return name; }
 }
 
+// `terms` holds the chapter's library entries, then its levels.
 export function importChapter(chapter: Chapter, core: Core, terms: LevelTerms[]): Workspace {
   const ports = new Map(terms.map((t) => [t.name, t.docks.length]));
   const arity = (name: string) => {
@@ -214,6 +215,6 @@ export function importChapter(chapter: Chapter, core: Core, terms: LevelTerms[])
     machines: terms.map((t, i) => importMachine(t, { arity, locked: true,
       constantName: (name) => terms.slice(0, i).some((d) => d.name === name) ? machineBlockName(core, name) : name,
     })),
-    noInfer: Object.fromEntries(terms.map((t, i) => [t.name, parseNoInfer(chapter.levels[i].noInfer)])),
+    noInfer: Object.fromEntries(chapter.levels.map((level, i) => [level.id, parseNoInfer(level.noInfer)])),
   };
 }

@@ -2,6 +2,7 @@
   "id": "Records",
   "title": "Items with compartments",
   "intro": "Points and counters are items with named compartments.",
+  "layers": false,
   "types": [
     { "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } },
     { "name": "Counter", "signature": ": Type", "fields": { "start": "Nat", "step": "Nat → Nat" } }

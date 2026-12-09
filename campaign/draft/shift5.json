@@ -1,8 +1,68 @@
 {
   "id": "Predicate",
-  "title": "Every, some and same",
-  "intro": "Claims about every value, about some value, and about two values being equal.",
+  "title": "Claims about values",
+  "intro": "Claims are types: claims about every value, about some value, and about two values being equal.",
   "levels": [
+    {
+      "id": "split",
+      "title": "Choose the claim to split on",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl h => _\n  | Or.inr h => _",
+      "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
+      "outro": "With `p` wired, one arm gets the `p` that the first rule takes and the other the `¬p` that the second takes.",
+      "leanNote": "The “holds or not” block is `Classical.em`, and its claim is its first argument. `p ∨ ¬p` is called the law of excluded middle."
+    },
+    {
+      "id": "by_contrapositive",
+      "title": "Prove q when ¬q gives ¬p",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hq => _\n  | Or.inr hnq => _",
+      "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
+      "outro": "Where `q` fails, the rule turns the `¬q` into a `¬p`, which clashes with your `p`, so that arm reaches `False` and can deliver anything.",
+      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
+    },
+    {
+      "id": "de_morgan",
+      "title": "At least one claim is false",
+      "intro": "`¬p ∨ ¬q` holds where `p` fails or `q` fails, and with a `p` in hand, the `¬(p ∧ q)` turns any `q` into `False`.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl hp => _\n  | Or.inr hnp => _",
+      "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
+      "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
+    },
+    {
+      "id": "not_not_elim",
+      "title": "Use a ¬¬p as a p",
+      "intro": "A `¬¬p` is a tool that turns a `¬p` into `False`, so it holds no `p` to take out.",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
+      "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Classical.em 0"],
+      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
+      "outro": "Where `p` fails, the `¬¬p` turns the `¬p` into `False`, so only the arm with a `p` has work to do.",
+      "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
+    },
+    {
+      "id": "pick_claim",
+      "title": "Prove Q for 3",
+      "intro": "The `n` socket of the Build takes its number on {canvasLevel:1}, where the target’s claim `Q 3` gets its 3.",
+      "kind": "theorem",
+      "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
+      "noInfer": ["Build 0"],
+      "start": "h _",
+      "solution": "h 3",
+      "outro": "The number goes on {canvasLevel:1} because it changes the claim, and so the type, of what the Build hands back: fed 3, the `∀ n, Q n` gives a reason for `Q 3`."
+    },
     {
       "id": "generalize",
       "title": "Prove Q for every value",
@@ -157,10 +217,77 @@
   ],
   "scenes": [
     {
-      "id": "opening",
-      "before": "generalize",
+      "id": "claim_stamps",
+      "before": "split",
       "card": true,
       "beats": [
+        {
+          "id": "layer",
+          "text": "Reasons were items too, and their claims were their types. In this shift {canvasLevel:1}, where types are made, is open again."
+        },
+        {
+          "id": "b1",
+          "text": "Claims are types too, marked `P`. The inputs `p` and `q` bring claims on {canvasLevel:1}, and the `And` block there makes `p ∧ q` from them. The `P` sockets of “both” can stay empty, because the board reads their claims off `hp` and `hq`.",
+          "board": { "upper": true, "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q", "term": "And.intro hp hq" }
+        },
+        {
+          "id": "b2",
+          "text": "The “holds or not” block has a socket on {canvasLevel:1} for its claim, here `r`, so it reads “r holds or not”.",
+          "board": { "upper": true, "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
+        },
+        {
+          "id": "b3",
+          "text": "The claim wired there decides what the arms of a Match on the block get: a reason for `r` in one and a `¬r` in the other.",
+          "board": {
+            "upper": true,
+            "statement": "(r q : Prop) : q",
+            "term": "match Classical.em r with\n  | Or.inl h => _\n  | Or.inr h => _"
+          }
+        }
+      ]
+    },
+    {
+      "id": "claim_from_number",
+      "before": "pick_claim",
+      "title": "A claim about a number",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A claim can mention a number. The input `Q` takes a number and hands back a claim about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of `h` and of the output.",
+          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : Q 2", "term": "h" }
+        },
+        {
+          "id": "b5",
+          "text": "The type of `Q` is made on {canvasLevel:2}, where `Prop` is the type of claims. So `Nat → Prop` is the type of a tool that turns a number into a claim."
+        },
+        {
+          "id": "b2",
+          "text": "The input `h` takes any number `n` and hands back a reason for `Q n`. Its tag writes this `∀ n, Q n`: for every number `n`, `Q n`.",
+          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" }
+        },
+        {
+          "id": "b3",
+          "text": "The type of `h` is made on {canvasLevel:1} in a zone marked `Π`. A number arrives inside at `n`, and the claim made from it, `Q n`, leaves through the upper `P` tag on the zone’s bottom wall; the lower `P` tag marks the whole zone as a claim."
+        },
+        {
+          "id": "b4",
+          "text": "The 2 that `h` is fed goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it."
+        }
+      ]
+    },
+    {
+      "id": "values",
+      "before": "generalize",
+      "beats": [
+        {
+          "id": "every_number",
+          "text": "Fed 3 and then 5, the one input `h` hands back reasons for `Q 3` and `Q 5`, and “both” joins them into `Q 3 ∧ Q 5`.",
+          "board": {
+            "upper": true,
+            "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5",
+            "term": "And.intro (h 3) (h 5)"
+          }
+        },
         { "id": "b1", "text": "A claim can be about a value, such as a number, a flag or a value of any other type." },
         {
           "id": "b2",
@@ -189,7 +316,8 @@
             "term": "fun x => And.intro (f x) (f x)"
           }
         }
-      ]
+      ],
+      "title": "Claims about values"
     },
     {
       "id": "some_value",

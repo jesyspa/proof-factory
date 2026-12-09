@@ -39,9 +39,13 @@ const preludeArity = (name) => {
   return count - (implicitInfo(core, name)?.skip ?? 0);
 };
 
+/** @param {{ kind: string, id: string, statement: string, solution: string }} level */
+const leanDeclaration = ({ kind, id, statement, solution }) =>
+  `${kind} ${id} ${statement} :=\n${solution.split('\n').map((line) => `  ${line}`).join('\n')}\n`;
+const librarySource = (chapter) => (chapter.library ?? []).map(leanDeclaration);
+
 function leanSource(chapter) {
-  const levels = [...chapter.library ?? [], ...chapter.levels].map(({ kind, id, statement, solution }) =>
-    `${kind} ${id} ${statement} :=\n${solution.split('\n').map((line) => `  ${line}`).join('\n')}\n`);
+  const levels = [...librarySource(chapter), ...chapter.levels.map(leanDeclaration)];
   const types = (chapter.types ?? []).map(({ name, signature, constructors, fields }) => fields
     ? `structure ${name} ${signature} where\n${Object.entries(fields).map(([field, type]) => `  ${field} : ${type}\n`).join('')}`
     : `inductive ${name} ${signature} where\n${Object.entries(constructors).map(([ctor, text]) => `  | ${ctor} ${text}\n`).join('')}`);
@@ -50,7 +54,7 @@ function leanSource(chapter) {
 }
 
 test('campaign shifts have 6–26 levels', () => {
-  assert.equal(chapters.length, 11);
+  assert.equal(chapters.length, 10);
   assert.equal(classicChapters.length, 9);
   for (const chapter of [...chapters, ...classicChapters]) {
     assert.ok(chapter.levels.length >= 6 && chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
@@ -129,7 +133,7 @@ for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
 for (const chapter of chapters.filter(({ id }) => id === 'Implication' || id === 'Naturals')) {
   nightlyTest(`${chapter.id}: Lean 4.33 accepts the tactic exports of the reference solutions`, () => {
     const shift = shiftFor(chapter);
-    const source = (chapter.types ?? []).map(({ name }) => printInductive(shift.core, name));
+    const source = [...(chapter.types ?? []).map(({ name }) => printInductive(shift.core, name)), ...librarySource(chapter)];
     for (const [i, level] of chapter.levels.entries()) {
       const { core, machines } = shift.check(i, shift.machine(i, { solution: true }));
       const { definition, lean } = machines.at(-1).verdict;

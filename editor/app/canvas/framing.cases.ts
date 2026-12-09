@@ -73,7 +73,7 @@ test('a Build with an elevated input has body geometry on its input layer at eve
 });
 
 test('a job where the player wires a claim opens with the inputs above the floor in view', () => {
-  const draft = deferredGame(shiftFixtures('draft/shift4.json'), null, 'draft');
+  const draft = deferredGame(shiftFixtures('draft/shift5.json'), null, 'draft');
   const width = 878, height = 884;
   for (const job of ['split', 'de_morgan', 'by_contrapositive', 'not_not_elim']) {
     draft.open(0, draft.outline[0].levels.findIndex(level => level.id === job), true);

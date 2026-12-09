@@ -256,7 +256,7 @@ test('an input with no known type goes by its name or block, and a hidden one by
 });
 
 test('a block on a tool socket is the only mistake reported, and an input a Match split is not offered', () => {
-  const shift = new Shift(readChapter('draft/shift8.json'));
+  const shift = new Shift(readChapter('draft/shift9.json'));
   const i = shift.index.get('append_nil')!, machine = shift.machine(i);
   const both = machine.nodes.find((n) => n.kind === 'const' && n.name === 'congrArg')!;
   assert.ok(both.kind === 'const');

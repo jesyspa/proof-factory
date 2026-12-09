@@ -2,6 +2,16 @@
   "id": "Naturals",
   "title": "Equal numbers",
   "intro": "The claims in this shift are equations between numbers.",
+  "library": [
+    {
+      "from": "Choices",
+      "id": "both_true",
+      "title": "Test whether both flags are true",
+      "kind": "def",
+      "statement": "(a b : Bool) : Bool",
+      "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b"
+    }
+  ],
   "levels": [
     {
       "id": "two_plus_two",
@@ -14,6 +24,17 @@
       "start": "Eq.refl _",
       "solution": "Eq.refl 4",
       "outro": "`2 + 2` runs to 4, so a proof of `4 = 4` is a proof of `2 + 2 = 4`."
+    },
+    {
+      "id": "both_same",
+      "title": "Test one flag against itself",
+      "intro": "“both true” is your job “Test whether both flags are true”, ready to use.",
+      "kind": "theorem",
+      "statement": "(b : Bool) : both_true b b = b",
+      "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => _",
+      "solution": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => Eq.refl _",
+      "outro": "Each arm knows which flag `b` is, so “both true” can run there. One proof for each arm covers every flag."
     },
     {
       "id": "add_succ",

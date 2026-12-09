@@ -2,16 +2,15 @@
   "title": "First Shifts",
   "chapters": [
     "draft/numbers.json",
+    "draft/shift10.json",
     "draft/shift2.json",
-    "draft/shift3.json",
     "draft/shift4.json",
+    "draft/shift8.json",
+    "draft/shift11.json",
+    "draft/shift3.json",
     "draft/shift5.json",
     "draft/shift6.json",
-    "draft/shift7.json",
-    "draft/shift8.json",
-    "draft/shift9.json",
-    "draft/shift10.json",
-    "draft/shift11.json"
+    "draft/shift9.json"
   ],
   "outline": [
     {
@@ -40,6 +39,22 @@
       ]
     },
     {
+      "id": "Records",
+      "title": "Items with compartments",
+      "levels": [
+        { "id": "coord_sum", "title": "Add x and y" },
+        { "id": "step_right", "title": "One step right" },
+        { "id": "add_points", "title": "Add two points" },
+        { "id": "run_twice", "title": "Take two steps" },
+        { "id": "count_up", "title": "Make a counter" },
+        { "id": "advance", "title": "Move a counter on" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "coord_sum" },
+        { "id": "counters", "before": "run_twice", "title": "A tool in a compartment" }
+      ]
+    },
+    {
       "id": "Choices",
       "title": "Pairs, choices and counting",
       "levels": [
@@ -49,6 +64,7 @@
         { "id": "sum_pair", "title": "Add the numbers in a pair" },
         { "id": "swap", "title": "Swap the parts of a pair" },
         { "id": "negate", "title": "Flip a flag" },
+        { "id": "both_true", "title": "Test whether both flags are true" },
         { "id": "flag_to_number", "title": "Turn a flag into a number" },
         { "id": "to_number", "title": "Turn a number or a flag into a number" },
         { "id": "wrap", "title": "Pack a number as a choice" },
@@ -74,6 +90,71 @@
         { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" },
         { "id": "counting", "before": "pred", "title": "What a number is made of" },
         { "id": "self", "before": "add", "title": "A job that runs itself" }
+      ]
+    },
+    {
+      "id": "Stamps",
+      "title": "What the types are",
+      "levels": [
+        { "id": "same", "title": "Hand on an item of any type" },
+        { "id": "swap", "title": "Swap a pair of any two types" },
+        { "id": "swap_numbers", "title": "Swap a number and a flag" },
+        { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
+        { "id": "mirror", "title": "Swap the sides of a choice of any two types" },
+        { "id": "twice", "title": "Use a tool twice, on any type" },
+        { "id": "twice_both", "title": "Use “twice” on a number and on a flag" },
+        { "id": "compose", "title": "Join two tools of any types" },
+        { "id": "flip", "title": "Swap the order of a tool’s inputs" },
+        { "id": "uncurry", "title": "Use a two-step tool on a pair of any types" }
+      ],
+      "scenes": [
+        { "id": "stamps", "before": "same" },
+        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for types" }
+      ]
+    },
+    {
+      "id": "Lists",
+      "title": "Lists and trees",
+      "levels": [
+        { "id": "two_list", "title": "A list of two numbers" },
+        { "id": "length", "title": "Count the items" },
+        { "id": "append", "title": "Join two lists" },
+        { "id": "map", "title": "Change every item" },
+        { "id": "reverse", "title": "Reverse a list" },
+        { "id": "single", "title": "A one-value tree" },
+        { "id": "mirror", "title": "Mirror" },
+        { "id": "total", "title": "Add up a tree" }
+      ],
+      "scenes": [
+        { "id": "opening", "before": "two_list" },
+        { "id": "head_tail", "before": "length", "title": "Open a list" },
+        { "id": "trees", "before": "single", "title": "Items that branch" }
+      ]
+    },
+    {
+      "id": "Chains",
+      "title": "Empty items and steps in a row",
+      "levels": [
+        { "id": "with_default", "title": "Supply a fallback for a missing number" },
+        { "id": "safe_pred", "title": "Step back only when possible" },
+        { "id": "option_map", "title": "Use a tool on what may be there" },
+        { "id": "step_twice", "title": "Use a step that can fail, twice" },
+        { "id": "and_then", "title": "Run a step on what may be there" },
+        { "id": "three_steps", "title": "Three steps that can fail" },
+        { "id": "add_maybe", "title": "Add two numbers that may be missing" },
+        { "id": "for_each", "title": "Gather a list from each item" },
+        { "id": "all_pairs", "title": "Pair every x with every y" },
+        { "id": "tick", "title": "Read the count and add one" },
+        { "id": "run_tick", "title": "Run tick from n" },
+        { "id": "pass_count", "title": "Run one State after another" },
+        { "id": "count_twice", "title": "Two ticks" }
+      ],
+      "scenes": [
+        { "id": "maybe", "before": "with_default" },
+        { "id": "opening", "before": "and_then", "title": "A step that can fail" },
+        { "id": "many", "before": "all_pairs", "title": "Once for each item" },
+        { "id": "state", "before": "tick", "title": "A count passed along" },
+        { "id": "closing", "before": "end", "title": "One step after another" }
       ]
     },
     {
@@ -122,37 +203,14 @@
       ]
     },
     {
-      "id": "Stamps",
-      "title": "What the types are",
+      "id": "Predicate",
+      "title": "Claims about values",
       "levels": [
-        { "id": "same", "title": "Hand on an item of any type" },
-        { "id": "swap", "title": "Swap a pair of any two types" },
-        { "id": "swap_numbers", "title": "Swap a number and a flag" },
-        { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
-        { "id": "mirror", "title": "Swap the sides of a choice of any two types" },
-        { "id": "twice", "title": "Use a tool twice, on any type" },
-        { "id": "twice_both", "title": "Use “twice” on a number and on a flag" },
-        { "id": "compose", "title": "Join two tools of any types" },
-        { "id": "flip", "title": "Swap the order of a tool’s inputs" },
-        { "id": "uncurry", "title": "Use a two-step tool on a pair of any types" },
         { "id": "split", "title": "Choose the claim to split on" },
         { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
         { "id": "de_morgan", "title": "At least one claim is false" },
         { "id": "not_not_elim", "title": "Use a ¬¬p as a p" },
-        { "id": "pick_claim", "title": "Prove Q for 3" }
-      ],
-      "scenes": [
-        { "id": "stamps", "before": "same" },
-        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Sockets for types" },
-        { "id": "claim_stamps", "before": "split", "title": "Claims are types" },
-        { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
-        { "id": "closing", "before": "end", "title": "Claims about every number" }
-      ]
-    },
-    {
-      "id": "Predicate",
-      "title": "Every, some and same",
-      "levels": [
+        { "id": "pick_claim", "title": "Prove Q for 3" },
         { "id": "generalize", "title": "Prove Q for every value" },
         { "id": "forall_and", "title": "Prove both for every value" },
         { "id": "forall_trans", "title": "Every P is a Q" },
@@ -171,7 +229,9 @@
         { "id": "congr_chain", "title": "Carry an equality through a tool" }
       ],
       "scenes": [
-        { "id": "opening", "before": "generalize" },
+        { "id": "claim_stamps", "before": "split" },
+        { "id": "claim_from_number", "before": "pick_claim", "title": "A claim about a number" },
+        { "id": "values", "before": "generalize", "title": "Claims about values" },
         { "id": "some_value", "before": "witness", "title": "At least one" },
         { "id": "same", "before": "reflexive", "title": "Equal values" },
         { "id": "opening_equality", "before": "symmetric", "title": "Open an equality" }
@@ -182,6 +242,7 @@
       "title": "Equal numbers",
       "levels": [
         { "id": "two_plus_two", "title": "Two plus two is four" },
+        { "id": "both_same", "title": "Test one flag against itself" },
         { "id": "add_succ", "title": "Add one more than n" },
         { "id": "succ_congr", "title": "Add one to both sides" },
         { "id": "zero_add", "title": "Zero plus n is n" },
@@ -199,49 +260,14 @@
       ]
     },
     {
-      "id": "Maybe",
-      "title": "Flags and empty items",
+      "id": "Inductive",
+      "title": "Proofs about lists, trees and even numbers",
       "levels": [
-        { "id": "both_true", "title": "Test whether both flags are true" },
-        { "id": "both_same", "title": "Test one flag against itself" },
-        { "id": "with_default", "title": "Supply a fallback for a missing number" },
-        { "id": "safe_pred", "title": "Step back only when possible" },
-        { "id": "option_map", "title": "Use a tool on what may be there" },
-        { "id": "step_twice", "title": "Use a step that can fail, twice" }
-      ],
-      "scenes": [
-        { "id": "maybe", "before": "with_default", "title": "An item that may be empty" },
-        { "id": "closing", "before": "end", "title": "A step that can fail" }
-      ]
-    },
-    {
-      "id": "Lists",
-      "title": "Items in a row",
-      "levels": [
-        { "id": "two_list", "title": "A list of two numbers" },
-        { "id": "length", "title": "Count the items" },
-        { "id": "append", "title": "Join two lists" },
-        { "id": "map", "title": "Change every item" },
-        { "id": "reverse", "title": "Reverse a list" },
         { "id": "length_append", "title": "The length of a joined list" },
         { "id": "append_nil", "title": "Joining an empty list on the right" },
         { "id": "map_map", "title": "Two passes, one pass" },
         { "id": "reverse_append_singleton", "title": "The last item comes out first" },
-        { "id": "reverse_reverse", "title": "Reversing twice restores the list" }
-      ],
-      "scenes": [
-        { "id": "opening", "before": "two_list" },
-        { "id": "head_tail", "before": "length", "title": "Open a list" },
-        { "id": "closing", "before": "end", "title": "Lists of any length" }
-      ]
-    },
-    {
-      "id": "Inductive",
-      "title": "Trees and even numbers",
-      "levels": [
-        { "id": "single", "title": "A one-value tree" },
-        { "id": "mirror", "title": "Mirror" },
-        { "id": "total", "title": "Add up a tree" },
+        { "id": "reverse_reverse", "title": "Reversing twice restores the list" },
         { "id": "mirror_mirror", "title": "Mirror twice" },
         { "id": "even_four", "title": "Four is even" },
         { "id": "even_double", "title": "Doubles are even" },
@@ -249,46 +275,9 @@
         { "id": "even_half", "title": "Evens are doubles" }
       ],
       "scenes": [
-        { "id": "opening", "before": "single" },
+        { "id": "lists", "before": "mirror_mirror", "title": "Lists of any length" },
         { "id": "even", "before": "even_four", "title": "Proofs that a number is even" },
         { "id": "which_way", "before": "even_add", "title": "How was it made?" }
-      ]
-    },
-    {
-      "id": "Records",
-      "title": "Items with compartments",
-      "levels": [
-        { "id": "coord_sum", "title": "Add x and y" },
-        { "id": "step_right", "title": "One step right" },
-        { "id": "add_points", "title": "Add two points" },
-        { "id": "run_twice", "title": "Take two steps" },
-        { "id": "count_up", "title": "Make a counter" },
-        { "id": "advance", "title": "Move a counter on" }
-      ],
-      "scenes": [
-        { "id": "opening", "before": "coord_sum" },
-        { "id": "counters", "before": "run_twice", "title": "A tool in a compartment" }
-      ]
-    },
-    {
-      "id": "Chains",
-      "title": "And then",
-      "levels": [
-        { "id": "and_then", "title": "Run a step on what may be there" },
-        { "id": "three_steps", "title": "Three steps that can fail" },
-        { "id": "add_maybe", "title": "Add two numbers that may be missing" },
-        { "id": "for_each", "title": "Gather a list from each item" },
-        { "id": "all_pairs", "title": "Pair every x with every y" },
-        { "id": "tick", "title": "Read the count and add one" },
-        { "id": "run_tick", "title": "Run tick from n" },
-        { "id": "pass_count", "title": "Run one State after another" },
-        { "id": "count_twice", "title": "Two ticks" }
-      ],
-      "scenes": [
-        { "id": "opening", "before": "and_then" },
-        { "id": "many", "before": "all_pairs", "title": "Once for each item" },
-        { "id": "state", "before": "tick", "title": "A count passed along" },
-        { "id": "closing", "before": "end", "title": "One step after another" }
       ]
     }
   ]

@@ -321,9 +321,10 @@ export function chapterElaborator(chapter, core) {
   };
 }
 
-// Elaborates every level of a chapter in order.
+// Elaborates the library entries and then every level of a chapter, in order.
 /** @param {Parameters<typeof chapterElaborator>[0]} chapter @param {Core} core @returns {LevelTerms[]} */
 export function elaborateChapter(chapter, core) {
   const { level } = chapterElaborator(chapter, core);
-  return chapter.levels.map((_, i) => level(i));
+  const before = chapter.library?.length ?? 0;
+  return Array.from({ length: before + chapter.levels.length }, (_, i) => level(i - before));
 }

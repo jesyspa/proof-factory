@@ -58,7 +58,7 @@
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "Swapping the numbers in a pair takes the same wiring, with numbers on the wires instead of reasons.",
+      "outro": "“swap” on a pair of any two types takes the same wiring, with items on the wires instead of reasons.",
       "start": "match h with\n  | And.intro a b => _"
     },
     {
@@ -89,7 +89,7 @@
       "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Or.inl a => Or.inr a\n  | Or.inr b => Or.inl b",
-      "outro": "Swapping the sides of a choice between a number and a flag takes the same wiring. A `p ∨ q` is a choice with a reason on each side."
+      "outro": "Swapping the sides of a choice of any two types takes the same wiring. A `p ∨ q` is a choice with a reason on each side."
     },
     {
       "id": "or_regroup",

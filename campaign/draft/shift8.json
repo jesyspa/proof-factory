@@ -1,7 +1,14 @@
 {
   "id": "Lists",
-  "title": "Items in a row",
-  "intro": "The items in this shift are lists: any number of things of one type, in order.",
+  "title": "Lists and trees",
+  "intro": "A list holds any number of things of one type, in order, and a tree holds them in branches.",
+  "types": [
+    {
+      "name": "Tree",
+      "signature": "(α : Type) : Type",
+      "constructors": { "leaf": ": Tree α", "node": "(left : Tree α) (value : α) (right : Tree α) : Tree α" }
+    }
+  ],
   "levels": [
     {
       "id": "two_list",
@@ -75,61 +82,33 @@
       "outro": "The first item goes last, joined on as a list of its own, `[k]`, behind the rest in reverse."
     },
     {
-      "id": "length_append",
-      "title": "The length of a joined list",
-      "kind": "theorem",
-      "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
-      "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α _ ys)",
-      "noInfer": ["Self 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α t ys)",
-      "outro": "Each item of `xs` adds one to the length of the joined list and one to the sum, so joining loses no item and makes none."
+      "id": "single",
+      "title": "A one-value tree",
+      "kind": "def",
+      "statement": "(α : Type) (x : α) : Tree α",
+      "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Tree.leaf", "Tree.node"],
+      "solution": "Tree.node Tree.leaf x Tree.leaf",
+      "leanNote": "Lean calls a type defined by the ways to build it an inductive type, and each of those ways a constructor."
     },
     {
-      "id": "append_nil",
-      "title": "Joining an empty list on the right",
-      "kind": "theorem",
-      "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Make blueprint turns a block into a tool whose inputs are its empty sockets; a wired socket stays wired, and the tool uses what it carries every time.\n\n“both sides” takes its tool on {canvasLevel:1}, and only blocks on that layer can feed it. A block you pick and click onto an empty socket is wired to it, on the socket’s layer.",
-      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (append_nil α j)",
-      "noInfer": ["congrArg 4", "List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "The tool puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the claim about `k :: j`."
+      "id": "mirror",
+      "title": "Mirror",
+      "kind": "def",
+      "statement": "(α : Type) (t : Tree α) : Tree α",
+      "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α _) x (mirror α _)",
+      "solution": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α r) x (mirror α l)",
+      "outro": "Self may take either subtree, because both are smaller than the branch they came from.",
+      "leanNote": "Calling Self only on parts of the input is called structural recursion."
     },
     {
-      "id": "map_map",
-      "title": "Two passes, one pass",
-      "kind": "theorem",
-      "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
-      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (map_map α β γ f g j)",
-      "noInfer": ["congrArg 4", "List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
-      "outro": "Changing every item with `f` and then every item with `g` gives the same list as one pass that does both to each item."
-    },
-    {
-      "id": "reverse_append_singleton",
-      "title": "The last item comes out first",
-      "kind": "theorem",
-      "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
-      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append", "reverse"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (reverse_append_singleton α j h)",
-      "noInfer": ["congrArg 4", "append 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => append α r (List.cons k List.nil)) (reverse_append_singleton α j h)",
-      "outro": "Whatever is joined on at the end of a list is at the front once the list is reversed."
-    },
-    {
-      "id": "reverse_reverse",
-      "title": "Reversing twice restores the list",
-      "kind": "theorem",
-      "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "intro": "“last to first” is your proof that reversing a list with `h` joined on at its end puts `h` in front.",
-      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
-      "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans (reverse_append_singleton α (reverse α t) h) (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "Reversing sends the first item to the end, and reversing again brings it back to the front."
+      "id": "total",
+      "title": "Add up a tree",
+      "kind": "def",
+      "statement": "(t : Tree Nat) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match t with\n  | Tree.leaf => Nat.zero\n  | Tree.node l x r => total l + x + total r"
     }
   ],
   "scenes": [
@@ -185,21 +164,22 @@
       ]
     },
     {
-      "id": "closing",
-      "before": "end",
-      "title": "Lists of any length",
+      "id": "trees",
+      "before": "single",
       "beats": [
+        { "id": "b1", "text": "A kind of item can be given by the blocks that make one. A tree is such a kind." },
         {
-          "id": "b1",
-          "text": "Reversed twice, these three numbers are back in order. Your proof says the same of every list, whatever its items and however many there are.",
-          "board": {
-            "statement": "(α : Type) (xs : List α) : List α",
-            "term": "reverse α (reverse α xs)",
-            "values": { "α": "Nat", "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))" },
-            "play": "run"
-          }
+          "id": "b2",
+          "text": "A `Tree Nat` item holds numbers. The `leaf` block makes an empty one.",
+          "board": { "statement": ": Tree Nat", "term": "Tree.leaf" }
+        },
+        {
+          "id": "b3",
+          "text": "The “branch” block puts a left tree, a value and a right tree together into one tree. Those inner trees can be branches too.",
+          "board": { "statement": "(t : Tree Nat) (n : Nat) : Tree Nat", "term": "Tree.node t n t" }
         }
-      ]
+      ],
+      "title": "Items that branch"
     }
   ]
 }
