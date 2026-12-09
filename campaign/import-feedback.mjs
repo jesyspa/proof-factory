@@ -7,7 +7,7 @@ import { lstatSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'n
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { maxBoardBytes, recordedCampaigns } from '../playtest/playtest-schema.mjs';
-import { append, authoringDir, baseFor, expirePlaytest, readEvents, retention } from './comments.mjs';
+import { append, authoringDir, baseFor, expirePlaytest, readEvents, readMoves, retention } from './comments.mjs';
 import { manifestFolder, readManifest } from './read.mjs';
 import { anchorPlace } from './schema.mjs';
 
@@ -33,16 +33,29 @@ function textOf({ text, rating, annotations }) {
 const manifestsOf = { main: ['', 'classic.json'], draft: [''], classic: ['classic.json'], 'cub-fp-2026': ['cub-fp-2026/'] };
 
 // A rating is about its shift; other feedback is about the job it was sent from.
-/** @param {any} record @param {Map<string, ReturnType<typeof readManifest>>} manifests @returns {Anchor | null} */
-function anchorOf({ campaign = 'main', level, rating }, manifests) {
+// A record names the shift and job as they were when it was sent, so the main
+// campaign's shifts that were split or merged since are followed through `moves`.
+/** @param {any} record @param {Map<string, ReturnType<typeof readManifest>>} manifests @param {ReturnType<typeof readMoves>} moves @returns {Anchor | null} */
+function anchorOf({ campaign = 'main', level, rating }, manifests, moves) {
   if (!recordedCampaigns.includes(campaign)) return null;
   for (const name of manifestsOf[campaign]) {
     let manifest = manifests.get(name);
     if (!manifest) manifests.set(name, manifest = readManifest(name));
+    const at = (/** @type {string} */ chapter, /** @type {string} */ job) => {
+      const i = manifest.chapters.indexOf(chapter);
+      if (i < 0 || !manifest.outline[i].levels.some((entry) => entry.id === job)) return null;
+      const shift = anchorPlace(`${manifestFolder(name)}${chapter}`);
+      return rating === undefined ? { ...shift, job } : shift;
+    };
     const i = manifest.outline.findIndex((shift) => shift.id === level.chapterId);
-    if (i < 0 || !manifest.outline[i].levels.some((job) => job.id === level.levelId)) continue;
-    const shift = anchorPlace(`${manifestFolder(name)}${manifest.chapters[i]}`);
-    return rating === undefined ? { ...shift, job: level.levelId } : shift;
+    if (i >= 0 && manifest.outline[i].levels.some((job) => job.id === level.levelId)) return at(manifest.chapters[i], level.levelId);
+    if (name !== '') continue;
+    for (const entry of Object.values(moves)) {
+      if (entry.shift !== level.chapterId) continue;
+      const to = Object.hasOwn(entry.jobs ?? {}, level.levelId) ? entry.jobs?.[level.levelId] : entry.to;
+      const anchor = to && at(to, level.levelId);
+      if (anchor) return anchor;
+    }
   }
   return null;
 }
@@ -61,6 +74,7 @@ export function importFeedback(events, { dir = authoringDir(), now = Date.now() 
   expirePlaytest(dir, now);
   const known = new Set(readEvents(dir).map((event) => event.id));
   const manifests = new Map();
+  const moves = readMoves();
   /** @type {Record<string, number>} */
   const skipped = {};
   let imported = 0, present = 0, lost = 0, oversized = 0;
@@ -78,7 +92,7 @@ export function importFeedback(events, { dir = authoringDir(), now = Date.now() 
     if (!record.level) { skip('not sent from a job'); continue; }
     const text = textOf(record);
     if (!text) { skip('no text'); continue; }
-    const anchor = anchorOf(record, manifests);
+    const anchor = anchorOf(record, manifests, moves);
     if (!anchor) { skip('unknown shift or job'); continue; }
 
     /** @type {string[]} */

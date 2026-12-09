@@ -108,6 +108,8 @@ An agent's commands:
 | `node campaign/comments.mjs landed <id> --commit <sha>` | Records the commit on `origin/main` that landed an accepted comment. |
 | `node campaign/comments.mjs reply <id> --text <text> [--by <name>]` | Adds to the thread. |
 
+`moves.json` records where the jobs and scenes of shift files went when shifts were split or merged, so that comments and playtest feedback, which name the shift file and job they were made on, still find them. Each entry is keyed by the old file and gives the old shift's `id`, where the whole file went (`to`), and the jobs and scenes that went to another file (`jobs`, `scenes`; `null` for one that was cut). `readComments` and `import-feedback.mjs` follow it. Add an entry whenever a job or scene moves out of a shift file or a file is renamed.
+
 The agent loop:
 
 1. Wait for `comments.jsonl` to change (a file-change wake), or be started by hand, and `list --queued` and `list --accepted`.

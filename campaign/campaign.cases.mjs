@@ -15,6 +15,7 @@ import { highlightProblems, paletteShapeProblems, paletteUseProblems, writingPro
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
+import { readMoves } from './comments.mjs';
 import { needsClosure, needsProblems, openShifts } from './needs.mjs';
 import { allBeats, parseChapter } from './schema.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
@@ -464,4 +465,18 @@ test('a highlight is new only to the shifts that build on its shift', () => {
 
 test('every campaign lists its shifts after the shifts they need', () => {
   for (const list of [chapters, classicChapters, workshopChapters]) assert.deepEqual(needsProblems(list), []);
+});
+
+test('moves.json sends each moved job and scene to a shift file that has it', () => {
+  const moves = readMoves();
+  const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+  for (const [from, { to, jobs = {}, scenes = {} }] of Object.entries(moves)) {
+    for (const [kind, key, moved] of [['job', 'levels', jobs], ['scene', 'scenes', scenes]]) {
+      for (const [id, file] of Object.entries(moved)) {
+        if (file === null) continue;
+        assert.ok(read(file)[key]?.some((item) => item.id === id), `${from}: ${kind} ${id} is not in ${file}`);
+      }
+    }
+    if (to) assert.ok(read(to), `${from}: ${to} is missing`);
+  }
 });

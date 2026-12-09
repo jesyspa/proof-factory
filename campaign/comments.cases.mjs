@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { anchorSvg } from '../editor/board-svg.ts';
-import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, main, readShift, resolve } from './comments.mjs';
+import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, main, readComments, readShift, relocate, resolve } from './comments.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'comments-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -125,4 +125,36 @@ nightlyTest('a beat anchor draws its board, or nothing where the beat has none',
   const scene = { campaign: 'main', file: 'scenes.json', scene: 'workshop' };
   assert.match(anchorSvg({ ...scene, beat: 'b2' }, shift), /class="part zone lambda".*class="part block build"/s);
   assert.equal(anchorSvg({ campaign: 'main', file: 'scenes.json', scene: 'opening', beat: 'b1' }, shift), null);
+});
+
+test('a comment on a job or scene that moved to another shift file follows it', () => {
+  const moves = {
+    'draft/old.json': { shift: 'Old', jobs: { moved: 'draft/new.json', cut: null }, scenes: { intro: 'draft/new.json' } },
+    'draft/renamed.json': { shift: 'Renamed', to: 'draft/products.json', jobs: { elsewhere: 'draft/new.json' } },
+  };
+  const place = { campaign: 'draft', file: 'old.json' };
+  const stays = () => true, gone = () => false;
+  assert.deepEqual(relocate({ ...place, job: 'moved', field: 'title' }, moves, gone), { campaign: 'draft', file: 'new.json', job: 'moved', field: 'title' });
+  assert.deepEqual(relocate({ ...place, scene: 'intro', beat: 'b1' }, moves, gone), { campaign: 'draft', file: 'new.json', scene: 'intro', beat: 'b1' });
+  assert.deepEqual(relocate({ ...place, job: 'moved' }, moves, stays), { ...place, job: 'moved' }, 'a job still in its file stays');
+  assert.deepEqual(relocate({ ...place, job: 'cut' }, moves, gone), { ...place, job: 'cut' }, 'a cut job has nowhere to go');
+  assert.deepEqual(relocate({ ...place, job: 'kept' }, moves, gone), { ...place, job: 'kept' });
+  assert.deepEqual(relocate({ ...place }, moves, gone), place, 'a shift comment stays when the shift file does');
+  const renamed = { campaign: 'draft', file: 'renamed.json' };
+  assert.deepEqual(relocate(renamed, moves, gone), { campaign: 'draft', file: 'products.json' });
+  assert.deepEqual(relocate({ ...renamed, job: 'any' }, moves, gone), { campaign: 'draft', file: 'products.json', job: 'any' });
+  assert.deepEqual(relocate({ ...renamed, job: 'elsewhere' }, moves, gone), { campaign: 'draft', file: 'new.json', job: 'elsewhere' });
+  assert.deepEqual(relocate({ campaign: 'main', file: 'implication.json', job: 'x' }, moves, gone), { campaign: 'main', file: 'implication.json', job: 'x' });
+});
+
+test('readComments gives each comment the file its job is in now', () => {
+  const root = new URL(`file://${mkdtempSync(join(scratch, 'root-'))}/`);
+  mkdirSync(new URL('draft/', root));
+  const file = (name, ids) => writeFileSync(new URL(`draft/${name}`, root), JSON.stringify({ levels: ids.map((id) => ({ id })) }));
+  file('old.json', ['kept', 'back']);
+  file('new.json', ['moved', 'back']);
+  writeFileSync(new URL('moves.json', root), JSON.stringify({ 'draft/old.json': { shift: 'Old', jobs: { moved: 'draft/new.json', back: 'draft/new.json' } } }));
+  const dir = dataHome();
+  for (const job of ['moved', 'kept', 'back']) append({ ...comment(job), anchor: { campaign: 'draft', file: 'old.json', job } }, dir);
+  assert.deepEqual(readComments(dir, start, root).map((c) => c.anchor.file), ['new.json', 'old.json', 'old.json']);
 });
