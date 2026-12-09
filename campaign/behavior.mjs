@@ -240,7 +240,7 @@ const polymorphism = {
   twice_both: examples([[inc, flip, three, no], [twice, flip, one, yes]]),
   compose: [
     ...examples([[nat, nat, nat, inc, twice], [nat, nat, nat, twice, inc]], (value) => app(value, three)),
-    ...examples([[nat, nat, bool, flip, isZero]], (value) => app(value, zero)),
+    ...examples([[nat, nat, bool, isZero, inc]], (value) => app(value, zero)),
   ],
   flip: examples([[nat, nat, nat, combine]], (value) => app(value, one, three)),
   uncurry: examples([[nat, nat, nat, combine, pair(nat, nat, one, three)], [nat, nat, nat, combine, pair(nat, nat, four, zero)]]),
