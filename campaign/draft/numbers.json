@@ -2,6 +2,7 @@
   "id": "Machines",
   "title": "Jobs on numbers",
   "intro": "Jobs that take numbers in and send out a number or a function.",
+  "needs": [],
   "layers": false,
   "levels": [
     {

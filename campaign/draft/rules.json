@@ -2,6 +2,8 @@
   "id": "Rules",
   "title": "Claims made from rules",
   "intro": "A claim can be built from rules. One rule makes `0` even from nothing, and another makes a number even from a smaller even number.",
+  "needs": ["Predicate", "Naturals"],
+  "track": "proofs",
   "types": [
     {
       "name": "Even",

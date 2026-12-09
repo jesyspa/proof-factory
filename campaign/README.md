@@ -22,6 +22,16 @@ A shift may declare `needs`, a list of the ids of the shifts it builds on; `[]` 
 
 Checks that used to rely on the order of `chapters` use the closure of `needs` (the shifts a shift builds on, directly or through others): a library entry's `from` must be in it, and a highlight counts as already introduced only if a shift in it introduced the control. The tests also require that `needs` names shifts of the campaign, has no cycle, and that `chapters` lists every shift after the shifts it needs. The author server refuses to save a shift that breaks these.
 
+### Topic rules
+
+A shift is one topic: one subject, taught completely, whose jobs build on each other and whose jobs belong to no other topic.
+
+- A shift's jobs, intros, outros, scenes and highlights rely only on its needs-closure. "Earlier" in a rule or a lint means "in the needs-closure", never "earlier in `chapters`". Text must not name a shift's own subject, or a constant, type or block, that only a shift outside the closure introduces: a proof shift that needs no polymorphism does not say "of any type".
+- A data topic goes: make an item of the type, take one apart, then functions that do both. A proof topic goes: prove a claim of the new kind, use one, then combine it with what earlier topics taught.
+- A topic that mirrors one in its needs-closure covers the mirrored part in one or two jobs that point back, and spends its other jobs on what is new.
+- When two shifts with no order between them introduce the same thing, give each such scene the same `introduces` key and a `short` version, so that the one played second is brief. Both versions must read without the other scene.
+- A shift whose needs include a shift that holds the jobs it proves things about reaches them through `library`.
+
 ## The campaign map
 
 Menu → Jobs opens the campaign map: every shift as a node, laid out from `needs`. A shift stands one column right of the furthest shift it needs, and the map draws an edge only for the needs that no other need implies (`reducedNeeds` in `needs.mjs`). A shift is complete, in progress (some job solved), open or locked (`shiftStates`). The side panel of the chosen shift lists what it needs, what it opens (with the other shifts a locked one still waits for), and its jobs. After the last job of a shift, the map opens on that shift with the shifts it newly opened marked New.

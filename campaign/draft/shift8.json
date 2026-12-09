@@ -2,6 +2,7 @@
   "id": "Lists",
   "title": "Lists and trees",
   "intro": "A list holds any number of things of one type, in order, and a tree holds them in branches.",
+  "needs": ["Recursion", "Operators"],
   "types": [
     {
       "name": "Tree",

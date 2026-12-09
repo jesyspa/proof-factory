@@ -2,6 +2,7 @@
   "id": "Products",
   "title": "Items with compartments",
   "intro": "Points and counters are items with named compartments, and a pair is an item with two. A function can take a pair, or take its two inputs one at a time.",
+  "needs": ["Machines"],
   "layers": false,
   "types": [
     { "name": "Point", "signature": ": Type", "fields": { "x": "Nat", "y": "Nat" } },
@@ -202,6 +203,23 @@
       "id": "pairs",
       "before": "pack",
       "title": "Pairs",
+      "introduces": "match",
+      "short": [
+        {
+          "id": "s1",
+          "text": "A “pair” block packs a number and a flag into one item. Its type is `Nat × Bool`, which says what each part holds.",
+          "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
+        },
+        {
+          "id": "s2",
+          "text": "A Match opens a pair, and its arm hands you both parts on wires of their own.",
+          "board": {
+            "statement": "(x : Nat × Bool) : Nat",
+            "term": "match x with\n  | Prod.mk a b => _",
+            "values": { "x": "Prod.mk 3 Bool.false" }
+          }
+        }
+      ],
       "beats": [
         { "id": "b1", "text": "A flag is `true` or `false`, and its type is `Bool`." },
         {

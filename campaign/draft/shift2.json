@@ -2,6 +2,7 @@
   "id": "Choices",
   "title": "Flags and choices",
   "intro": "A flag is an item that is `true` or `false`, and a choice holds one of two things. A choice can also hold a number or nothing.",
+  "needs": ["Machines"],
   "layers": false,
   "levels": [
     {
@@ -94,6 +95,32 @@
       "id": "choices",
       "before": "negate",
       "title": "One thing or another",
+      "introduces": "match",
+      "short": [
+        {
+          "id": "s1",
+          "text": "A Match on a flag has an arm for `false` and one for `true`. Only the arm that fits the flag runs.",
+          "board": {
+            "statement": "(b : Bool) : Nat",
+            "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
+            "values": { "b": "Bool.true" }
+          }
+        },
+        {
+          "id": "s2",
+          "text": "An item of type `Nat ⊕ Bool` holds a number or a flag, never both. “left” packs a number into it and “right” packs a flag.",
+          "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
+        },
+        {
+          "id": "s3",
+          "text": "Its Match has an arm for each side, and whichever arm runs has to fill the output.",
+          "board": {
+            "statement": "(x : Nat ⊕ Bool) : Nat",
+            "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",
+            "values": { "x": "Sum.inr Bool.false" }
+          }
+        }
+      ],
       "beats": [
         {
           "id": "b1",

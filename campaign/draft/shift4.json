@@ -2,6 +2,7 @@
   "id": "Stamps",
   "title": "What the types are",
   "intro": "Every item’s type is made on {canvasLevel:1}, the layer above the items, and in this shift that layer is open.",
+  "needs": ["Machines", "Products", "Choices"],
   "levels": [
     {
       "id": "same",

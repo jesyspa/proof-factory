@@ -2,6 +2,8 @@
   "id": "Cases",
   "title": "Working things out",
   "intro": "A claim about values can hold because both sides give the same result once the blocks have run, or because it holds for each flag.",
+  "needs": ["Machines", "Products", "Choices", "Recursion", "Equality"],
+  "track": "proofs",
   "library": [
     {
       "from": "Choices",

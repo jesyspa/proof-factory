@@ -2,6 +2,8 @@
   "id": "Naturals",
   "title": "Equal numbers",
   "intro": "The claims in this shift are equations between numbers.",
+  "needs": ["Recursion", "Cases"],
+  "track": "proofs",
   "library": [
     {
       "from": "Recursion",

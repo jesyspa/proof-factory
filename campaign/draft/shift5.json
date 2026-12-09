@@ -2,6 +2,8 @@
   "id": "Predicate",
   "title": "Claims about values",
   "intro": "Claims can be about every value, or about some value.",
+  "needs": ["Stamps", "Reasons"],
+  "track": "proofs",
   "levels": [
     {
       "id": "pick_claim",
