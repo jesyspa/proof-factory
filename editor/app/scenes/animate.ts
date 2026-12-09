@@ -63,7 +63,14 @@ function seal(scene: Scene, P: Palette) {
       sheet + `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${h}" rx="3" fill="${P.lambda}" stroke="${P.lambdaEdge}" stroke-width="2.5"/>` +
       label(zone.title, x + w / 2, y + h / 2, w, { fill: P.text, font: SANS, size: 13, weight: 750, anchor: 'middle' }) + '</g>';
   }).join('');
-  return { markup, folded };
+  // The values on what the seal covers go with it: on its wires, and on the
+  // ports behind it.
+  const covered = (key: string) => {
+    if (folded.has(key)) return true;
+    const [node, port] = key.split('|');
+    return port !== undefined && within(node) && !(port === 'out' && zones.some((z) => z.id === node));
+  };
+  return { markup, folded, covered };
 }
 
 // Each value pops up as its wire lights; one on a wire that takes no step is
@@ -80,4 +87,4 @@ export function valueRuns(scene: Scene, values: ReadonlyMap<string, string>, P: 
 }
 
 export const overlay = (play: NonNullable<SceneBoard['play']>, scene: Scene, P: Palette, idle?: ReadonlySet<string>) =>
-  play === 'seal' ? seal(scene, P) : { markup: steps(scene, P, idle), folded: new Set<string>() };
+  play === 'seal' ? seal(scene, P) : { markup: steps(scene, P, idle), folded: new Set<string>(), covered: () => false };

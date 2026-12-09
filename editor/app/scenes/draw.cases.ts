@@ -87,6 +87,16 @@ test('seal closes the λ zone into a block at its output and takes the wires ins
   assert.ok(starts.some((s) => !s.folded && s.from[0] >= x + w && Math.abs(s.from[1] - y - h / 2) < 1));
 });
 
+test('a sealed zone takes the values inside it along', () => {
+  const pictures = new Shift(readChapter('fixtures/pictures.json'));
+  const { animation } = drawBoard(pictures, 0, { statement: '(s : Shape) : Part', term: 'let f := fun x => Part.paint Color.blue x; f s', play: 'seal', values: { s: 'Shape.arrow' } }, PALETTES.light);
+  const box = /<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/;
+  const [zx, zy, zw, zh] = animation.slice(animation.indexOf('data-sealed')).match(box)!.slice(1).map(Number);
+  const values = animation.split('data-value=').slice(1).map((v) => v.match(box)!.slice(1).map(Number));
+  assert.ok(values.length > 0);
+  for (const [x, y, w, h] of values) assert.ok(x + w < zx || x > zx + zw || y + h < zy || y > zy + zh);
+});
+
 test('a beat without a board keeps the one before it on the stage, standing still', () => {
   const beats = [{}, { board: { statement: '(n : Nat) : Nat', term: 'n', play: 'run' as const } }, {}];
   assert.equal(stageBoard(beats, 0), undefined);
