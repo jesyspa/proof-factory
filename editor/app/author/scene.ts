@@ -145,7 +145,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
   }
 
   const before = el('select', { onchange: () => { scene.before = before.value; edit(); rebuild(); } },
-    ...[...chapter.levels.map((job) => ({ id: job.id, title: job.title })), { id: 'end', title: 'after the last job' }]
+    ...[...chapter.levels.map((job) => ({ id: job.id, title: job.title })), { id: 'end', title: 'after the last level' }]
       .map(({ id, title }) => el('option', { value: id, selected: id === scene.before }, title)));
   paint();
   fill();

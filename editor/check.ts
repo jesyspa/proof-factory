@@ -10,7 +10,7 @@ function solutionError(shift: Shift, i: number): string | null {
   const result = shift.check(i, shift.machine(i, { solution: true }));
   if (shift.solved(i, result)) return null;
   const { analysis, verdict } = result.machines.at(-1)!;
-  return analysis.errors[0]?.message ?? (verdict.errors.length ? 'the solution has errors' : 'the solution does not complete the job');
+  return analysis.errors[0]?.message ?? (verdict.errors.length ? 'the solution has errors' : 'the solution does not complete the level');
 }
 
 // Throws, naming the field, when the shift does not load. Otherwise returns what

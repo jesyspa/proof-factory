@@ -7,7 +7,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks wi
 | directory | what it is |
 | --- | --- |
 | [core/](core/) | Terms, type checking, unification, the Lean prelude signatures, and printers for Lean and board labels. |
-| [campaign/](campaign/) | Campaign shifts as JSON, with the parser and elaborator for reference solutions. |
+| [campaign/](campaign/) | Campaign topics as JSON, with the parser and elaborator for reference solutions. |
 | [editor/](editor/) | The machine graph and elaborator in TypeScript, with the browser editor in `editor/app/`. |
 | [playtest/](playtest/) | Feedback and playtest recording in the browser, and the shared event schema. |
 
@@ -26,23 +26,23 @@ It serves the game at <http://127.0.0.1:8010/editor/> and the campaign editor at
 
 The game always offers Send feedback. Feedback and other playtest events are recorded as the [playtest server](#hosting-a-playtest) records them, in `--data-dir` (default `local-playtest` beside the authoring directory, `~/.local/share/proving-with-pipes/local-playtest`); import them into the campaign editor with `node campaign/import-feedback.mjs <events.jsonl>`.
 
-On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported jobs open on fresh boards.
+On first load, the editor imports solved marks from the earlier editor's progress on the same origin. Imported levels open on fresh boards.
 
 ## Authoring
 
-Open the campaign editor at <http://127.0.0.1:8010/author/>. Its pages and boards take their light or dark colours as the game does, when they load. The server listens on 127.0.0.1 only and saves shift files through `PUT /author/api/file/campaign/<name>.json`. A save is written only if the shift passes what the tests check of a shift: it parses and builds, its scenes elaborate, every reference solution type-checks and completes its job, and the writing and palette rules in `campaign/lints.mjs` hold. A save from a page loaded before the file last changed is refused. Saving also refreshes the manifest outlines, and changes the working tree and nothing else.
+Open the campaign editor at <http://127.0.0.1:8010/author/>. Its pages and boards take their light or dark colours as the game does, when they load. The server listens on 127.0.0.1 only and saves topic files through `PUT /author/api/file/campaign/<name>.json`. A save is written only if the topic passes what the tests check of a topic: it parses and builds, its scenes elaborate, every reference solution type-checks and completes its level, and the writing and palette rules in `campaign/lints.mjs` hold. A save from a page loaded before the file last changed is refused. Saving also refreshes the manifest outlines, and changes the working tree and nothing else.
 
-The job screen lists the shifts of the main campaign in play order, then those only the classic or student campaign has. Drag a job or scene to move it within its shift. The bar compares the working tree with `origin/main` as of the last fetch.
+The level screen lists the topics of the main campaign in play order, then those only the classic or student campaign has. Drag a level or scene to move it within its topic. The bar compares the working tree with `origin/main` as of the last fetch.
 
-Jobs and scenes are added, deleted and renamed from their forms. Renaming a job also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. Players' progress is stored by job id, so a renamed job reads as unsolved. A job named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
+Levels and scenes are added, deleted and renamed from their forms. Renaming a level also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. Players' progress is stored by level id, so a renamed level reads as unsolved. A level named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
 
-Edit starting board opens the job on the game's own board. Start writes what is on it to the job as `start`, with `startingBlocks` for single loose blocks, or as wired `startingBlocks` when a term cannot say it; Solution and Player view only look. The checkboxes set `highlights`. Layout is not saved. Select a port, block or zone and press C to comment on it; its numbered pin stays on the element however the board is laid out.
+Edit starting board opens the level on the game's own board. Start writes what is on it to the level as `start`, with `startingBlocks` for single loose blocks, or as wired `startingBlocks` when a term cannot say it; Solution and Player view only look. The checkboxes set `highlights`. Layout is not saved. Select a port, block or zone and press C to comment on it; its numbered pin stays on the element however the board is laid out.
 
 The right pane holds the [comments](campaign/README.md#authoring-comments) on the selection. To comment on a field, click its label (or press Esc in it) and press C. Send to agent queues the ticked open comments; imported playtest feedback starts unticked. Review shows a playtest comment’s screenshot and board until they expire; a board too large or slow to draw is left out, and one from the retired editor is only noted.
 
 A scene opens its beat in the player's 16:9 frame above a filmstrip: drag to reorder, + adds. Clicking something on the preview's board toggles it in `focus`. The player runs `play`. Play scene opens the game's player on the unsaved draft.
 
-Review lists every comment by state. For one an agent has resolved it shows the commits, each changed shift field before and after, other changes as a patch, and the anchored board before and after (drawn by this checkout's renderer). Accept (A) records the approval in the comment log and changes nothing else; the agent that resolved the comment then [lands it](campaign/README.md#authoring-comments), and replies if it cannot. R replies, which sends unlanded work back to the agent, and O opens the job. Discard closes the comment and leaves the agent's branch.
+Review lists every comment by state. For one an agent has resolved it shows the commits, each changed topic field before and after, other changes as a patch, and the anchored board before and after (drawn by this checkout's renderer). Accept (A) records the approval in the comment log and changes nothing else; the agent that resolved the comment then [lands it](campaign/README.md#authoring-comments), and replies if it cannot. R replies, which sends unlanded work back to the agent, and O opens the level. Discard closes the comment and leaves the agent's branch.
 
 ## Hosting a playtest
 
@@ -75,7 +75,7 @@ On a Linux analysis machine with `bwrap` (Bubblewrap), `prlimit`, unprivileged u
 node compare-playtest-lean.mjs /path/to/events.jsonl
 ```
 
-The script replays each saved To Lean program in isolation and prints disagreements with their log line and job. Records without a complete program are skipped, and Lean’s `sorry` warning counts as an error. A job can also reject a program for a game rule that Lean does not check, such as a function computing the wrong answer. The exit status is 0 for agreement, 1 for disagreements, or 2 if any replay could not be checked. Run the script offline from the public server; submitted Lean text is untrusted code.
+The script replays each saved To Lean program in isolation and prints disagreements with their log line and level. Records without a complete program are skipped, and Lean’s `sorry` warning counts as an error. A level can also reject a program for a game rule that Lean does not check, such as a function computing the wrong answer. The exit status is 0 for agreement, 1 for disagreements, or 2 if any replay could not be checked. Run the script offline from the public server; submitted Lean text is untrusted code.
 
 ## Tests
 
@@ -83,7 +83,7 @@ Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.
 
 Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.ts [runs] [edits] [seed]` for a longer manual fuzz session.
 
-The browser smoke test opens the retired student campaign link, follows its button to the main campaign, acknowledges the notice and sends feedback over the opening scene, skips and replays it, solves one job, moves the layer range, and checks that the feedback reaches disk. To build the browser modules and run it by itself, use `./test.sh --browser`.
+The browser smoke test opens the retired student campaign link, follows its button to the main campaign, acknowledges the notice and sends feedback over the opening scene, skips and replays it, solves one level, moves the layer range, and checks that the feedback reaches disk. To build the browser modules and run it by itself, use `./test.sh --browser`.
 
 Install Playwright in the project or globally and use system Chromium, or set `CHROMIUM` to another browser binary. Scope and timing rules are in [AGENTS.md](AGENTS.md).
 

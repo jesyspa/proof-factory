@@ -170,7 +170,7 @@ test('jobs and scenes are added, deleted and renamed in place', async () => {
   assert.match(addScene(chapter, added.id), /already has a scene/);
   assert.equal(deleteJob(chapter, added.id), null);
   assert.equal(chapter.scenes.find((s) => s.id === 'new_scene').before, second.id);
-  assert.match(renameJob(chapter, first.id, second.id), /already a job/);
+  assert.match(renameJob(chapter, first.id, second.id), /already a level/);
   assert.match(renameJob(chapter, first.id, 'hp'), /already use the name/);
   const lists = JSON.parse(await readFile(new URL('lists.json', source), 'utf8'));
   assert.match(renameJob(lists, 'append', 'joined'), /behavior\.mjs/);

@@ -228,7 +228,7 @@ export function startOf(chapter: Chapter, id: string, game: Pick<Game, 'machine'
   if (found) return found;
   const input = output?.node === root.id && output.port.kind === 'port' ? term : undefined;
   const wired: Start = { startingBlocks: wiredBlocks(machine, write.jobName, game.presentation.layers), ...(input === undefined ? {} : { start: input }) };
-  return gives(wired) ? wired : { problem: 'This board cannot be written to the job' };
+  return gives(wired) ? wired : { problem: 'This board cannot be written to the level' };
 }
 
 // A board element as a comment names it. Ids and positions change; these do not.

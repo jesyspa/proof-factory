@@ -77,7 +77,7 @@ async function select(id: string) {
     el('h2', {}, where(comment.anchor)), ...said(comment), playtest, reply,
     ...(comment.state === 'resolved' ? [button('Accept', () => void accept(), 'accept')] : []),
     button(comment.state === 'resolved' ? 'Reply and reopen' : 'Reply', () => void answer(comment, 'reply', { text: reply.value }), 'reply'),
-    button('Open job', () => openJob(comment.anchor), 'open-job'),
+    button('Open level', () => openJob(comment.anchor), 'open-job'),
     ...(closed ? [] : [button('Discard', () => void answer(comment, 'discard', {}), 'discard')]),
     change);
   if (comment.attachments) void seen(id, playtest);

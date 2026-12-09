@@ -105,7 +105,7 @@ export const isLocked = (n: Node | undefined) => !!n && 'locked' in n && !!n.loc
 export function nodeDeleteRefusal(m: Machine, id: NodeId): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
   if (!n) return 'No such block';
-  if (n.kind === 'machine') return 'The job cannot be removed';
+  if (n.kind === 'machine') return 'The level cannot be removed';
   if (n.kind === 'arm') return 'Delete the Match to remove its arms';
   const gone = subtree(m, id);
   if (m.nodes.some((x) => gone.has(x.id) && isLocked(x)) ||

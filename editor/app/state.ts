@@ -216,7 +216,7 @@ export class Game {
   open(c: number, i: number, fresh = false, visit = true) {
     if (!this.outline[c]?.levels[i]) { c = 0; i = 0; }
     const shift = this.source.shift(c);
-    if (!shift) throw new Error(`shift ${this.outline[c].id} is not loaded`);
+    if (!shift) throw new Error(`topic ${this.outline[c].id} is not loaded`);
     this.shift = shift;
     this.c = c; this.i = i;
     this.message = '';

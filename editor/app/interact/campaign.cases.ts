@@ -28,7 +28,7 @@ async function lastJob() {
     dialog as unknown as Parameters<typeof setupCampaign>[2], async (_shift, _number, scene) => { played.push(scene.id); },
     { resetBoard() {}, theme: { choice: () => 'system', set() {} }, leave() {}, visit() {},
       sandbox: false, menuFirst: false, openSandbox() {}, openMainMenu() {},
-      // The shift feedback prompt opens here, so the outro must be gone.
+      // The topic feedback prompt opens here, so the outro must be gone.
       afterOutro: (title, action) => { assert.equal(open, false); if (title) played.push(`end of ${title}`); action(); } },
     {} as HTMLButtonElement, {} as HTMLButtonElement, next, drawMap);
   await campaign.open(0, 0);
@@ -38,7 +38,7 @@ async function lastJob() {
   return { game, played, mapped, next, async choose(label: string) { choices.get(label)!(); await settle(); }, settle };
 }
 
-test('staying on a shift\'s last job leaves the closing scene for Next job', async (t) => {
+test('staying on a topic\'s last level leaves the closing scene for Next level', async (t) => {
   const had = 'window' in globalThis;
   if (!had) Object.assign(globalThis, { window: { requestIdleCallback() {} } });
   t.after(() => { if (!had) delete (globalThis as { window?: unknown }).window; });
@@ -51,7 +51,7 @@ test('staying on a shift\'s last job leaves the closing scene for Next job', asy
   await stayed.choose('Continue');
   assert.deepEqual([stayed.played, stayed.mapped], [['closing', 'end of A'], [{ landing: 0 }]]);
   const moved = await lastJob();
-  await moved.choose('Next job');
+  await moved.choose('Next level');
   await moved.choose('Continue');
   assert.deepEqual([moved.played, moved.mapped], [['closing', 'end of A'], [{ landing: 0 }]]);
 });

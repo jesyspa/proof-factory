@@ -443,6 +443,7 @@ body:has(.hotbar:not([hidden])) > #privacy-notice { bottom: 68px; }
 #map-board path { fill: none; stroke: color-mix(in srgb, var(--quiet) 55%, var(--bg)); stroke-width: 1.5; }
 #map-board path.lit { stroke: var(--quiet); }
 #map-board path.hot { stroke: var(--ink); stroke-width: 2.5; }
+#map-board path.opens { stroke: var(--open); stroke-width: 4.5; filter: drop-shadow(0 0 3px var(--open)); }
 .lane { position: absolute; left: 0; right: 0; min-width: 100%; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--lane) 40%, transparent); background: color-mix(in srgb, var(--lane) 11%, var(--bg)); }
 .lane.programs, .node.programs { --lane: var(--programs); }
 .lane.proofs, .node.proofs { --lane: var(--proofs); }

@@ -75,7 +75,7 @@ function commentChanges(before, after, anchor, { was = {}, discard = [] }, dir) 
   for (const { id } of before.levels) {
     const to = Object.hasOwn(was.job ?? {}, id) ? was.job[id] : id;
     if ((to !== id || !after.levels.some((job) => job.id === id)) && namedInCode(before.id, id)) {
-      throw new RequestError(422, `${before.id}/${id}: campaign/behavior.mjs names this job; change the code first`);
+      throw new RequestError(422, `${before.id}/${id}: campaign/behavior.mjs names this level; change the code first`);
     }
   }
   const mine = readComments(dir).filter((c) => c.anchor.campaign === anchor.campaign && c.anchor.file === anchor.file);
@@ -170,7 +170,7 @@ function addComment(root, dir, { anchor, text }) {
   let base;
   try {
     const target = { campaign, file, job, scene, beat };
-    if (anchoredText(target, readShift(target, files)) === null) throw new Error('nothing at that anchor; save the shift first');
+    if (anchoredText(target, readShift(target, files)) === null) throw new Error('nothing at that anchor; save the topic first');
     base = baseFor(clean, files);
   } catch (error) {
     throw new RequestError(422, error.message);

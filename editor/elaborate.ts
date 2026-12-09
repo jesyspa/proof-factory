@@ -546,7 +546,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   let machineTypeMemo: Term | undefined;
   function machineType(): Term {
     if (machineTypeMemo) return machineTypeMemo;
-    if (!root) throw new Fault({ kind: 'machine' }, 'The job’s frame is missing');
+    if (!root) throw new Fault({ kind: 'machine' }, 'The level’s frame is missing');
     // Through `value`, so every input's outlet has its type, wired or not.
     const vars = root.ports.map((d) => value({ node: root.id, port: { kind: 'port', port: d.id } }).term as Var);
     const resultType = socket(root, { kind: 'resultType' }, 'sort', 'plain').term;
@@ -903,7 +903,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
 
   let body: Term | undefined;
   let type: Term | undefined;
-  if (!root) fail({ kind: 'machine' }, 'The job’s frame is missing');
+  if (!root) fail({ kind: 'machine' }, 'The level’s frame is missing');
   else {
     try {
       type = machineType();

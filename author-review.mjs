@@ -74,7 +74,7 @@ export async function playtest(root, dir, id, scheme) {
       const shift = readShift(comment.anchor, pathToFileURL(join(root, 'campaign/')));
       board = await drawRecorded({ anchor: comment.anchor, shift, record: record.toString(), scheme });
     } catch { /* A shift that can't be read is reported below. */ }
-    if (!board) problem = 'The recorded board can’t be drawn on this shift.';
+    if (!board) problem = 'The recorded board can’t be drawn on this topic.';
   }
   return { screenshot: !!attachment(dir, comment, '.png')?.subarray(0, 8).equals(pngSignature), board, problem };
 }
@@ -103,7 +103,7 @@ function fields(chapter) {
     }
   };
   add('', chapter, ['levels', 'scenes']);
-  if (chapter) found.set('job order', chapter.levels.map((job) => job.id).join(', '));
+  if (chapter) found.set('level order', chapter.levels.map((job) => job.id).join(', '));
   for (const job of chapter?.levels ?? []) add(`${job.id} · `, job, ['id']);
   for (const scene of chapter?.scenes ?? []) {
     add(`scene ${scene.id} · `, scene, ['id', 'beats', 'short']);

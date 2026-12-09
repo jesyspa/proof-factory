@@ -44,16 +44,17 @@ export function setupMap(game: Game, stars: () => boolean, hooks: MapHooks) {
     const chosen = view.chosen ?? view.landing ?? game.c;
     const layout = layoutMap(outline);
     const touching = (e: { from: number; to: number }) => e.from === chosen || e.to === chosen;
-    const edgeClass = (e: { from: number; to: number }) => touching(e) ? 'hot' : states[e.from] === 'complete' ? 'lit' : '';
-    const edges = [...layout.edges].sort((a, b) => Number(touching(a)) - Number(touching(b)))
+    const opening = (e: { from: number; to: number }) => view.landing !== undefined && e.from === view.landing && fresh.has(e.to);
+    const edgeClass = (e: { from: number; to: number }) => opening(e) ? 'opens' : touching(e) ? 'hot' : states[e.from] === 'complete' ? 'lit' : '';
+    const edges = [...layout.edges].sort((a, b) => Number(touching(a)) + Number(opening(a)) - Number(touching(b)) - Number(opening(b)))
       .map((e) => `<path class="${edgeClass(e)}" d="${e.path}"/>`).join('');
     const lanes = layout.lanes.map((l) => `<div class="lane ${l.track}" style="top:${l.y}px;height:${l.height}px"><span class="lane-label">${TRACK_WORDS[l.track]}</span></div>`).join('');
     const nodes = layout.nodes.map(({ c, x, y, track }) => {
       const s = states[c], total = outline[c].levels.length, done = solvedOf(c);
       const pct = Math.round(100 * done / total);
       return `<button class="node ${s} ${track}${c === chosen ? ' chosen' : ''}${fresh.has(c) ? ' fresh' : ''}" data-shift="${c}" style="left:${x}px;top:${y}px;width:${NODE_W}px;height:${NODE_H}px"`
-        + ` aria-label="${esc(outline[c].title)}, ${STATE_WORDS[s]}, ${done} of ${total} jobs" aria-pressed="${c === chosen}">`
-        + `<span class="head"><span class="mark ${s}" style="--pct:${pct}%"></span><span class="no">${c + 1}</span>${fresh.has(c) ? '<span class="new">New</span>' : ''}</span>`
+        + ` aria-label="${esc(outline[c].title)}, ${STATE_WORDS[s]}, ${done} of ${total} levels" aria-pressed="${c === chosen}">`
+        + `<span class="head"><span class="mark ${s}" style="--pct:${pct}%"></span>${fresh.has(c) ? '<span class="new">New</span>' : ''}</span>`
         + `<span class="name">${esc(outline[c].title)}</span>`
         + (s === 'progress' ? `<span class="bar"><i style="width:${pct}%"></i></span>` : '') + '</button>';
     }).join('');
@@ -61,7 +62,7 @@ export function setupMap(game: Game, stars: () => boolean, hooks: MapHooks) {
     board.style.height = `${layout.height}px`;
     board.innerHTML = `${lanes}<svg width="${layout.width}" height="${layout.height}" aria-hidden="true">${edges}</svg>${nodes}`;
     const complete = states.filter((s) => s === 'complete').length;
-    count.textContent = `${complete} / ${outline.length} shifts`;
+    count.textContent = `${complete} / ${outline.length} topics`;
     side.innerHTML = view.landing !== undefined && view.chosen === undefined ? landing(view.landing, states) : panel(chosen, states);
     for (const b of dialog.querySelectorAll<HTMLButtonElement>('[data-shift]')) b.onclick = () => choose(Number(b.dataset.shift));
     for (const b of side.querySelectorAll<HTMLButtonElement>('[data-job]')) {
@@ -91,15 +92,15 @@ export function setupMap(game: Game, stars: () => boolean, hooks: MapHooks) {
     const others = game.outline[c].needs ?? game.outline.slice(0, c).map((s) => s.id);
     const waiting = others.map((id) => game.outline.findIndex((s) => s.id === id)).filter((m) => m !== of && states[m] !== 'complete');
     const total = game.outline[c].levels.length;
-    return states[c] === 'locked' ? waiting.length ? `Also needs ${waiting.map((m) => esc(game.outline[m].title)).join(', ')}` : 'Opens with this shift'
-      : states[c] === 'complete' ? 'Complete' : states[c] === 'progress' ? `${solvedOf(c)} / ${total} jobs` : fresh.has(c) ? '<span class="new">New</span> Open' : 'Open';
+    return states[c] === 'locked' ? waiting.length ? `Also needs ${waiting.map((m) => esc(game.outline[m].title)).join(', ')}` : 'Opens with this topic'
+      : states[c] === 'complete' ? 'Complete' : states[c] === 'progress' ? `${solvedOf(c)} / ${total} levels` : fresh.has(c) ? '<span class="new">New</span> Open' : 'Open';
   }
 
   function landing(c: number, states: ShiftState[]) {
     const total = game.outline[c].levels.length;
     const now = opensOf(game.outline, c).filter((m) => states[m] === 'open');
-    return `<section class="float complete-card pad"><h2>${esc(game.outline[c].title)} complete</h2><p class="quiet">${solvedOf(c)} of ${total} jobs</p></section>`
-      + (now.length ? `<section class="float pad"><h3>Now open</h3><div class="opened">${now.map((m) => row(m, states, `${game.outline[m].levels.length} jobs`)).join('')}</div></section>` : '');
+    return `<section class="float complete-card pad"><h2>${esc(game.outline[c].title)} complete</h2><p class="quiet">${solvedOf(c)} of ${total} levels</p></section>`
+      + (now.length ? `<section class="float pad"><h3>Now open</h3><div class="opened">${now.map((m) => row(m, states, `${game.outline[m].levels.length} levels`)).join('')}</div></section>` : '');
   }
 
   function panel(c: number, states: ShiftState[]) {
@@ -118,10 +119,10 @@ export function setupMap(game: Game, stars: () => boolean, hooks: MapHooks) {
       return `${scenes(job.id)}<li><button data-job="${c}:${i}" class="${won ? 'done' : ''}${i === firstUnsolved ? ' next' : ''}"${current ? ' aria-current="true"' : ''}><span class="num">${i + 1}.</span><span>${esc(job.title)}${star(c, i)}${won ? ' <b class="tick">✓</b>' : ''}</span></button></li>`;
     }).join('')}${scenes('end')}</ol>`;
     const target = Math.max(0, firstUnsolved);
-    const go = s === 'progress' ? `Continue · Job ${target + 1}` : s === 'open' ? 'Start · Job 1' : '';
-    return `<section class="float pad topic ${s}"><div class="eyebrow">${TRACK_WORDS[trackOf(shift)].slice(0, -1)} shift ${c + 1}${s === 'complete' || s === 'locked' ? ` · ${STATE_WORDS[s]}` : ''}</div>`
+    const go = s === 'progress' ? `Continue · Level ${target + 1}` : s === 'open' ? 'Start · Level 1' : '';
+    return `<section class="float pad topic ${s}"><div class="eyebrow">${TRACK_WORDS[trackOf(shift)].slice(0, -1)} topic${s === 'complete' || s === 'locked' ? ` · ${STATE_WORDS[s]}` : ''}</div>`
       + `<h2>${esc(shift.title)}</h2>${chips}${list}`
-      + `<div class="jobcount"><span>${done} / ${total} jobs</span><span class="bar"><i style="width:${100 * done / total}%"></i></span></div>`
+      + `<div class="jobcount"><span>${done} / ${total} levels</span><span class="bar"><i style="width:${100 * done / total}%"></i></span></div>`
       + (unlocked ? `<div class="list">${jobs}</div>` : '')
       + (go ? `<button class="primary go" data-job="${c}:${target}">${go}</button>` : '') + '</section>';
   }

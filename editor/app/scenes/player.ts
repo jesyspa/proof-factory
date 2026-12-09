@@ -26,7 +26,7 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
     // One beat with a tall board puts the text beside them all, so it stays put.
     dialog.classList.toggle('tall', !!(board || card) && playing!.tall);
     stage.classList.toggle('titled', !!card);
-    stage.innerHTML = card ? `<div class="scene-card"><p>Shift ${number}</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
+    stage.innerHTML = card ? `<div class="scene-card"><p>Topic</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
     if (board) {
       const { viewBox, markup, animation } = drawBoard(shift, shift.anchor(scene.before), board, palette());
       stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${markup}${animation}</svg>`);

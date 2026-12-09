@@ -44,7 +44,7 @@ async function play(page, origin) {
   assert.equal(await scene.count(), 0);
 
   await button('Menu').press('Enter');
-  await button('Jobs').press('Enter');
+  await button('Topics').press('Enter');
   await button('▸ Opening').press('Enter');
   await scene.waitFor();
   await page.keyboard.press('Escape');
@@ -127,7 +127,7 @@ async function review(page) {
 // The job screen loads both campaigns, checks the first job and opens its board.
 async function author(page, origin) {
   await page.goto(`${origin}/author/`, { waitUntil: 'domcontentloaded' });
-  await page.getByText('solution completes the job').waitFor();
+  await page.getByText('solution completes the level').waitFor();
   assert.equal(await page.getByRole('textbox', { name: 'title' }).inputValue(), 'Add one');
   // The starting board is the game's page in a frame.
   await page.getByRole('button', { name: 'Edit starting board' }).click();

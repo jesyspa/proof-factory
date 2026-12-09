@@ -9,15 +9,15 @@ export type PlaytestCount = 'fitFloorPresses' | 'allLevelsToggles' | 'undos' | '
 
 const privacy = {
   key: 'proving-with-pipes-next-privacy-notice-v3',
-  summary: 'This playtest saves what you build, how jobs go, and any feedback you send. Records use a random browser ID and are deleted after 90 days.',
-  details: `<p>The developer reads playtest records to improve the game. Each record stores the server timestamp, event type, a random ID stored in your browser, the editor and campaign IDs, and the shift and job IDs if you have opened a job.</p>
+  summary: 'This playtest saves what you build, how levels go, and any feedback you send. Records use a random browser ID and are deleted after 90 days.',
+  details: `<p>The developer reads playtest records to improve the game. Each record stores the server timestamp, event type, a random ID stored in your browser, the editor and campaign IDs, and the topic and level IDs if you have opened a level.</p>
   <ul>
     <li>For solves: your build (blocks, wires, names, and where each block sits and on which layer), its Lean export, time taken, and edit count.</li>
     <li>For problems with a build: your build, diagnostic messages, and its Lean export when one is available.</li>
-    <li>Once per unsolved job visit, when you solve or leave it: whether you solved it, time spent, edit count, Problems categories and how often they appeared, and which remain if you leave unsolved. The summary counts Fit Machine presses, zoom changes, undos, deletes, and Hint presses and what each did (highlighted, applied, or showed only the output or a socket). It also includes final zoom and window size in CSS pixels. The zone resize, Tidy, level switch, open-block, and all-levels counters are always zero in this editor. The summary does not include a machine or diagnostic text.</li>
+    <li>Once per unsolved level visit, when you solve or leave it: whether you solved it, time spent, edit count, Problems categories and how often they appeared, and which remain if you leave unsolved. The summary counts Fit Machine presses, zoom changes, undos, deletes, and Hint presses and what each did (highlighted, applied, or showed only the output or a socket). It also includes final zoom and window size in CSS pixels. The zone resize, Tidy, level switch, open-block, and all-levels counters are always zero in this editor. The summary does not include a machine or diagnostic text.</li>
     <li>For JavaScript errors: the error message.</li>
-    <li>For general feedback: your text, any contact details you enter, and the machine at the time you opened the feedback form, if in a job. If you send an image of the tab, it includes the numbered boxes and is saved separately. The record stores its generated filename, each box’s position and size, and any box comments. Contact details are only used to reply.</li>
-    <li>For optional shift feedback: your rating and any text you send, without a build or image.</li>
+    <li>For general feedback: your text, any contact details you enter, and the machine at the time you opened the feedback form, if in a level. If you send an image of the tab, it includes the numbered boxes and is saved separately. The record stores its generated filename, each box’s position and size, and any box comments. Contact details are only used to reply.</li>
+    <li>For optional topic feedback: your rating and any text you send, without a build or image.</li>
   </ul>`,
 };
 

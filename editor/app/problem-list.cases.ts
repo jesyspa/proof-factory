@@ -37,7 +37,7 @@ test('the status line follows the machine to a solved job', () => {
   const game = job('implication.json', 'modus_ponens');
   game.load(solution(game));
   assert.equal(gameProblems(game).status, 'solved');
-  assert.equal(STATUS_TEXT.solved, '✓ Job solved');
+  assert.equal(STATUS_TEXT.solved, '✓ Level solved');
   assert.deepEqual(gameProblems(game).entries, []);
 });
 

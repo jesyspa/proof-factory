@@ -223,7 +223,7 @@ export function strayText(board: Machine, { wire, node }: Stray): string {
 
 export const partLabel = (n: Node): string => n.kind === 'const' ? blockLabel(n.name) : n.kind === 'sort' ? (n.level === 0 ? 'Prop' : 'Type')
   : n.kind === 'lambda' ? lambdaTitle(n.blueprint)
-  : { pi: 'Π zone', match: 'Match', self: 'Self', build: 'Build', arrow: '→', machine: 'job', arm: 'arm' }[n.kind];
+  : { pi: 'Π zone', match: 'Match', self: 'Self', build: 'Build', arrow: '→', machine: 'level', arm: 'arm' }[n.kind];
 
 // The outlets that could feed an open socket, by `fits`, which must not
 // change the board.

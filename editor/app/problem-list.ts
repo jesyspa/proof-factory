@@ -44,7 +44,7 @@ export const STATUS_TEXT: Record<Status, string> = {
   invalid: 'Check the wiring',
   layers: 'Your build has wires between layers',
   unproved: '✓ Your build checks, but does not prove the statement',
-  solved: '✓ Job solved',
+  solved: '✓ Level solved',
 };
 
 export interface ProblemList { status: Status; entries: Entry[]; unlisted: number }

@@ -30,7 +30,7 @@ export class CampaignFiles implements ShiftSource {
   load(c: number): Promise<Shift> {
     if (this.held?.c === c) return this.held.loading;
     const file = (this.manifest?.chapters ?? [])[c];
-    if (file === undefined) return Promise.reject(new Error(`${this.id}: no shift ${c}`));
+    if (file === undefined) return Promise.reject(new Error(`${this.id}: no topic ${c}`));
     const held: NonNullable<typeof this.held> = { c, loading: this.get(file).then((v) => held.shift = new Shift(parseChapter(v, `${this.id}/${file}`))) };
     held.loading.catch(() => { if (this.held === held) this.held = undefined; });
     this.held = held;

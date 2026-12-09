@@ -75,7 +75,7 @@ async function toggleShift(entry: Entry) {
 const key = (row: Row | null) => row === null ? '' : row.kind === 'end' ? 'end' : `${row.kind}:${row.id}`;
 
 function treeRow(draft: Draft, row: Row, current: string) {
-  const text = row.kind === 'end' ? 'after the last job' : row.kind === 'scene' ? `▸ ${row.title}` : `${row.number}  ${row.title}`;
+  const text = row.kind === 'end' ? 'after the last level' : row.kind === 'scene' ? `▸ ${row.title}` : `${row.number}  ${row.title}`;
   const button = el('button', { type: 'button', className: `row ${row.kind}`, draggable: row.kind !== 'end' }, text);
   if (row.kind !== 'end') button.append(...count(waiting(anchorFor(draft, row))));
   button.setAttribute('aria-current', current);
@@ -85,7 +85,7 @@ function treeRow(draft: Draft, row: Row, current: string) {
   button.ondrop = (event) => {
     event.preventDefault();
     if (!dragged) return;
-    const refusal = dragged.draft !== draft ? 'Jobs and scenes stay in their shift' : move(draft.chapter, dragged.row, row);
+    const refusal = dragged.draft !== draft ? 'Levels and scenes stay in their topic' : move(draft.chapter, dragged.row, row);
     dragged = null;
     say(refusal ?? '');
     if (!refusal) changed(draft);
@@ -162,9 +162,9 @@ function jobForm(chapter: Chapter, job: Level): Node[] {
       if (!refusal) say('Renamed. Players lose their progress on the old id.');
     }),
     field('', el('span', { className: 'checks' },
-      action('+ job after', () => restructured(null, 'job', addJob(chapter, job.id).id)),
+      action('+ level after', () => restructured(null, 'job', addJob(chapter, job.id).id)),
       action('+ scene before', () => newScene(chapter, job.id)),
-      action('Delete job', () => restructured(deleteJob(chapter, job.id))))),
+      action('Delete level', () => restructured(deleteJob(chapter, job.id))))),
     input('title', job.title, (v) => { job.title = v; }),
     field('kind', el('span', { className: 'checks' },
       ...(['theorem', 'def'] as const).map((kind) => toggle(kind, 'radio', job.kind === kind, () => { job.kind = kind; })),
@@ -235,7 +235,7 @@ function renderForm() {
       input('title', chapter.title, (v) => { chapter.title = v; }),
       input('intro', chapter.intro, (v) => { chapter.intro = v; }, { long: true }),
       field('', el('span', { className: 'checks' },
-        action('+ job', () => restructured(null, 'job', addJob(chapter).id)),
+        action('+ level', () => restructured(null, 'job', addJob(chapter).id)),
         action('+ scene at the end', () => newScene(chapter, 'end')))),
     ];
   }
@@ -260,7 +260,7 @@ function renderChecks() {
     const scene = row?.kind === 'scene' ? row.id : undefined;
     const mine = problems.filter((p) => job ? p.job === job : scene === undefined || p.scene === scene);
     out.replaceChildren(line(true, 'elaborates'),
-      ...(job && !mine.some((p) => p.field === 'solution') ? [line(true, 'solution completes the job')] : []),
+      ...(job && !mine.some((p) => p.field === 'solution') ? [line(true, 'solution completes the level')] : []),
       ...mine.map((p) => line(false, `${job ? '' : `${p.job ?? p.scene ?? 'shift'} `}${p.field}: ${p.message}`)));
   } catch (error) {
     out.replaceChildren(line(false, (error as Error).message));

@@ -41,11 +41,11 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     return job && (job[0] === game.c || game.isOpen(job[0])) ? job : undefined;
   };
   const star = (c: number, i: number) => files.manifest?.stars && game.outline[c].levels[i].star ? ' ★' : '';
-  const label = (c: number, i: number) => `Job ${i + 1}: ${game.outline[c].levels[i].title}${star(c, i)}`;
+  const label = (c: number, i: number) => `Level ${i + 1}: ${game.outline[c].levels[i].title}${star(c, i)}`;
   // The campaign map, drawn the first time it is wanted.
   let mapUi: ReturnType<typeof setupMap> | undefined;
   const map = () => mapUi ??= drawMap(game, () => !!files.manifest?.stars, { openJob: (c, i) => { open(c, i); }, replay: (c, id) => { replay(c, id); }, menu });
-  const shiftLabel = (c: number) => `Shift ${c + 1}: ${game.outline[c].title}`;
+  const shiftLabel = (c: number) => game.outline[c].title;
 
   function loading(what: string) {
     dialog.show('Loading', prose(`Loading ${what}…`), [], { escape: false, screen: !started });
@@ -80,7 +80,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const shift = files.shift(c)!;
     const scene = unseen(shift, shift.level(i).id);
     if (scene && skipScenes) game.markScene(shift.chapter.id, scene.id);
-    else if (scene) await play(shift, c, scene, 'Start job');
+    else if (scene) await play(shift, c, scene, 'Start level');
     if (mine !== request) return;
     game.open(c, i, fresh);
     started = true;
@@ -122,7 +122,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   // Before the first job, a word on what the player is doing.
   function intro() {
-    dialog.show('Welcome to the factory', prose('You run a factory whose machines are wired together from blocks.\n\nThe work comes in shifts: a shift is a set of related jobs.'),
+    dialog.show('Welcome to the factory', prose('You run a factory whose machines are wired together from blocks.\n\nThe work comes in topics: a topic is a set of related levels.'),
       [['Start', enter], ['Back', welcome]], { primary: true, escape: welcome, screen: true });
   }
 
@@ -151,7 +151,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const scene = shift.chapter.scenes?.find((s) => s.id === id);
     if (mine !== request || !scene) return;
     const job = shift.chapter.levels.findIndex((l) => l.id === scene.before);
-    await play(shift, c, scene, job < 0 ? 'Done' : 'Start job');
+    await play(shift, c, scene, job < 0 ? 'Done' : 'Start level');
     if (mine === request && job >= 0) await open(c, job);
   }
 
@@ -173,7 +173,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     await play(game.shift, game.c, scene, 'Done');
     if (!title) { then(); return; }
     const done = () => { dialog.close(); hooks.afterOutro(title, then); };
-    dialog.show('Shift complete', prose(title), [['Continue', done]], { primary: true, escape: done });
+    dialog.show('Topic complete', prose(title), [['Continue', done]], { primary: true, escape: done });
   }
   const advance = (job: Job) => finish(() => { open(...job); });
 
@@ -181,9 +181,9 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const job = following();
     const where = `<p class="menu-where"><span>${esc(shiftLabel(game.c))}</span><strong>${esc(label(game.c, game.i))}${game.solved ? ' ✓' : ''}</strong></p>`;
     dialog.show('Menu', (started && !hooks.sandbox ? where : '') + themeChoice(), [
-      ...(job ? [['Next job', () => advance(job)] as [string, () => void]] : []),
-      ...(hooks.sandbox ? [] : [['Jobs', () => levels()] as [string, () => void]]),
-      [hooks.sandbox ? 'Clear board…' : 'Restart job…', () => dialog.show(hooks.sandbox ? 'Clear the board?' : 'Restart this job?', prose(hooks.sandbox ? 'Every block and wire on this board will be removed.' : 'The wires and blocks on this board will be reset.'),
+      ...(job ? [['Next level', () => advance(job)] as [string, () => void]] : []),
+      ...(hooks.sandbox ? [] : [['Topics', () => levels()] as [string, () => void]]),
+      [hooks.sandbox ? 'Clear board…' : 'Restart level…', () => dialog.show(hooks.sandbox ? 'Clear the board?' : 'Restart this level?', prose(hooks.sandbox ? 'Every block and wire on this board will be removed.' : 'The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
       ['About', () => dialog.show('About Proving with Pipes', aboutText, [
         ...(hooks.showPrivacy ? [['Privacy', hooks.showPrivacy] as [string, () => void]] : []),
@@ -206,7 +206,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const complete = !alreadyWon && !unsolved;
     // With a closing scene to come, the shift is not over yet.
     const scene = closing();
-    const ending = unsolved ? `Last job of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'job is' : 'jobs are'} still unsolved.` : `Shift complete: ${chapter.title}.`;
+    const ending = unsolved ? `Last level of ${chapter.title}: ${unsolved} ${unsolved === 1 ? 'level is' : 'levels are'} still unsolved.` : `Topic complete: ${chapter.title}.`;
     const said = unsolved ? game.i === game.shift.length - 1 : !scene && (complete || game.i === game.shift.length - 1);
     const outro = ((game.job.outro ?? '') + (said ? `\n\n${ending}` : '')).trim();
     owed = complete ? chapter.title : null;
@@ -216,7 +216,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     // With no job to move on to, leaving the outro is the end of the shift.
     const stay = scene ? job ? dialog.close : onward : () => finish(() => {}, true);
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
-      ...(job ? [['Next job', onward] as [string, () => void]] : []),
+      ...(job ? [['Next level', onward] as [string, () => void]] : []),
       [scene && !job ? 'Finish' : 'Stay here', stay],
     ], { primary: !!(job || scene), escape: stay, aside: true });
   }
