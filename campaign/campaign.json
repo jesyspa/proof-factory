@@ -29,30 +29,30 @@
         { "id": "turn_shape", "title": "Turn a shape" },
         { "id": "first_floor", "title": "Find the way to a part" },
         { "id": "blue_arrow", "title": "Make a blue arrow pointing right" },
-        { "id": "plus_two", "title": "Add two" },
-        { "id": "plus_five", "title": "Add five" },
         { "id": "shape_and_turn", "title": "A shape over its turn" },
-        { "id": "two_colours", "title": "Two colours, one turned shape" },
         { "id": "badge_zone", "title": "Use the badge zone" },
         { "id": "two_badges", "title": "Two badges alike" },
-        { "id": "apply", "title": "Use the function on the input" },
-        { "id": "twice", "title": "Turn twice" },
         { "id": "paint_red", "title": "Make a machine that paints red" },
         { "id": "paint_with", "title": "Make a machine that paints in the given colour" },
         { "id": "paint_any", "title": "Make a function with two inputs" },
         { "id": "paint_maker", "title": "Make a machine that makes painting machines" },
+        { "id": "apply", "title": "Use the function on the input" },
         { "id": "use_both", "title": "Feed a function both its inputs" },
         { "id": "pick_colour", "title": "Feed a function only its colour" },
+        { "id": "twice", "title": "Turn twice" },
+        { "id": "plus_two", "title": "Add two" },
+        { "id": "plus_five", "title": "Add five" },
+        { "id": "two_colours", "title": "Two colours, one turned shape" },
         { "id": "one_colour_two_shapes", "title": "Two shapes in one colour" }
       ],
       "scenes": [
         { "id": "opening", "before": "pick_shape" },
         { "id": "zones", "before": "badge_zone", "title": "Zones" },
         { "id": "blueprint", "before": "two_badges", "title": "Blueprints" },
-        { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
-        { "id": "once_twice", "before": "twice", "title": "Once and twice" },
         { "id": "machine_out", "before": "paint_red", "title": "Machines that make machines" },
-        { "id": "two_ways", "before": "paint_maker", "title": "Two inputs, two ways" }
+        { "id": "two_ways", "before": "paint_maker", "title": "Two inputs, two ways" },
+        { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
+        { "id": "once_twice", "before": "twice", "title": "Once and twice" }
       ]
     },
     {
