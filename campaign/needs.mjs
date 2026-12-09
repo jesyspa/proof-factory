@@ -23,6 +23,32 @@ export function needsClosure(shifts, c) {
 }
 
 /**
+ * The ids of the shifts shift `c` needs that no other of its needs builds on
+ * already: the dependencies worth drawing, since the rest follow from them.
+ * @param {readonly Shifted[]} shifts @param {number} c @returns {string[]}
+ */
+export function reducedNeeds(shifts, c) {
+  const needs = needsOf(shifts, c);
+  const closures = new Map(needs.map((id) => [id, needsClosure(shifts, shifts.findIndex((s) => s.id === id))]));
+  return needs.filter((id) => !needs.some((other) => other !== id && closures.get(other)?.has(id)));
+}
+
+/** @typedef {'complete' | 'progress' | 'open' | 'locked'} ShiftState */
+
+/**
+ * Where each shift stands, by position: complete, started (some job solved),
+ * open (every shift it needs is complete) or locked.
+ * @param {readonly Shifted[]} shifts
+ * @param {(shift: string, job: string) => boolean} solved
+ * @returns {ShiftState[]}
+ */
+export function shiftStates(shifts, solved) {
+  const open = openShifts(shifts, solved);
+  return shifts.map((s, c) => s.levels.every((job) => job.star || solved(s.id, job.id)) ? 'complete'
+    : !open[c] ? 'locked' : s.levels.some((job) => solved(s.id, job.id)) ? 'progress' : 'open');
+}
+
+/**
  * Which shifts are open, by position, given what the player has solved. A shift
  * is open when every shift it needs is complete; a shift is complete when every
  * job without `star` is solved.

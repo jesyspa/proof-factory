@@ -58,7 +58,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  */
 /**
  * @typedef {{
- *   id: string, title: string, intro: string, needs?: string[], levels: Level[], types?: DeclaredType[],
+ *   id: string, title: string, intro: string, needs?: string[], track?: Track, levels: Level[], types?: DeclaredType[],
  *   zones?: ZoneConfigurations, scenes?: Scene[], layers?: boolean, library?: LibraryEntry[],
  * }} Chapter
  */
@@ -67,10 +67,11 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  * built and never played. It is a copy, which the tests compare with the original.
  * @typedef {{ from: string, id: string, title: string, kind: 'theorem' | 'def', statement: string, solution: string }} LibraryEntry
  */
+/** @typedef {'programs' | 'proofs'} Track */
 /**
  * @typedef {{ id: string, title: string, star?: boolean }} JobOutline
  * @typedef {{ id: string, before: string, title?: string }} SceneOutline
- * @typedef {{ id: string, title: string, needs?: string[], levels: JobOutline[], scenes?: SceneOutline[] }} ChapterOutline
+ * @typedef {{ id: string, title: string, needs?: string[], track?: Track, levels: JobOutline[], scenes?: SceneOutline[] }} ChapterOutline
  * @typedef {{ title: string, chapters: string[], outline: ChapterOutline[], stars?: boolean, hint?: boolean }} CampaignManifest
  */
 
@@ -111,9 +112,15 @@ function stringMap(value, at) {
   return Object.fromEntries(Object.entries(object(value, at)).map(([k, v]) => [k, text(v, `${at}.${k}`)]));
 }
 
+/** @param {unknown} value @param {string} at @returns {Track} */
+function parseTrack(value, at) {
+  if (value !== 'programs' && value !== 'proofs') invalid(at, 'expected "programs" or "proofs"');
+  return value;
+}
+
 /** @param {unknown} value @param {string} at @returns {ChapterOutline} */
 function parseChapterOutline(value, at) {
-  const { id, title, needs, levels, scenes } = object(value, at);
+  const { id, title, needs, track, levels, scenes } = object(value, at);
   const jobs = list(levels, `${at}.levels`, (value, at) => {
     const { id, title, star } = object(value, at);
     return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }) };
@@ -122,6 +129,7 @@ function parseChapterOutline(value, at) {
   return {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`),
     ...(needs === undefined ? {} : { needs: list(needs, `${at}.needs`, text) }),
+    ...(track === undefined ? {} : { track: parseTrack(track, `${at}.track`) }),
     levels: jobs,
     ...(scenes === undefined ? {} : { scenes: list(scenes, `${at}.scenes`, parseSceneOutline) }),
   };
@@ -133,9 +141,9 @@ function parseSceneOutline(value, at) {
   return { id: text(id, `${at}.id`), before: text(before, `${at}.before`), ...(title === undefined ? {} : { title: text(title, `${at}.title`) }) };
 }
 
-/** What a manifest's outline says about a chapter: its id, title, needs, jobs and scenes. @param {Chapter} chapter @returns {ChapterOutline} */
-export const outlineOf = ({ id, title, needs, levels, scenes }) => ({
-  id, title, ...(needs === undefined ? {} : { needs }), levels: levels.map(({ id, title, star }) => ({ id, title, ...(star === undefined ? {} : { star }) })),
+/** What a manifest's outline says about a chapter: its id, title, needs, track, jobs and scenes. @param {Chapter} chapter @returns {ChapterOutline} */
+export const outlineOf = ({ id, title, needs, track, levels, scenes }) => ({
+  id, title, ...(needs === undefined ? {} : { needs }), ...(track === undefined ? {} : { track }), levels: levels.map(({ id, title, star }) => ({ id, title, ...(star === undefined ? {} : { star }) })),
   ...(scenes === undefined ? {} : { scenes: scenes.map(({ id, before, title }) => ({ id, before, ...(title === undefined ? {} : { title }) })) }),
 });
 
@@ -382,7 +390,7 @@ function parseScenes(value, at, jobs) {
 
 /** @param {unknown} value @param {string} at @returns {Chapter} */
 export function parseChapter(value, at) {
-  const { id, title, intro, needs, levels, types, zones, scenes, layers, library } = object(value, at);
+  const { id, title, intro, needs, track, levels, types, zones, scenes, layers, library } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   const jobs = list(levels, `${at}.levels`, parseLevel);
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
@@ -401,6 +409,7 @@ export function parseChapter(value, at) {
   return {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`), intro: text(intro, `${at}.intro`),
     ...(needs === undefined ? {} : { needs: list(needs, `${at}.needs`, text) }),
+    ...(track === undefined ? {} : { track: parseTrack(track, `${at}.track`) }),
     levels: jobs,
     ...(layers === undefined ? {} : { layers: bool(layers, `${at}.layers`) }),
     ...(types === undefined ? {} : { types: list(types, `${at}.types`, parseType) }),

@@ -9,6 +9,7 @@ import './campaign/import-feedback.cases.mjs';
 import './campaign/text.cases.mjs';
 import './core/core.cases.ts';
 import './editor/app/camera.cases.ts';
+import './editor/app/campaign-map.cases.ts';
 import './editor/app/canvas/campaign-geometry.cases.ts';
 import './editor/app/canvas/framing.cases.ts';
 import './editor/app/canvas/jogs.cases.ts';

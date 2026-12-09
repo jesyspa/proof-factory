@@ -22,18 +22,20 @@ async function lastJob() {
     close() { open = false; },
   };
   const next = {} as HTMLButtonElement;
+  const mapped: unknown[] = [];
+  const drawMap = (() => ({ show: (view: unknown) => { mapped.push(view); }, close() {}, isOpen: false })) as unknown as Parameters<typeof setupCampaign>[8];
   const campaign = setupCampaign({ game, refresh() {} } as unknown as Ctx, { shift: () => shift, load: async () => shift } as unknown as CampaignFiles,
     dialog as unknown as Parameters<typeof setupCampaign>[2], async (_shift, _number, scene) => { played.push(scene.id); },
     { resetBoard() {}, theme: { choice: () => 'system', set() {} }, leave() {}, visit() {},
       sandbox: false, menuFirst: false, openSandbox() {}, openMainMenu() {},
       // The shift feedback prompt opens here, so the outro must be gone.
       afterOutro: (title, action) => { assert.equal(open, false); if (title) played.push(`end of ${title}`); action(); } },
-    {} as HTMLButtonElement, {} as HTMLButtonElement, next);
+    {} as HTMLButtonElement, {} as HTMLButtonElement, next, drawMap);
   await campaign.open(0, 0);
   game.solved = true;
   campaign.refresh();
   const settle = () => new Promise((done) => setImmediate(done));
-  return { game, played, next, async choose(label: string) { choices.get(label)!(); await settle(); }, settle };
+  return { game, played, mapped, next, async choose(label: string) { choices.get(label)!(); await settle(); }, settle };
 }
 
 test('staying on a shift\'s last job leaves the closing scene for Next job', async (t) => {
@@ -45,11 +47,11 @@ test('staying on a shift\'s last job leaves the closing scene for Next job', asy
   assert.deepEqual(stayed.played, []);
   stayed.next.onclick!({} as PointerEvent);
   await stayed.settle();
-  // The shift ends, and asks for feedback, only after its closing scene.
+  // The shift ends, and asks for feedback, only after its closing scene; then the map shows what it opened.
   await stayed.choose('Continue');
-  assert.deepEqual([stayed.played, stayed.game.c], [['closing', 'end of A'], 1]);
+  assert.deepEqual([stayed.played, stayed.mapped], [['closing', 'end of A'], [{ landing: 0 }]]);
   const moved = await lastJob();
   await moved.choose('Next job');
   await moved.choose('Continue');
-  assert.deepEqual([moved.played, moved.game.c], [['closing', 'end of A'], 1]);
+  assert.deepEqual([moved.played, moved.mapped], [['closing', 'end of A'], [{ landing: 0 }]]);
 });

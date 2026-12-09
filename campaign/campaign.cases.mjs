@@ -16,8 +16,8 @@ import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
 import { readMoves } from './comments.mjs';
-import { needsClosure, needsProblems, openShifts } from './needs.mjs';
-import { allBeats, parseChapter } from './schema.mjs';
+import { needsClosure, needsProblems, openShifts, reducedNeeds, shiftStates } from './needs.mjs';
+import { allBeats, outlineOf, parseChapter, parseManifest } from './schema.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 const chapters = readChapters();
@@ -481,4 +481,26 @@ test('moves.json sends each moved job and scene to a shift file that has it', ()
     }
     if (to) assert.ok(read(to), `${from}: ${to} is missing`);
   }
+});
+
+test('the map draws only the needs that other needs do not imply, and shifts show their state', () => {
+  assert.deepEqual(reducedNeeds(tree, 2), ['b'], 'c needs a and b, and b builds on a');
+  assert.deepEqual(reducedNeeds(tree, 4), ['c', 'd'], 'e needs everything before it');
+  const states = (...done) => shiftStates(tree, (shift, id) => done.includes(id));
+  assert.deepEqual(states(), ['open', 'locked', 'locked', 'open', 'locked']);
+  assert.deepEqual(states('a1', 'b1'), ['complete', 'complete', 'open', 'open', 'locked']);
+  assert.deepEqual(shiftStates([{ id: 'x', levels: [stub('x1'), stub('x2')] }], (_, id) => id === 'x1'), ['progress']);
+});
+
+test('a shift may name its track, programs or proofs, and the outline copies it', () => {
+  const chapter = (track) => ({ id: 'a', title: 'A', intro: 'i', ...(track ? { track } : {}), levels: [{ id: 'a1', title: 'One', kind: 'theorem', statement: 'True', solution: 'trivial', allows: { constants: [] } }] });
+  const parsed = (track) => parseChapter(chapter(track), 'a.json');
+  assert.equal(parsed().track, undefined);
+  assert.equal(parsed('proofs').track, 'proofs');
+  assert.throws(() => parsed('theory'), /programs.*proofs/);
+  assert.equal(outlineOf(parsed('proofs')).track, 'proofs');
+  assert.equal('track' in outlineOf(parsed()), false);
+  const manifest = (track) => ({ title: 'T', chapters: ['a.json'], outline: [{ id: 'a', title: 'A', ...(track ? { track } : {}), levels: [{ id: 'a1', title: 'One' }] }] });
+  assert.equal(parseManifest(manifest('proofs')).outline[0].track, 'proofs');
+  assert.throws(() => parseManifest(manifest('x')), /track/);
 });

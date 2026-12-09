@@ -5,6 +5,8 @@ import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
 import type { Ctx, ThemeChoice } from '../view.ts';
 import { esc } from '../canvas/render.ts';
+import { setupMap } from './campaign-map.ts';
+import type { MapView } from './campaign-map.ts';
 import { aboutText, controlsTable, prose } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
 
@@ -24,7 +26,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   openMainMenu(): void;
   showPrivacy?: () => void;
   afterOutro(shift: string | null, action: () => void): void;
-}, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement, nextButton: HTMLButtonElement) {
+}, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement, nextButton: HTMLButtonElement, drawMap = setupMap) {
   const { game, view } = ctx;
   let started = false;
   let won = false;
@@ -40,6 +42,9 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   };
   const star = (c: number, i: number) => files.manifest?.stars && game.outline[c].levels[i].star ? ' ★' : '';
   const label = (c: number, i: number) => `Job ${i + 1}: ${game.outline[c].levels[i].title}${star(c, i)}`;
+  // The campaign map, drawn the first time it is wanted.
+  let mapUi: ReturnType<typeof setupMap> | undefined;
+  const map = () => mapUi ??= drawMap(game, () => !!files.manifest?.stars, { openJob: (c, i) => { open(c, i); }, replay: (c, id) => { replay(c, id); }, menu });
   const shiftLabel = (c: number) => `Shift ${c + 1}: ${game.outline[c].title}`;
 
   function loading(what: string) {
@@ -70,6 +75,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     try { await files.load(c); } catch (cause) { if (mine === request) failed(cause); return; }
     if (mine !== request) return;
     dialog.close();
+    mapUi?.close();
     hooks.leave();
     const shift = files.shift(c)!;
     const scene = unseen(shift, shift.level(i).id);
@@ -128,30 +134,14 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     themeButtons();
   }
 
-  function levels() {
-    const firstUnsolved = jobs().find(([c, i]) => game.isOpen(c) && !game.isSolved(c, i));
-    const rows = (c: number, before: string) => (game.outline[c].scenes ?? []).filter((s) => s.before === before).map((s) =>
-      `<li><button data-scene="${c}:${esc(s.id)}" class="scene-row"${game.isOpen(c) ? '' : ' disabled'}>▸ ${esc(s.title ?? 'Opening')}</button></li>`).join('');
-    const unlocked = game.openShifts();
-    const list = game.outline.map((chapter, c) => `<details class="shift${unlocked[c] ? '' : ' locked'}"${c === game.c ? ' open' : ''}><summary>${unlocked[c] ? '' : '🔒 '}${esc(shiftLabel(c))} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
-      const solved = game.isSolved(c, i);
-      const current = game.c === c && game.i === i;
-      const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
-      return `${rows(c, job.id)}<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${unlocked[c] ? '' : 'disabled'} ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${i + 1}. ${esc(job.title)}${star(c, i)}${solved ? ' ✓' : ''}</button></li>`;
-    }).join('')}${rows(c, 'end')}</ol></details>`).join('');
-    dialog.show(`Jobs · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]', screen: true });
-    document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {
-      const [c, i] = b.dataset.job!.split(':').map(Number);
-      b.onclick = () => open(c, i);
-    });
-    document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-scene]').forEach((b) => {
-      const [c, id] = b.dataset.scene!.split(':');
-      b.onclick = () => replay(Number(c), id);
-    });
+  // The map of the campaign over the board, on the open job's shift unless told otherwise.
+  function levels(view: MapView = {}) {
+    dialog.close();
+    map().show(view);
   }
 
-  // Replays over the Jobs list, then opens the job the scene introduces. A
-  // closing scene has none, and returns to the list.
+  // Replays over the map, then opens the job the scene introduces. A
+  // closing scene has none, and returns to the map.
   async function replay(c: number, id: string) {
     const mine = ++request;
     let shift: Shift;
@@ -171,9 +161,12 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   const closing = () => game.i === game.shift.length - 1 ? unseen(game.shift, 'end') : undefined;
   // A completed shift whose end waits for its closing scene.
   let owed: string | null = null;
-  // Plays a closing scene still to come, ends a completed shift, then goes on.
-  async function finish(then: () => void) {
-    const scene = closing(), title = owed;
+  // Plays a closing scene still to come, ends a completed shift, then goes on:
+  // after a completed shift, to the map, which shows what it opened; with
+  // `stay`, nowhere.
+  async function finish(next: () => void, stay = false) {
+    const scene = closing(), title = owed, c = game.c;
+    const then = title && !stay ? () => levels({ landing: c }) : next;
     owed = null;
     dialog.close();
     if (!scene) { hooks.afterOutro(title, then); return; }
@@ -189,7 +182,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const where = `<p class="menu-where"><span>${esc(shiftLabel(game.c))}</span><strong>${esc(label(game.c, game.i))}${game.solved ? ' ✓' : ''}</strong></p>`;
     dialog.show('Menu', (started && !hooks.sandbox ? where : '') + themeChoice(), [
       ...(job ? [['Next job', () => advance(job)] as [string, () => void]] : []),
-      ...(hooks.sandbox ? [] : [['Jobs', levels] as [string, () => void]]),
+      ...(hooks.sandbox ? [] : [['Jobs', () => levels()] as [string, () => void]]),
       [hooks.sandbox ? 'Clear board…' : 'Restart job…', () => dialog.show(hooks.sandbox ? 'Clear the board?' : 'Restart this job?', prose(hooks.sandbox ? 'Every block and wire on this board will be removed.' : 'The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
       ['About', () => dialog.show('About Proving with Pipes', aboutText, [
@@ -218,10 +211,10 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const outro = ((game.job.outro ?? '') + (said ? `\n\n${ending}` : '')).trim();
     owed = complete ? chapter.title : null;
     const job = following();
-    // After the campaign's last job there is no board to go on to: the Jobs list.
+    // After the campaign's last job there is no board to go on to: the map.
     const onward = () => finish(() => { if (job) open(...job); else levels(); });
     // With no job to move on to, leaving the outro is the end of the shift.
-    const stay = scene ? job ? dialog.close : onward : () => finish(() => {});
+    const stay = scene ? job ? dialog.close : onward : () => finish(() => {}, true);
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [
       ...(job ? [['Next job', onward] as [string, () => void]] : []),
       [scene && !job ? 'Finish' : 'Stay here', stay],
