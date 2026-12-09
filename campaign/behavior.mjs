@@ -456,6 +456,17 @@ function differs(core, a, b, scope) {
   return !core.convertible(core.infer(a, scope), core.infer(b, scope), scope) || !core.convertible(a, b, scope);
 }
 
+/** Whether the build gives what the reference does for `args`; null where the
+ *  two are functions that differ as written, which says nothing.
+ *  @param {Core} core @param {string} name @param {Definition} reference @param {Term[]} args */
+export function behaviorOutcome(core, name, reference, args) {
+  const a = app(constant(name), ...args), b = app(installReference(core, reference), ...args);
+  if (!differs(core, a, b)) return { ok: true };
+  if (core.whnf(core.infer(b)).tag === 'pi') return null;
+  const [actual, expected] = showDifference(evaluate(core, a), evaluate(core, b), displayHooks(core));
+  return { ok: false, actual, expected };
+}
+
 /** @param {Core} core */
 const displayHooks = (core) => ({ ...coreHooks(core), dataNotation: true, boardNames: true });
 
@@ -527,9 +538,8 @@ function caseInput(c, reference, hooks, named) {
 
 export const behaviorCopy = {
   goal: 'Target', examples: 'Examples',
-  wrong: 'Counterexample',
   untested: 'Machine checks, but no counterexample is available.',
-  input: 'Input', actual: 'Your result', expected: 'Expected',
+  expected: 'expected', for: 'for',
   stuck: ' (does not reduce)', build: 'your build', none: '(no inputs)',
 };
 
@@ -549,7 +559,11 @@ export function behaviorCounterexample(chapter, job, core, name, reference, inpu
     if (!differs(core, a, b, scope)) continue;
     const stated = show(a, hooks);
     const [actual, expected] = showDifference(evaluate(core, a), scope ? b : evaluate(core, b), hooks);
+    // What the case applies the build to, where it only applies it.
+    const hole = variable('result'), used = 'args' in c && !c.former ? c.observe(hole) : undefined;
+    const fed = used === hole ? [] : used?.tag === 'app' && used.fn === hole ? used.args : undefined;
     return {
+      args: 'args' in c && fed ? [...c.args, ...fed] : undefined,
       input: 'args' in c ? caseInput(c, reference, hooks, named) : mine(stated),
       actual: mine(scope && actual === stated ? actual + behaviorCopy.stuck : actual), expected: mine(expected),
       scope: scope && [...scope].map(([v, type]) => `${v.hint} : ${show(type, hooks)}`).join(', '),

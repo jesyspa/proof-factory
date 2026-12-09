@@ -132,7 +132,6 @@ body:has(#feedback-open) .side { bottom: 60px; }
 #job-target h2 { font-size: var(--fs-s); margin: 0; text-transform: uppercase; letter-spacing: .06em; color: var(--quiet); }
 #job-target p { margin: 2px 0 0; font-size: var(--fs-m); line-height: 1.35; font-weight: 600; }
 #job-target:not([hidden]) + #job:not([hidden]) { border-top: 0; margin-top: 6px; padding-top: 0; }
-.behavior-failure h2 { font-size: var(--fs-s); margin: 0; }
 /* Solved: the title and the target turn green with a check. */
 html[data-solved="true"] #job-title::before { content: '✓ '; color: var(--good); }
 html[data-solved="true"] #job-target { background: color-mix(in srgb, var(--good) 12%, var(--panel)); border-inline-start-color: var(--good); }
@@ -140,11 +139,7 @@ html[data-solved="true"] #job-target h2::after { content: ' ✓'; color: var(--g
 #job-target details { margin-top: 4px; }
 #job-target summary { cursor: pointer; color: var(--quiet); font-size: var(--fs-s); }
 #job-target ul { margin: 4px 0 0; padding-inline-start: 1.4em; }
-#job-target code, .behavior-failure code { white-space: pre-wrap; overflow-wrap: normal; }
-.behavior-failure { background: var(--panel); border-radius: 8px; border-inline-start: 3px solid var(--bad); margin: 0; padding: 8px 12px; overflow-wrap: anywhere; }
-.behavior-failure dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0; font-size: var(--fs-s); }
-.behavior-failure dt { color: var(--quiet); }
-.behavior-failure dd { margin: 0; }
+#job-target code { white-space: pre-wrap; overflow-wrap: normal; }
 #job .prose > * { margin: 0; }
 #job .prose > * + * { margin-top: 9px; }
 #job p code { font-size: .9em; }
@@ -204,10 +199,6 @@ nav#palette button[data-palette] { touch-action: none; }
   .layer-thumb::before { width: 12px; height: 10px; }
 }
 body.booting::after { content: "Loading…"; position: fixed; inset: 50% auto auto 50%; font-size: var(--fs-l); }
-.behavior-failure { border-inline-start: 3px solid var(--bad); margin: 0; }
-.behavior-failure dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 4px 0 0; font-size: var(--fs-s); }
-.behavior-failure dt { color: var(--quiet); }
-.behavior-failure dd { margin: 0; }
 .layer-heading { font-size: var(--fs-s); line-height: 1.15; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; }
 .layer-readout { display: block; }
 /* Far enough apart that a short drag opens one layer, not two. */

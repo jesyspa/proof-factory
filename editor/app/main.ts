@@ -148,16 +148,16 @@ function main() {
       const busy = !!(view.placing || view.wiring || view.moving);
       const { x, y, scale } = view.camera;
       const core = game.result.core;
-      const values = examples.values();
+      const values = examples.values(), outcome = examples.outcome();
       // A player who has finished no job has yet to learn what an orange dot asks.
       const labelOpen = !game.outline.some((shift, c) => shift.levels.some((_, i) => game.isSolved(c, i)));
       const nameNote = game.job.nameNote && !notesClosed.has(game.jobKey());
       const unknownNote = game.unknownNoteFits();
-      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, labelOpen, nameNote, unknownNote];
+      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, outcome, labelOpen, nameNote, unknownNote];
       if (shown.some((v, i) => v !== drawn[i])) {
         drawn = shown;
         board.scene(renderScene(game.scene, scale, {
-          P, core, values, labelOpen, nameNote, unknownNote, selected: view.selected, highlightInput: firstUse.inputPending,
+          P, core, values, outcome, labelOpen, nameNote, unknownNote, selected: view.selected, highlightInput: firstUse.inputPending,
           canAddPort: (id) => !busy && game.canAddPort(id), canStepNumber: (id) => busy ? undefined : game.numberSteps(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
         }));
         if (sceneLayer.querySelector('.unknown-label')) game.markUnknownNote();
@@ -190,7 +190,7 @@ function main() {
       if (!game.opened) return;
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
-      toolbar.refresh(); problems.refresh(); behavior.refresh(); hint.refresh(); firstUse.refresh();
+      toolbar.refresh(); problems.refresh(); hint.refresh(); firstUse.refresh();
       leanPanel.invalidate();
       panelsStale = true;
       ctx.draw();
@@ -216,7 +216,7 @@ function main() {
   };
   systemDark.addEventListener('change', () => { if (themeChoice() === 'system') applyTheme(); });
   const theme = () => setTheme(view.scheme === 'dark' ? 'light' : 'dark');
-  const behavior = setupBehavior(game, $('job-target'), $('behavior-feedback'));
+  const behavior = setupBehavior(game, $('job-target'));
   const problems = setupProblems(ctx, $('problems-box'), $('faults'), true);
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('corner'));
   const toolbar = setupToolbar(ctx, document, playtest.count);

@@ -52,6 +52,7 @@ export interface DrawOpts {
   canResize?: (id: string) => boolean;
   canDivide?: boolean;
   values?: ReadonlyMap<string, string>; // see `wireValues`
+  outcome?: Outcome; // marked beside the job's output
   labelOpen?: boolean; // see `openLabel`
   nameNote?: boolean; // see `nameLabel`
   unknownNote?: boolean; // see `unknownLabel`; on unless false
@@ -739,10 +740,12 @@ export function portValueTags(scene: Scene, values: ReadonlyMap<string, string>,
 
 function valueBox(key: string, box: Rect, look: ValueLook, stroke: string, P: Palette) {
   const frame = rect(box, `rx="10" fill="${P.page}" stroke="${stroke}" stroke-width="2"`);
-  if (!look.parts) {
-    return `<g data-value="${esc(key)}">${frame}` +
-      label(look.value, box.x + box.w / 2, box.y + 10, box.w - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
-  }
+  const said = look.parts && ` role="img" aria-label="${esc(valueWords(look.parts.map((p) => p.piece)))}"`;
+  return `<g data-value="${esc(key)}"${said ?? ''}>${frame}${valueContent(box, look, P)}</g>`;
+}
+
+function valueContent(box: Rect, look: ValueLook, P: Palette) {
+  if (!look.parts) return label(look.value, box.x + box.w / 2, box.y + box.h / 2, box.w - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 });
   let x = box.x + (box.w - look.parts.reduce((sum, p) => sum + p.w, 0)) / 2;
   const row = look.parts.map(({ piece, w, h, svg }) => {
     const at = x;
@@ -750,8 +753,30 @@ function valueBox(key: string, box: Rect, look: ValueLook, stroke: string, P: Pa
     return 'text' in piece ? label(piece.text, at + w / 2, box.y + box.h / 2, w, { size: 13, fill: P.text, anchor: 'middle', weight: 750 })
       : `<g transform="translate(${at} ${box.y + (box.h - h) / 2})">${svg}</g>`;
   }).join('');
-  const said = esc(valueWords(look.parts.map((p) => p.piece)));
-  return `<g data-value="${esc(key)}" role="img" aria-label="${said}"><title>${said}</title>${frame}${row}</g>`;
+  return `<title>${esc(valueWords(look.parts.map((p) => p.piece)))}</title>${row}`;
+}
+
+// Whether the example on the board comes out right, and what to say if not.
+export interface Outcome { ok: boolean; lines: string[] }
+const MARK = 22;
+function outcomeTag(scene: Scene, { ok, lines }: Outcome, P: Palette) {
+  const pill = (scene.full ?? scene).nodes[0]?.plugs.find(q => q.socket?.kind === 'result')?.pill;
+  if (!pill) return '';
+  const color = ok ? P.good : P.bad;
+  const looks = lines.map(line => {
+    const look = lookOf(line, P);
+    return look.parts ? look : { ...look, w: textW(line, 13) + 12 };
+  });
+  const w = MARK + Math.max(4, ...looks.map(l => l.w)), h = Math.max(24, looks.reduce((sum, l) => sum + l.h, 4));
+  const x = pill.x + pill.w + 10, y = pill.y + (pill.h - h) / 2;
+  let top = y + 2;
+  const rows = looks.map((look) => {
+    const box = { x: x + MARK - 2, y: top, w: look.w, h: look.h };
+    top += look.h;
+    return `<g>${valueContent(box, look, P)}</g>`;
+  }).join('');
+  return `<g data-outcome="${ok ? 'right' : 'wrong'}" role="status" pointer-events="none">${rect({ x, y, w, h }, `rx="10" fill="${P.page}" stroke="${color}" stroke-width="2"`)}` +
+    label(ok ? '✓' : '✗', x + MARK / 2 + 2, y + h / 2, MARK, { size: 17, fill: color, anchor: 'middle', weight: 800 }) + rows + '</g>';
 }
 
 // The scene in world coordinates. The scale picks the detail drawn; see `detailKey`.
@@ -823,7 +848,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const value = o.values?.get(w.wire.id);
     if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + (o.unknownNote === false ? '' : unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []]))}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${o.outcome ? outcomeTag(scene, o.outcome, o.P) : ''}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + (o.unknownNote === false ? '' : unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []]))}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

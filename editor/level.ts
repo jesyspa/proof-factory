@@ -2,7 +2,7 @@
 // inputs, their types and the result type) is locked; earlier jobs it can
 // use come first as hidden machines built from their reference solutions.
 import { behaviorGoal } from '../campaign/behavior-goals.mjs';
-import { behaviorCounterexample, behaviorExamples } from '../campaign/behavior.mjs';
+import { behaviorCounterexample, behaviorExamples, behaviorOutcome } from '../campaign/behavior.mjs';
 import { shownNames } from '../campaign/names.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
@@ -15,6 +15,7 @@ import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, Workspace } from './graph.ts';
 import { exampleInputs, hasTypeInput, toolInputs, valueExamples } from './values.ts';
+import type { Example } from './values.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
@@ -179,19 +180,38 @@ export class Shift extends ChapterJobs {
     return { goal, examples };
   }
 
-  counterexample(i: number, result: WorkspaceResult) {
-    const { id, kind } = this.level(i);
+  // The build and the reference to try it against, once a def job's build checks.
+  private comparable(i: number, result: WorkspaceResult) {
     const verdict = result.machines.at(-1)?.verdict;
-    if (kind !== 'def' || !verdict?.definition || !verdict.lean || verdict.errors.length) return null;
+    if (this.level(i).kind !== 'def' || !verdict?.definition || !verdict.lean || verdict.errors.length) return null;
     const reference = this.reference(i);
-    const { core } = result;
     try {
-      if (reference && core.convertible(verdict.definition.type, reference.type)) {
-        return behaviorCounterexample(this.chapter.id, id, core, verdict.definition.name, reference, this.statementInputs(i),
-          shownNames(this.level(i).statement, this.level(i).showNames));
-      }
-    } catch { /* Without a reliable comparison there is no example to show. */ }
+      if (reference && result.core.convertible(verdict.definition.type, reference.type)) return { name: verdict.definition.name, reference };
+    } catch { /* Without a reliable comparison there is nothing to show. */ }
     return null;
+  }
+
+  counterexample(i: number, result: WorkspaceResult) {
+    const built = this.comparable(i, result);
+    if (!built) return null;
+    const { id, statement, showNames } = this.level(i);
+    try {
+      return behaviorCounterexample(this.chapter.id, id, result.core, built.name, built.reference, this.statementInputs(i),
+        shownNames(statement, showNames));
+    } catch { return null; }
+  }
+
+  // Whether the build is right on one of the job's examples.
+  outcome(i: number, result: WorkspaceResult, row: Example) {
+    const built = this.comparable(i, result);
+    if (!built) return null;
+    const { statement, toolValues = [] } = this.level(i);
+    try {
+      const inputs = exampleInputs(this, i, statement, row);
+      const args = this.boardTerms(i, statement, '_').docks.map((d) => inputs.get(d.name));
+      if (args.some((a) => !a)) return null;
+      return behaviorOutcome(result.core, built.name, built.reference, [...args as Term[], ...toolInputs(this, i, statement, toolValues)]);
+    } catch { return null; }
   }
 
   solved(i: number, result: WorkspaceResult): boolean {
