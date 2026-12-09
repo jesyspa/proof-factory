@@ -8,7 +8,7 @@ import type { Chapter, ChapterOutline, Starter } from '../../campaign/schema.mjs
 import { numeral } from '../../core/notation.ts';
 import { spine } from '../../core/terms.ts';
 import type { Term } from '../../core/terms.ts';
-import { addBlock, addPort, addWire, canBlueprint, canCap, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap } from '../edit.ts';
+import { addBlock, addPort, addWire, canBlueprint, canCap, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap, uncapped } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';
 import type { ElabError, SocketInfo } from '../elaborate.ts';
@@ -384,7 +384,10 @@ export class Game {
     if (!path) return false;
     const socketOf = (a: Game['analysis']) => a.sockets.get(to.node)?.find(s => samePort(s.socket, to.port));
     const wired = socketOf(this.analysis)?.wire;
-    const analysis = wired === undefined ? this.analysis : this.without(wired);
+    // A capped input is judged as it will be once the wire has opened it.
+    const open = uncapped(this.machine, to);
+    const analysis = open !== this.machine ? this.shift.check(this.i, open).machines.at(-1)!.analysis
+      : wired === undefined ? this.analysis : this.without(wired);
     const outlet = analysis.outlets.get(from.node)?.find(o => samePort(o.outlet, from.port));
     const socket = socketOf(analysis);
     if (!outlet?.type || !socket) return false;

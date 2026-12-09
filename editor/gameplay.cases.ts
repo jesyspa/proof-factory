@@ -121,3 +121,20 @@ test('a refused edit changes nothing, and an accepted one can be undone', () => 
   assert.equal(game.undo(), true);
   assert.equal(JSON.stringify(game.machine), before);
 });
+
+test('a blueprint input takes a wire after the blueprint is made', () => {
+  const shifts = loadShifts([readChapter('fixtures/boards.json')]);
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].index.get('paint_with')!);
+  const root = () => game.machine.nodes.find((n) => n.kind === 'machine')!;
+  const paint = () => game.machine.nodes.find((n) => n.kind === 'const' && n.name.endsWith('paint'))!;
+  assert.equal(game.place({ kind: 'const', name: shifts[0].blockName(game.i, 'Part.paint'), apply: 2 }, root().id), undefined);
+  assert.equal(game.blueprint(paint().id), undefined);
+  const input = root();
+  assert.ok(input.kind === 'machine');
+  const colour = { node: input.id, port: { kind: 'port' as const, port: input.ports[0].id } };
+  const to = { node: paint().id, port: { kind: 'arg' as const, index: 0 } };
+  assert.equal(game.wireFits(colour, to), true);
+  assert.equal(game.wire(colour, to), undefined);
+  assert.ok(game.machine.wires.some((w) => w.to.node === to.node && w.to.port.kind === 'arg' && w.to.port.index === 0));
+});

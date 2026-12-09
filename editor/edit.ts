@@ -141,20 +141,30 @@ export function removeWire(m: Machine, id: string): string | undefined {
   return undefined;
 }
 
-// Wires an outlet to a socket, replacing what was wired there. Returns the
-// wire, or the reason the edit is refused.
+// The machine with a block blueprint's input at `to` open to a wire. A λ's
+// capped input is its parameter, which no wire replaces.
+export function uncapped(m: Machine, to: End<Socket>): Machine {
+  const n = m.nodes.find((x) => x.id === to.node);
+  if (!n || !canBlueprint(n) || n.kind === 'lambda' || isLocked(n) || !isAbstracted(n, to.port)) return m;
+  const abstract = n.blueprint!.abstract.filter((a) => !samePort(a.socket, to.port));
+  return { ...m, nodes: m.nodes.map((x) => x === n ? { ...n, blueprint: { abstract } } : x) };
+}
+
+// Wires an outlet to a socket, replacing what was wired there, and opening a
+// blueprint's capped input. Returns the wire, or the reason the edit is refused.
 export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | string {
-  const nodes = nodeMap(m);
+  const open = uncapped(m, to), nodes = nodeMap(open);
   const target = nodes.get(to.node), source = nodes.get(from.node);
   if (!target || !source) return 'No such machine';
   if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the target';
   if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The target is fixed';
   if (isAbstracted(target, to.port)) return 'This input belongs to the function';
-  const trial = { ...m, wires: m.wires.filter((w) => endKey(w.to) !== endKey(to)) };
+  const trial = { ...open, wires: m.wires.filter((w) => endKey(w.to) !== endKey(to)) };
   const wire: Wire = { id: fresh(trial, 'w'), from, to };
   trial.wires.push(wire);
   const fault = connectionFault(trial, [wire]);
   if (fault) return fault;
+  m.nodes = trial.nodes;
   m.wires = trial.wires;
   return wire;
 }
