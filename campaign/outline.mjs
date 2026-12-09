@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { manifestFile, manifestFolder } from './read.mjs';
 import { outlineOf, parseChapter } from './schema.mjs';
 
-export const manifests = ['', 'cub-fp-2026/', 'sandbox/'];
+export const manifests = ['', 'sandbox/'];
 
 /** A manifest with its outline rebuilt from its chapters. @param {string} campaign @param {string | URL} base */
 export function outlined(campaign, base = import.meta.url) {

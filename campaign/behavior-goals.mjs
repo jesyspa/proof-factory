@@ -123,8 +123,6 @@ const goals = {
     mirror: 'Mirror the tree by swapping the two subtrees at every branch.',
     total: 'Add up all the numbers in the tree.',
   },
-  workshop_numbers: numbers,
-  workshop_lists: { ...lists, revAcc: 'Return xs reversed in front of acc.' },
   Data: {
     negate: 'Return the opposite Boolean value.',
     both: 'Return true exactly when both inputs are true.',

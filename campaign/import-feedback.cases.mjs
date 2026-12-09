@@ -11,7 +11,6 @@ import { makeBoard } from '../editor/app/board.ts';
 import { Shift } from '../editor/level.ts';
 import { readChapter, readChapters } from './read.mjs';
 
-// fixtures/feedback.jsonl is made up.
 test('retired draft feedback is anchored in its shift and its board is drawn for review', async (t) => {
   const scratch = mkdtempSync(join(tmpdir(), 'feedback-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -28,18 +27,4 @@ test('retired draft feedback is anchored in its shift and its board is drawn for
   const shown = await playtest(fileURLToPath(new URL('..', import.meta.url)), dir, comment.id, 'light');
   assert.equal(shown.problem, null);
   assert.match(shown.board, /^<svg/);
-});
-
-test('feedback from before shifts were split lands on the shift that has the job now', (t) => {
-  const scratch = mkdtempSync(join(tmpdir(), 'feedback-'));
-  t.after(() => rmSync(scratch, { recursive: true, force: true }));
-  const events = join(scratch, 'events.jsonl'), dir = join(scratch, 'authoring');
-  const sent = [['Choices', 'pack'], ['Choices', 'negate'], ['Records', 'coord_sum'], ['Choices', 'add_from']];
-  writeFileSync(events, sent.map(([chapterId, levelId], i) => `${JSON.stringify({
-    timestamp: new Date().toISOString(), campaign: 'draft', type: 'feedback', text: `Note ${i}`, level: { chapterId, levelId },
-  })}\n`).join(''));
-  assert.equal(importFeedback(events, { dir }).imported, sent.length);
-  assert.deepEqual(readComments(dir).map(({ anchor: { file, job } }) => `${file} ${job}`), [
-    'products.json pack', 'choices.json negate', 'products.json coord_sum', 'numbers.json add_from',
-  ]);
 });

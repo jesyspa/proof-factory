@@ -35,11 +35,9 @@ function smokeViewport() {
 async function play(page, origin) {
   // Headless Chromium has no share picker. Exercise the page image fallback.
   await page.addInitScript(() => { navigator.mediaDevices.getDisplayMedia = undefined; });
-  await page.goto(`${origin}/editor/?campaign=cub-fp-2026`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${origin}/editor/`, { waitUntil: 'domcontentloaded' });
   const button = name => page.getByRole('button', { name, exact: true });
   await page.getByRole('dialog').getByRole('heading').waitFor();
-  await button('Play the main campaign').press('Enter');
-  assert.equal(page.url(), `${origin}/editor/`);
   await button('Campaign (suggested)').press('Enter');
   await button('Start').press('Enter');
   // The opening scene plays over the first job; Esc skips to it, and the Jobs list replays it.

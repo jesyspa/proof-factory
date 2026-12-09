@@ -2,12 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { implicitInfo, printInductive } from '../core/lean.ts';
-import { printTacticDefinition } from '../core/lean-tactics.ts';
 import { leanCore } from '../core/prelude.ts';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { assignLayers, layerOf } from '../editor/app/layers.ts';
-import { boardWords } from '../core/notation.ts';
 import { Shift } from '../editor/level.ts';
 import { declareTypes } from './elaborate.mjs';
 import { ChapterJobs } from './jobs.mjs';
@@ -15,14 +13,11 @@ import { highlightProblems, paletteShapeProblems, paletteUseProblems, writingPro
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
-import { readMoves } from './comments.mjs';
 import { needsClosure, needsProblems, openShifts, reducedNeeds, shiftStates } from './needs.mjs';
 import { allBeats, outlineOf, parseChapter, parseManifest } from './schema.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 const chapters = readChapters();
-const workshopChapters = readChapters('cub-fp-2026/');
-const allChapters = [...chapters, ...workshopChapters];
 test('each manifest outlines its chapters; run node campaign/outline.mjs to update', () => {
   for (const dir of manifests) {
     const { file, manifest } = outlined(dir);
@@ -67,13 +62,9 @@ test('campaign shifts have at most 26 levels', () => {
   }
 });
 
-test('the cub-fp-2026 campaign lists its shifts in order', () => {
-  assert.deepEqual(workshopChapters.map(({ id }) => id), ['workshop_wiring', 'workshop_numbers', 'workshop_lists']);
-});
-
 test('shifts and jobs have unique ids and valid job metadata', () => {
-  assert.equal(new Set(allChapters.map(({ id }) => id)).size, allChapters.length);
-  for (const chapter of allChapters) {
+  assert.equal(new Set(chapters.map(({ id }) => id)).size, chapters.length);
+  for (const chapter of chapters) {
     assert.ok(chapter.levels.length > 0, `${chapter.id} has no jobs`);
     const ids = chapter.levels.map((l) => l.id);
     assert.equal(new Set(ids).size, ids.length, `${chapter.id} repeats an id`);
@@ -86,10 +77,9 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
 });
 
 test('each campaign opens with a scene or a first-job intro', () => {
-  for (const [shift] of [chapters, workshopChapters]) {
-    const [first] = shift.levels;
-    assert.ok(first.intro || shift.scenes?.some(({ before }) => before === first.id), `${shift.id}: nothing introduces the first job`);
-  }
+  const [shift] = chapters;
+  const [first] = shift.levels;
+  assert.ok(first.intro || shift.scenes?.some(({ before }) => before === first.id), `${shift.id}: nothing introduces the first job`);
 });
 
 const shifts = new WeakMap();
@@ -99,7 +89,7 @@ function shiftFor(data) {
 }
 
 nightlyTest('starting blocks start on the floor the reference solution uses them on', () => {
-  for (const chapter of allChapters) {
+  for (const chapter of chapters) {
     const shift = shiftFor(chapter);
     chapter.levels.forEach((level, i) => {
       if (!level.startingBlocks) return;
@@ -121,10 +111,10 @@ test('campaigns highlight newly introduced controls that the job makes available
 });
 
 test('palettes are complete and offer the relevant proof machines', () => {
-  assert.deepEqual(allChapters.flatMap((chapter) => chapter.levels.flatMap(paletteShapeProblems)), []);
+  assert.deepEqual(chapters.flatMap((chapter) => chapter.levels.flatMap(paletteShapeProblems)), []);
 });
 
-for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
+for (const chapter of [...chapters, load('fixtures/zones.json')]) {
   nightlyTest(`${chapter.id}: solutions use only what their level allows`, () => {
     assert.deepEqual(paletteUseProblems(chapter, chapter.zones && shiftFor(chapter).zones), []);
   });
@@ -132,28 +122,6 @@ for (const chapter of [...allChapters, load('fixtures/zones.json')]) {
   nightlyTest(`${chapter.id}: Lean 4.33 accepts every reference solution`, () => {
     const source = leanSource(chapter);
     leanAccepts(source);
-  });
-}
-
-// Plain proofs, recursive proofs printed with induction, and ordinary definitions.
-for (const chapter of chapters.filter(({ id }) => id === 'Implication' || id === 'Naturals')) {
-  nightlyTest(`${chapter.id}: Lean 4.33 accepts the tactic exports of the reference solutions`, () => {
-    const shift = shiftFor(chapter);
-    const source = [...(chapter.types ?? []).map(({ name }) => printInductive(shift.core, name)), ...librarySource(chapter)];
-    for (const [i, level] of chapter.levels.entries()) {
-      const { core, machines } = shift.check(i, shift.machine(i, { solution: true }));
-      const { definition, lean } = machines.at(-1).verdict;
-      assert.ok(definition, level.id);
-      const text = printTacticDefinition(core, definition.name, { arity: shift.defs[i].docks.length, keepParameterNames: true });
-      if (level.kind === 'def') assert.equal(text, lean, level.id);
-      else {
-        assert.match(text, / := by\n/, level.id);
-        if (definition.decreasing !== undefined) assert.match(text, /\binduction /, level.id);
-        assert.doesNotMatch(text, /\bsorry\b/, level.id);
-      }
-      source.push(text);
-    }
-    leanAccepts(`set_option linter.unusedVariables false\nnamespace ${chapter.id}\n${source.join('\n')}\nend ${chapter.id}\n`);
   });
 }
 
@@ -184,7 +152,7 @@ test('the scene fixture\'s boards elaborate', () => checkScenes([load('fixtures/
 // Elaborating every scene board is nightly; reading them is cheap, so a term the
 // board cannot read fails in the fast suite too.
 test('every scene board reads', () => {
-  for (const chapter of allChapters) for (const scene of chapter.scenes ?? []) for (const [b, { board }] of allBeats(scene).entries()) {
+  for (const chapter of chapters) for (const scene of chapter.scenes ?? []) for (const [b, { board }] of allBeats(scene).entries()) {
     if (!board) continue;
     const at = `${chapter.id}.scenes (${scene.id}).beats[${b}].board`;
     assert.doesNotThrow(() => parseStatement(board.statement), `${at}.statement`);
@@ -194,11 +162,11 @@ test('every scene board reads', () => {
 });
 
 // The author server checks a shift's scenes before it writes.
-nightlyTest('scene boards elaborate in every shift', () => checkScenes(allChapters));
+nightlyTest('scene boards elaborate in every shift', () => checkScenes(chapters));
 
 // Checking every starting board is slow; the author server does it before it writes.
 nightlyTest('no starting board already solves its job', () => {
-  for (const chapter of allChapters) shiftFor(chapter).validate();
+  for (const chapter of chapters) shiftFor(chapter).validate();
 });
 
 test('a broken scene fails at the field that broke it', () => {
@@ -245,7 +213,7 @@ test('a scene with a short version names what it introduces, and the version rea
 // A key shared by one scene alone would never choose a version.
 test('every key a scene introduces is shared by scenes of two shifts or one shift', () => {
   const users = new Map();
-  for (const chapter of allChapters) for (const scene of chapter.scenes ?? []) {
+  for (const chapter of chapters) for (const scene of chapter.scenes ?? []) {
     if (scene.introduces === undefined) continue;
     users.set(scene.introduces, new Set([...users.get(scene.introduces) ?? [], `${chapter.id}/${scene.id}`]));
   }
@@ -253,8 +221,8 @@ test('every key a scene introduces is shared by scenes of two shifts or one shif
 });
 
 test('player text follows the writing rules', () => {
-  const found = [[allChapters.filter((c) => !workshopChapters.includes(c)), true], [workshopChapters, false], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
-    list.flatMap((chapter) => writingProblems(chapter, { vocabulary, names: chapters.includes(chapter) }).map((problem) => ({ chapter: chapter.id, ...problem }))));
+  const found = [...chapters.map((chapter) => ({ chapter, names: true })), { chapter: load('fixtures/scenes.json'), names: false }]
+    .flatMap(({ chapter, names }) => writingProblems(chapter, { names }).map((problem) => ({ chapter: chapter.id, ...problem })));
   assert.deepEqual(found, []);
 });
 
@@ -410,21 +378,7 @@ test('a highlight is new only to the shifts that build on its shift', () => {
 });
 
 test('every campaign lists its shifts after the shifts they need', () => {
-  for (const list of [chapters, workshopChapters]) assert.deepEqual(needsProblems(list), []);
-});
-
-test('moves.json sends each moved job and scene to a shift file that has it', () => {
-  const moves = readMoves();
-  const read = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
-  for (const [from, { to, jobs = {}, scenes = {} }] of Object.entries(moves)) {
-    for (const [kind, key, moved] of [['job', 'levels', jobs], ['scene', 'scenes', scenes]]) {
-      for (const [id, file] of Object.entries(moved)) {
-        if (file === null) continue;
-        assert.ok(read(file)[key]?.some((item) => item.id === id), `${from}: ${kind} ${id} is not in ${file}`);
-      }
-    }
-    if (to) assert.ok(read(to), `${from}: ${to} is missing`);
-  }
+  assert.deepEqual(needsProblems(chapters), []);
 });
 
 test('the map draws only the needs that other needs do not imply, and shifts show their state', () => {

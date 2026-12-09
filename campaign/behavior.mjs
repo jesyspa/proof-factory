@@ -263,8 +263,6 @@ const suiteTable = {
     total: examples([[leaf(nat)], [single(nat, two)], [tree]]),
   },
   Indexed: vecs,
-  workshop_numbers: naturals,
-  workshop_lists: { ...lists, revAcc: examples(listPairs) },
   Data: {
     negate: examples([[no], [yes]]),
     both: examples([[no, no], [no, yes], [yes, no], [yes, yes]]),

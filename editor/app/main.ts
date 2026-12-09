@@ -37,14 +37,6 @@ interface Authoring { files: ShiftSource; start(app: { ctx: Ctx; reset(): void }
 
 function main() {
   const authoring = (window as unknown as { authoring?: Authoring }).authoring;
-  // Temporary notice for students returning through the workshop link.
-  if (new URLSearchParams(location.search).get('campaign') === 'cub-fp-2026') {
-    document.body.classList.remove('booting');
-    setupDialog($('dialog')).show('The student campaign has ended', '', [
-      ['Play the main campaign', () => location.assign('/editor/')],
-    ], { primary: true, escape: false });
-    return;
-  }
   // `?sandbox` opens an empty board with every block; `?menu` shows the main menu to a returning player.
   const params = new URLSearchParams(location.search);
   const sandbox = !authoring && params.has('sandbox');

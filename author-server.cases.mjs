@@ -38,21 +38,13 @@ async function fixture(t, options) {
 }
 
 test('every shift file is in house style', async () => {
-  const names = (await readdir(source, { recursive: true })).filter((name) => name.endsWith('.json') && !name.endsWith('campaign.json') && name !== 'moves.json');
+  const names = (await readdir(source, { recursive: true })).filter((name) => name.endsWith('.json') && !name.endsWith('campaign.json'));
   assert.ok(names.length > 10);
   for (const name of names) {
     const text = await readFile(new URL(name, source), 'utf8');
     assert.equal(formatChapter(JSON.parse(text)), text, name);
   }
 });
-
-// Cuts the shift down to its first two jobs and their scenes, so saves stay cheap.
-async function cutImplication({ read, root }) {
-  const shift = JSON.parse(await read('implication.json'));
-  shift.levels = shift.levels.slice(0, 2);
-  shift.scenes = shift.scenes.filter((scene) => shift.levels.some((job) => job.id === scene.before));
-  await writeFile(join(root, 'campaign/implication.json'), formatChapter(shift));
-}
 
 test('the game it serves offers feedback and records it', async (t) => {
   const { origin, root } = await fixture(t);

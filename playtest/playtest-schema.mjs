@@ -1,8 +1,5 @@
-// Accept queued events from the retired student and draft campaigns.
-export const archivedCampaigns = ['cub-fp-2026', 'draft'];
-
-// The `campaign` field of a record keeps each campaign's records apart.
-export const recordedCampaigns = ['main', ...archivedCampaigns];
+// The `campaign` field of a record keeps each campaign's records apart. Feedback from the draft campaign, which became the main one, is still accepted.
+export const recordedCampaigns = ['main', 'draft'];
 
 export const attemptCounters = [
   'zoneResizes', 'tidyPresses', 'fitFloorPresses', 'zoomChanges', 'canvasLevelSwitches',

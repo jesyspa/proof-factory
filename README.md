@@ -30,7 +30,7 @@ The game always offers Send feedback. Feedback and other playtest events are rec
 
 Open the campaign editor at <http://127.0.0.1:8010/author/>. Its pages and boards take their light or dark colours as the game does, when they load. The server listens on 127.0.0.1 only and saves topic files through `PUT /author/api/file/campaign/<name>.json`. A save is written only if the topic passes what the tests check of a topic: it parses and builds, its scenes elaborate, every reference solution type-checks and completes its level, and the writing and palette rules in `campaign/lints.mjs` hold. A save from a page loaded before the file last changed is refused. Saving also refreshes the manifest outlines, and changes the working tree and nothing else.
 
-The level screen lists the topics of the main campaign in play order, then those only the student campaign has. Drag a level or scene to move it within its topic. The bar compares the working tree with `origin/main` as of the last fetch.
+The level screen lists the topics of the main campaign in play order. Drag a level or scene to move it within its topic. The bar compares the working tree with `origin/main` as of the last fetch.
 
 Levels and scenes are added, deleted and renamed from their forms. Renaming a level also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. Players' progress is stored by level id, so a renamed level reads as unsolved. A level named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
 
@@ -71,7 +71,7 @@ Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.
 
 Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.ts [runs] [edits] [seed]` for a longer manual fuzz session.
 
-The browser smoke test opens the retired student campaign link, follows its button to the main campaign, acknowledges the notice and sends feedback over the opening scene, skips and replays it, solves one level, moves the layer range, and checks that the feedback reaches disk. To build the browser modules and run it by itself, use `./test.sh --browser`.
+The browser smoke test opens the main campaign, starts a level and sends feedback over the opening scene, skips and replays it, solves one level, moves the layer range, and checks that the feedback reaches disk. To build the browser modules and run it by itself, use `./test.sh --browser`.
 
 Install Playwright in the project or globally and use system Chromium, or set `CHROMIUM` to another browser binary. Scope and timing rules are in [AGENTS.md](AGENTS.md).
 

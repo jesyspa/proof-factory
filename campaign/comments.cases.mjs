@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { anchorSvg } from '../editor/board-svg.ts';
-import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, main, readComments, readShift, relocate, resolve } from './comments.mjs';
+import { anchoredText, append, authoringDir, baseFor, claim, claimLifetime, find, fold, main, readComments, readShift, resolve } from './comments.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'comments-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -112,14 +112,3 @@ nightlyTest('a beat anchor draws its board, or nothing where the beat has none',
   assert.equal(anchorSvg({ campaign: 'main', file: 'scenes.json', scene: 'opening', beat: 'b1' }, shift), null);
 });
 
-test('readComments gives each comment the file its job is in now', () => {
-  const root = new URL(`file://${mkdtempSync(join(scratch, 'root-'))}/`);
-  mkdirSync(new URL('draft/', root));
-  const file = (name, ids) => writeFileSync(new URL(`draft/${name}`, root), JSON.stringify({ levels: ids.map((id) => ({ id })) }));
-  file('old.json', ['kept', 'back']);
-  file('new.json', ['moved', 'back']);
-  writeFileSync(new URL('moves.json', root), JSON.stringify({ 'draft/old.json': { shift: 'Old', jobs: { moved: 'draft/new.json', back: 'draft/new.json' } } }));
-  const dir = dataHome();
-  for (const job of ['moved', 'kept', 'back']) append({ ...comment(job), anchor: { campaign: 'draft', file: 'old.json', job } }, dir);
-  assert.deepEqual(readComments(dir, start, root).map((c) => c.anchor.file), ['new.json', 'old.json', 'old.json']);
-});

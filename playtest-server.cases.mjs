@@ -42,7 +42,6 @@ test('stores only event data and writes the screenshot separately with private p
     solved,
     { ...common, type: 'floor-error', errors: ['a wire has the wrong type'], lean: 'def wrong : Nat := true\n' },
     { ...common, type: 'floor-error', errors: ['a wire is missing'] },
-    { ...common, campaign: 'cub-fp-2026', type: 'runtime-error', level: null, floor: null, message: 'render failed' },
     { ...common, type: 'feedback', level: null, floor: null, text: 'Hard to see the wire', contact: 'tester@example.net' },
     { ...common, type: 'feedback', text: 'Text only' },
     { ...common, campaign: 'draft', type: 'feedback', text: 'About the draft' },
@@ -247,13 +246,13 @@ test('serves the editor and campaign at their public paths', async (t) => {
   }
   assert.match((await fetch(`${url}/editor/style.css`)).headers.get('content-type'), /^text\/css/);
   assert.equal((await fetch(`${url}/editor/fonts/inter.woff2`)).status, 200);
-  const query = '?campaign=cub-fp-2026&example=a%2Bb';
+  const query = '?campaign=main&example=a%2Bb';
   for (const path of ['/', '/editor']) {
     const redirect = await fetch(`${url}${path}${query}`, { redirect: 'manual' });
     assert.equal(redirect.status, 302, path);
     assert.equal(redirect.headers.get('location'), `/editor/${query}`, path);
   }
-  for (const dir of ['campaign', 'campaign/cub-fp-2026']) {
+  for (const dir of ['campaign']) {
     const manifest = await fetch(`${url}/${dir}/campaign.json`);
     assert.equal(manifest.status, 200, dir);
     for (const file of (await manifest.json()).chapters) {
@@ -267,10 +266,10 @@ test('serves the editor and campaign at their public paths', async (t) => {
     '/editor/%2e%2e%2fplaytest-server.mjs', '/.git', '/editor/app.mjs', '/editor/specimen.html',
     '/editor/main.ts', '/editor/app/dist/app/main.js', '/editor/app/style.css', '/editor/app/main.ts',
     '/editor/package.json', '/test-support/browser-smoke.mjs', '/playtest/playtest-schema.mjs',
-    '/author', '/author/', '/author/api/file/campaign/implication.json', '/editor/author/index.html', '/editor/app/author/index.html']) {
+    '/author', '/author/', '/author/api/file/campaign/numbers.json', '/editor/author/index.html', '/editor/app/author/index.html']) {
     assert.equal((await fetch(`${url}${path}`)).status, 404, path);
   }
-  assert.equal((await fetch(`${url}/author/api/file/campaign/implication.json`, { method: 'PUT' })).status, 405);
+  assert.equal((await fetch(`${url}/author/api/file/campaign/numbers.json`, { method: 'PUT' })).status, 405);
 });
 
 test('sends security headers and a script-blocking policy for pages', async (t) => {

@@ -1,4 +1,4 @@
-// The campaign editor's job screen: the tree of both campaigns in play order, a
+// The campaign editor's job screen: the tree of the campaign in play order, a
 // form for the selected job with live checks, and a bar with the working
 // tree's state. Edits stay in the page until Save writes the shift file.
 import { allBeats, anchorPlace } from '../../../campaign/schema.mjs';
@@ -20,7 +20,6 @@ interface Selection { draft: Draft; row: Row | null }
 // A shift is listed under the first campaign that has it.
 const campaigns = [
   { dir: '', manifest: 'campaign.json', title: 'Main campaign' },
-  { dir: 'cub-fp-2026/', manifest: 'cub-fp-2026/campaign.json', title: 'cub-fp-2026' },
 ];
 // A shift's file is fetched when it is first opened.
 interface Entry { file: string; dir: string; title: string; draft?: Draft }

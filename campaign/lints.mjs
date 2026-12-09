@@ -44,7 +44,7 @@ const squash = (text) => text.replace(/\s+/g, ' ').trim();
 const contains = (text, term) => squash(text).split(squash(term)).some((before, i, parts) =>
   i > 0 && !/[\w']$/.test(parts[i - 1]) && !/^[\w']/.test(before));
 
-/** Writing rules for player text. `vocabulary` is off for the archived campaign; `names` is on for the main campaign's own shifts, which also avoid the words the game replaced with its own (see `banned`). @param {Chapter} chapter @returns {Problem[]} */
+/** Writing rules for player text. `vocabulary` is off outside the main campaign; `names` is on for the main campaign's own shifts, which also avoid the words the game replaced with its own (see `banned`). @param {Chapter} chapter @returns {Problem[]} */
 export function writingProblems(chapter, { vocabulary = true, names = false } = {}) {
   /** @type {Problem[]} */
   const found = [];

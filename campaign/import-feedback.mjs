@@ -7,8 +7,8 @@ import { lstatSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'n
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { maxBoardBytes, recordedCampaigns } from '../playtest/playtest-schema.mjs';
-import { append, authoringDir, baseFor, expirePlaytest, readEvents, readMoves, retention } from './comments.mjs';
-import { manifestFolder, readManifest } from './read.mjs';
+import { append, authoringDir, baseFor, expirePlaytest, readEvents, retention } from './comments.mjs';
+import { readManifest } from './read.mjs';
 import { anchorPlace } from './schema.mjs';
 
 /** @typedef {import('./comments.mjs').Anchor} Anchor */
@@ -27,36 +27,15 @@ function textOf({ text, rating, annotations }) {
   return typed && `Shift rated ${clean(rating)}: ${typed}`;
 }
 
-// Where a record's campaign is looked up now; the draft became the main one.
-/** @type {Record<string, string[]>} */
-const manifestsOf = { main: [''], draft: [''], 'cub-fp-2026': ['cub-fp-2026/'] };
-
+// Records of the draft campaign, which became the main one, are looked up in the main manifest.
 // A rating is about its shift; other feedback is about the job it was sent from.
-// A record names the shift and job as they were when it was sent, so the main
-// campaign's shifts that were split or merged since are followed through `moves`.
-/** @param {any} record @param {Map<string, ReturnType<typeof readManifest>>} manifests @param {ReturnType<typeof readMoves>} moves @returns {Anchor | null} */
-function anchorOf({ campaign = 'main', level, rating }, manifests, moves) {
+/** @param {any} record @param {ReturnType<typeof readManifest>} manifest @returns {Anchor | null} */
+function anchorOf({ campaign = 'main', level, rating }, manifest) {
   if (!recordedCampaigns.includes(campaign)) return null;
-  for (const name of manifestsOf[campaign]) {
-    let manifest = manifests.get(name);
-    if (!manifest) manifests.set(name, manifest = readManifest(name));
-    const at = (/** @type {string} */ chapter, /** @type {string} */ job) => {
-      const i = manifest.chapters.indexOf(chapter);
-      if (i < 0 || !manifest.outline[i].levels.some((entry) => entry.id === job)) return null;
-      const shift = anchorPlace(`${manifestFolder(name)}${chapter}`);
-      return rating === undefined ? { ...shift, job } : shift;
-    };
-    const i = manifest.outline.findIndex((shift) => shift.id === level.chapterId);
-    if (i >= 0 && manifest.outline[i].levels.some((job) => job.id === level.levelId)) return at(manifest.chapters[i], level.levelId);
-    if (name !== '') continue;
-    for (const entry of Object.values(moves)) {
-      if (entry.shift !== level.chapterId) continue;
-      const to = Object.hasOwn(entry.jobs ?? {}, level.levelId) ? entry.jobs?.[level.levelId] : entry.to;
-      const anchor = to && at(to, level.levelId);
-      if (anchor) return anchor;
-    }
-  }
-  return null;
+  const i = manifest.outline.findIndex((shift) => shift.id === level.chapterId);
+  if (i < 0 || !manifest.outline[i].levels.some((job) => job.id === level.levelId)) return null;
+  const shift = anchorPlace(manifest.chapters[i]);
+  return rating === undefined ? { ...shift, job: level.levelId } : shift;
 }
 
 /** @param {string} file */
@@ -72,8 +51,7 @@ function plainFile(file) {
 export function importFeedback(events, { dir = authoringDir(), now = Date.now() } = {}) {
   expirePlaytest(dir, now);
   const known = new Set(readEvents(dir).map((event) => event.id));
-  const manifests = new Map();
-  const moves = readMoves();
+  const manifest = readManifest('');
   /** @type {Record<string, number>} */
   const skipped = {};
   let imported = 0, present = 0, lost = 0, oversized = 0;
@@ -91,7 +69,7 @@ export function importFeedback(events, { dir = authoringDir(), now = Date.now() 
     if (!record.level) { skip('not sent from a job'); continue; }
     const text = textOf(record);
     if (!text) { skip('no text'); continue; }
-    const anchor = anchorOf(record, manifests, moves);
+    const anchor = anchorOf(record, manifest);
     if (!anchor) { skip('unknown shift or job'); continue; }
 
     /** @type {string[]} */

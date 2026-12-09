@@ -9,7 +9,6 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { anchorPlace } from './schema.mjs';
 
 /** @typedef {{ port: string } | { block: string } | { zone: string }} Element */
 /**
@@ -151,48 +150,10 @@ export function fold(events, now = Date.now()) {
   return [...comments.values()];
 }
 
-/**
- * Where the jobs and scenes of shift files that were split or merged went, keyed by the old file's
- * path under `campaign/`. `shift` is the old shift's id, as playtest records name it. A job or scene
- * listed under `jobs` or `scenes` went to that file, or was cut when it is null; the others went to `to`,
- * or stayed when there is none.
- * @typedef {Record<string, { shift: string, to?: string, jobs?: Record<string, string | null>, scenes?: Record<string, string | null> }>} Moves
- */
-/** @returns {Moves} */
-export const readMoves = (root = campaignRoot) => JSON.parse(readFileSync(new URL('moves.json', root), 'utf8'));
-
-/**
- * The anchor of a comment made before its job or scene moved, followed to where it is now. An anchor that
- * still names something in its own file stays.
- * @param {Anchor} anchor @param {Moves} moves @param {(anchor: Anchor) => boolean} present Whether the anchored file still has the job or scene.
- */
-export function relocate(anchor, moves, present) {
-  const entry = moves[`${anchor.campaign === 'main' ? '' : `${anchor.campaign}/`}${anchor.file}`];
-  if (!entry) return anchor;
-  const kind = anchor.scene !== undefined ? 'scenes' : anchor.job !== undefined ? 'jobs' : undefined;
-  const id = anchor.scene ?? anchor.job;
-  if (kind && present(anchor)) return anchor;
-  const to = kind && id !== undefined && Object.hasOwn(entry[kind] ?? {}, id) ? entry[kind]?.[id] : entry.to;
-  return to ? { ...anchor, ...anchorPlace(to) } : anchor;
-}
-
-/** The log's comments, with the text of imported ones read from their side files. Anchors follow moves of their jobs. */
-export function readComments(dir = authoringDir(), now = Date.now(), root = campaignRoot) {
+/** The log's comments, with the text of imported ones read from their side files. */
+export function readComments(dir = authoringDir(), now = Date.now()) {
   const comments = fold(readEvents(dir), now);
-  const moves = readMoves(root);
-  /** @type {Map<string, any>} */
-  const shifts = new Map();
-  const present = (/** @type {Anchor} */ anchor) => {
-    const key = `${anchor.campaign}/${anchor.file}`;
-    if (!shifts.has(key)) {
-      try { shifts.set(key, readShift(anchor, root)); } catch { shifts.set(key, null); }
-    }
-    const shift = shifts.get(key);
-    const list = anchor.scene !== undefined ? shift?.scenes : shift?.levels;
-    return !!list?.some((/** @type {{ id: string }} */ item) => item.id === (anchor.scene ?? anchor.job));
-  };
   for (const c of comments) {
-    c.anchor = relocate(c.anchor, moves, present);
     if (c.textFile && existsSync(join(dir, c.textFile))) c.text = readFileSync(join(dir, c.textFile), 'utf8');
   }
   return comments;

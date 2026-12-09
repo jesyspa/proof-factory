@@ -109,7 +109,7 @@ function saveShift(root, name, body, version, commentsDir) {
     throw new RequestError(412, `${name} changed on disk since it was loaded; reload it`);
   }
   try {
-    // The archived campaign predates the vocabulary rule.
+    // Only the main campaign follows the vocabulary rule.
     const problems = checkShift(value, name, { vocabulary: entry.dir === '' });
     const twin = listed.find(({ file }) => file !== name && load(file).id === value.id);
     if (twin) throw new Error(`${name}.id: ${twin.file} already has the id ${value.id}`);
