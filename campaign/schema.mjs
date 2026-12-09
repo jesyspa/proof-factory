@@ -50,8 +50,11 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  * A beat's id is unique in its scene and stays when beats move: comments name it.
  * @typedef {{ id: string, text: string, board?: SceneBoard }} Beat
  * A full-screen sequence shown before the job `before`, or after the last job
- * when `before` is `end`.
- * @typedef {{ id: string, before: string, title?: string, card?: boolean, beats: Beat[] }} Scene
+ * when `before` is `end`. Scenes in any shift with the same `introduces` key
+ * introduce one thing: the first of them the player plays shows `beats`, and
+ * each later one shows `short`. Both fields come together. Beat ids are unique
+ * across `beats` and `short`.
+ * @typedef {{ id: string, before: string, title?: string, card?: boolean, introduces?: string, beats: Beat[], short?: Beat[] }} Scene
  */
 /**
  * @typedef {{
@@ -344,7 +347,7 @@ function parseBeat(value, at) {
 function parseScenes(value, at, jobs) {
   const ids = new Set(), anchors = new Set();
   return list(value, at, (value, at) => {
-    const { id, before, title, card, beats, ...rest } = object(value, at);
+    const { id, before, title, card, introduces, beats, short, ...rest } = object(value, at);
     if (typeof id === 'string') at = `${at} (${id})`;
     for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown scene field');
     const name = text(id, `${at}.id`), anchor = text(before, `${at}.before`);
@@ -358,14 +361,21 @@ function parseScenes(value, at, jobs) {
     if (card !== undefined && !opening) invalid(`${at}.card`, 'only the opening scene has a title card');
     const frames = list(beats, `${at}.beats`, parseBeat);
     if (!frames.length) invalid(`${at}.beats`, 'expected at least one beat');
-    const twin = frames.findIndex((beat, i) => frames.findIndex((other) => other.id === beat.id) !== i);
-    if (twin >= 0) invalid(`${at}.beats[${twin}].id`, `duplicate beat ${frames[twin].id}`);
+    if ((introduces === undefined) !== (short === undefined)) invalid(`${at}.${introduces === undefined ? 'short' : 'introduces'}`, '`introduces` and `short` come together');
+    const brief = short === undefined ? undefined : list(short, `${at}.short`, parseBeat);
+    if (brief && !brief.length) invalid(`${at}.short`, 'expected at least one beat');
+    const every = [...frames, ...brief ?? []];
+    const twin = every.findIndex((beat, i) => every.findIndex((other) => other.id === beat.id) !== i);
+    if (twin >= 0) invalid(`${at}.${twin < frames.length ? `beats[${twin}]` : `short[${twin - frames.length}]`}.id`, `duplicate beat ${every[twin].id}`);
     if (card && frames[0].board) invalid(`${at}.beats[0].board`, 'a title card has no board');
+    if (card && brief?.[0].board) invalid(`${at}.short[0].board`, 'a title card has no board');
     return {
       id: name, before: anchor,
       ...(title === undefined ? {} : { title: text(title, `${at}.title`) }),
       ...(card === undefined ? {} : { card: bool(card, `${at}.card`) }),
+      ...(introduces === undefined ? {} : { introduces: text(introduces, `${at}.introduces`) }),
       beats: frames,
+      ...(brief === undefined ? {} : { short: brief }),
     };
   });
 }
@@ -399,3 +409,6 @@ export function parseChapter(value, at) {
     ...(scenes === undefined ? {} : { scenes: parseScenes(scenes, `${at}.scenes`, jobs) }),
   };
 }
+
+/** Every beat of a scene, the short version's included. @param {Scene} scene @returns {Beat[]} */
+export const allBeats = (scene) => [...scene.beats, ...scene.short ?? []];

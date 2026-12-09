@@ -50,9 +50,13 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     dialog.show('Could not load the campaign', `<p>${esc(cause instanceof Error ? cause.message : String(cause))}</p>`, [['Back', back]], { escape: back, screen: !started });
   }
 
+  // A scene shows the version it showed before; a first showing is the short
+  // version if the player has played another scene that introduces the same thing.
   async function play(shift: Shift, c: number, scene: Scene, last: string) {
-    await playScene(shift, c + 1, scene, last);
-    game.markScene(shift.chapter.id, scene.id);
+    const seen = game.sceneVariant(shift.chapter.id, scene.id);
+    const variant = seen ?? (scene.short && game.sawIntro(scene.introduces!) ? 'short' : 'full');
+    await playScene(shift, c + 1, variant === 'short' ? { ...scene, beats: scene.short! } : scene, last);
+    game.markScene(shift.chapter.id, scene.id, variant, scene.introduces);
   }
   // The scene anchored at `before`, if the player has not seen it.
   const unseen = (shift: Shift, before: string) =>

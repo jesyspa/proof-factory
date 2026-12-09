@@ -187,7 +187,9 @@ export class Game {
   }
 
   sawScene = (shift: string, scene: string) => this.store.sawScene(shift, scene);
-  markScene = (shift: string, scene: string) => this.store.markScene(shift, scene);
+  sceneVariant = (shift: string, scene: string) => this.store.sceneVariant(shift, scene);
+  sawIntro = (introduces: string) => this.store.sawIntro(introduces);
+  markScene = (shift: string, scene: string, variant?: 'full' | 'short', introduces?: string) => this.store.markScene(shift, scene, variant, introduces);
 
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }

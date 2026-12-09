@@ -1,6 +1,7 @@
 // The campaign editor's edits to a shift file as authored: the tree's rows in play
 // order; moving, adding, deleting and renaming; and setting a job's field.
 import { namedInCode } from '../../../campaign/behavior.mjs';
+import { allBeats } from '../../../campaign/schema.mjs';
 import type { Chapter, Level, Scene, SceneBoard } from '../../../campaign/schema.mjs';
 
 export type Row = { kind: 'job' | 'scene'; id: string; title: string; number?: number } | { kind: 'end' };
@@ -137,7 +138,7 @@ export function renameJob(chapter: Chapter, from: string, to: string): string | 
   const i = levels.findIndex((l) => l.id === from);
   const later = levels.slice(i);
   const after = scenes.filter((s) => s.before === 'end' || levels.findIndex((l) => l.id === s.before) > i);
-  const boards = after.flatMap((s) => s.beats.flatMap((b) => b.board ? [b.board] : []));
+  const boards = after.flatMap((s) => allBeats(s).flatMap((b) => b.board ? [b.board] : []));
   const terms = [...later.flatMap(jobTexts), ...boards.flatMap(boardTexts)];
   const word = (name: string) => new RegExp(String.raw`(?<![\p{L}\p{N}_'.])${name}(?![\p{L}\p{N}_'])`, 'gu');
   const read = ([target, key]: Texts[number]) => (target as Record<string, string | undefined>)[key];
@@ -153,7 +154,7 @@ export function renameJob(chapter: Chapter, from: string, to: string): string | 
   rewrite(terms, (text) => text.replace(word(from), to));
   rewrite([
     ...later.flatMap((job): Texts => [[job, 'intro'], [job, 'outro'], [job, 'leanNote']]),
-    ...after.flatMap((s) => s.beats.map((b): Texts[number] => [b, 'text'])),
+    ...after.flatMap((s) => allBeats(s).map((b): Texts[number] => [b, 'text'])),
   ], (text) => text.replace(/`[^`]*`/g, (quoted) => quoted.replace(word(from), to)));
   for (const job of later) {
     names(job.allows.constants);

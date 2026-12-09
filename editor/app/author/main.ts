@@ -1,7 +1,7 @@
 // The campaign editor's job screen: the tree of both campaigns in play order, a
 // form for the selected job with live checks, and a bar with the working
 // tree's state. Edits stay in the page until Save writes the shift file.
-import { anchorPlace } from '../../../campaign/schema.mjs';
+import { allBeats, anchorPlace } from '../../../campaign/schema.mjs';
 import type { CampaignManifest, Chapter, Level } from '../../../campaign/schema.mjs';
 import { checkShift } from '../../check.ts';
 import type { BoardHost } from './board.ts';
@@ -221,7 +221,7 @@ function renderForm() {
   if (row?.kind === 'job') controls = onBoard ? boardScreen(draft, onBoard, row) : jobForm(chapter, chapter.levels.find((l) => l.id === row.id)!);
   else if (row?.kind === 'scene') {
     const scene = chapter.scenes!.find((s) => s.id === row.id)!;
-    const editor = sceneEditor(chapter, scene, (beat) => showComments({ ...anchorFor(draft, row), beat }, scene.beats), renderForm);
+    const editor = sceneEditor(chapter, scene, (beat) => showComments({ ...anchorFor(draft, row), beat }, allBeats(scene)), renderForm);
     repaint = editor.repaint;
     controls = [
       idField(scene.id, (to) => restructured(renameScene(chapter, scene.id, to), 'scene', to)),
@@ -242,7 +242,7 @@ function renderForm() {
   $('form').classList.toggle('board', !!onBoard);
   $('form').replaceChildren(...controls, field('checks', el('div', { id: 'checks' })));
   showComments({ ...anchorFor(draft, row), ...(beat === undefined ? {} : { beat }) },
-    row?.kind === 'scene' ? chapter.scenes!.find((s) => s.id === row.id)!.beats : []);
+    row?.kind === 'scene' ? allBeats(chapter.scenes!.find((s) => s.id === row.id)!) : []);
   saveButton.disabled = !dirty(draft);
   clearTimeout(pending);
   pending = setTimeout(renderChecks);

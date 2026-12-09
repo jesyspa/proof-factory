@@ -106,9 +106,10 @@ function fields(chapter) {
   if (chapter) found.set('job order', chapter.levels.map((job) => job.id).join(', '));
   for (const job of chapter?.levels ?? []) add(`${job.id} · `, job, ['id']);
   for (const scene of chapter?.scenes ?? []) {
-    add(`scene ${scene.id} · `, scene, ['id', 'beats']);
+    add(`scene ${scene.id} · `, scene, ['id', 'beats', 'short']);
     found.set(`scene ${scene.id} · beat order`, scene.beats.map((beat) => beat.id).join(', '));
-    for (const beat of scene.beats) add(`scene ${scene.id} · beat ${beat.id} · `, beat, ['id']);
+    if (scene.short) found.set(`scene ${scene.id} · short beat order`, scene.short.map((beat) => beat.id).join(', '));
+    for (const beat of [...scene.beats, ...scene.short ?? []]) add(`scene ${scene.id} · beat ${beat.id} · `, beat, ['id']);
   }
   return found;
 }

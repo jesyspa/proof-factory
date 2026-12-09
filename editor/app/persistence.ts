@@ -109,7 +109,8 @@ export function decodeBoard(saved: unknown, level: string): Board | undefined {
 export class SaveStore {
   current?: JobId;
   private wins = new Map<string, JobId>();
-  private seen = new Set<string>();
+  private variants = new Map<string, 'full' | 'short'>();
+  private intros = new Set<string>();
   private storage: Storage | null;
   private prefix: string;
   private failed = false;
@@ -135,15 +136,31 @@ export class SaveStore {
 
   private sceneKey(shift: string, scene: string) { return `${this.prefix}scene:${shift}/${scene}`; }
 
-  sawScene(shift: string, scene: string) {
+  /** Which version of the scene the player was shown, if they have seen it. */
+  sceneVariant(shift: string, scene: string): 'full' | 'short' | undefined {
     const key = this.sceneKey(shift, scene);
-    return this.seen.has(key) || this.read(key) === true;
+    const saved = this.variants.get(key) ?? this.read(key);
+    return saved === 'short' ? 'short' : saved === true || saved === 'full' ? 'full' : undefined;
   }
 
-  markScene(shift: string, scene: string) {
+  sawScene(shift: string, scene: string) { return this.sceneVariant(shift, scene) !== undefined; }
+
+  /** Records the version shown. A scene that `introduces` something also records that the player has seen it. */
+  markScene(shift: string, scene: string, variant: 'full' | 'short' = 'full', introduces?: string) {
     const key = this.sceneKey(shift, scene);
-    this.seen.add(key);
-    this.write(key, true);
+    this.variants.set(key, variant);
+    this.write(key, variant === 'short' ? 'short' : true);
+    if (introduces !== undefined) {
+      this.intros.add(introduces);
+      this.write(this.introKey(introduces), true);
+    }
+  }
+
+  private introKey(introduces: string) { return `${this.prefix}introduced:${introduces}`; }
+
+  /** Whether the player has played a scene that introduces `introduces`, in any shift. */
+  sawIntro(introduces: string) {
+    return this.intros.has(introduces) || this.read(this.introKey(introduces)) === true;
   }
 
   visit(job: JobId) {

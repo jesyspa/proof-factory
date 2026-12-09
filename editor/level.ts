@@ -63,9 +63,9 @@ export class Shift extends ChapterJobs {
   private validateScenes() {
     for (const [k, scene] of (this.chapter.scenes ?? []).entries()) {
       const i = this.anchor(scene.before);
-      for (const [b, { board }] of scene.beats.entries()) {
+      for (const [name, beats] of [['beats', scene.beats], ['short', scene.short ?? []]] as const) for (const [b, { board }] of beats.entries()) {
         if (!board) continue;
-        const at = `${this.chapter.id}.scenes[${k}] (${scene.id}).beats[${b}].board`;
+        const at = `${this.chapter.id}.scenes[${k}] (${scene.id}).${name}[${b}].board`;
         const field = typeof board.term === 'string' ? 'term' : 'term.detached';
         let shown: ReturnType<Shift['sceneBoard']>;
         try { shown = this.sceneBoard(i, board); }

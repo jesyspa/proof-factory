@@ -74,6 +74,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   }
   for (const scene of chapter.scenes ?? []) {
     scene.beats.forEach((beat, i) => plain({ scene: scene.id, beat: i, field: 'text' }, beat.text));
+    scene.short?.forEach((beat, i) => plain({ scene: scene.id, beat: scene.beats.length + i, field: 'text' }, beat.text));
   }
   return found;
 }

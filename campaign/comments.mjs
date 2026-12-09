@@ -220,7 +220,7 @@ export function anchoredText({ job, scene, beat, field, element }, shift) {
   let value = shift;
   if (job !== undefined) value = shift.levels.find((/** @type {any} */ l) => l.id === job);
   if (scene !== undefined) value = shift.scenes?.find((/** @type {any} */ s) => s.id === scene);
-  if (beat !== undefined) value = value?.beats?.find((/** @type {any} */ b) => b.id === beat);
+  if (beat !== undefined) value = [...value?.beats ?? [], ...value?.short ?? []].find((/** @type {any} */ b) => b.id === beat);
   const path = element ? (scene === undefined ? ['start'] : ['board', 'term']) : field?.split('.') ?? [];
   for (const key of path) value = value?.[key];
   return value === undefined ? null : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
@@ -239,7 +239,7 @@ export function anchorChanges(before, after, was, comments) {
   /** @type {Comment[]} */
   const orphaned = [];
   const has = (/** @type {any[] | undefined} */ list, /** @type {unknown} */ id) => !!list?.some((item) => item.id === id);
-  const beats = (/** @type {any} */ shift, /** @type {unknown} */ id) => shift.scenes?.find((/** @type {any} */ s) => s.id === id)?.beats;
+  const beats = (/** @type {any} */ shift, /** @type {unknown} */ id) => shift.scenes?.find((/** @type {any} */ s) => s.id === id)?.beats.concat(shift.scenes.find((/** @type {any} */ s) => s.id === id).short ?? []);
   for (const c of comments) {
     const anchor = { ...c.anchor };
     let gone = false;

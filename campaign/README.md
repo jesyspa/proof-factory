@@ -73,7 +73,11 @@ A shift's `scenes` are short full-screen sequences of captions and boards, each 
 | `before` | The job the scene precedes, or `end` for after the last job, when the player moves on from it. A job has at most one scene. |
 | `title` | The scene's name in the Jobs list. Optional on the opening scene, the one before the first job. |
 | `card` | Optional, opening scene only: draw the first beat, which then has no `board`, as a title card: the shift's title over the board the scene opens on. |
+| `introduces` | Optional, and only with `short`. A key naming what the scene introduces, such as `match`. Scenes with the same key, in this shift or another, introduce the same thing. |
+| `short` | Optional, and only with `introduces`. A shorter list of beats, written like `beats`, whose ids differ from the ids in `beats`. |
 | `beats` | The frames in order, each an `id` unique in the scene, a `text` and an optional `board`; a beat without one keeps the last board before it, standing still, or else gives its text the stage. Comments name a beat by its `id`, so keep it when the beat moves. |
+
+The first scene with a given `introduces` key that the player plays shows its `beats`, the full introduction, and each later scene with that key shows its `short`. Playing it counts even when the player skips it. A scene keeps the version it showed the first time, so the Jobs list replays that one. Saved progress records, for each scene, whether it showed `beats` or `short`, and each key played. Give a key to two or more scenes, each written so that either may come first; a test fails for a key used by one scene alone. A scene with `short` and a title card shows the card first in either version.
 
 A `text` is one or two sentences, written as [job text](#writing-job-text) without code blocks. A `board` has:
 

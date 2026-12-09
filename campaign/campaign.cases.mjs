@@ -16,7 +16,7 @@ import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
 import { needsClosure, needsProblems, openShifts } from './needs.mjs';
-import { parseChapter } from './schema.mjs';
+import { allBeats, parseChapter } from './schema.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 const chapters = readChapters();
@@ -185,7 +185,7 @@ test('the scene fixture\'s boards elaborate', () => checkScenes([load('fixtures/
 // Elaborating every scene board is nightly; reading them is cheap, so a term the
 // board cannot read fails in the fast suite too.
 test('every scene board reads', () => {
-  for (const chapter of allChapters) for (const scene of chapter.scenes ?? []) for (const [b, { board }] of scene.beats.entries()) {
+  for (const chapter of allChapters) for (const scene of chapter.scenes ?? []) for (const [b, { board }] of allBeats(scene).entries()) {
     if (!board) continue;
     const at = `${chapter.id}.scenes (${scene.id}).beats[${b}].board`;
     assert.doesNotThrow(() => parseStatement(board.statement), `${at}.statement`);
@@ -222,6 +222,35 @@ test('a broken scene fails at the field that broke it', () => {
     fails((s) => { s[1].beats[1].board = board; }, /beats\[1\]\.board\.term: shows part of the solution of ready_made_function/);
   }
   fails((s) => { s[1].beats[0].board.focus = ['h', 'hz']; }, /beats\[0\]\.board\.focus\[1\]: the board has no hz/);
+});
+
+test('a scene with a short version names what it introduces, and the version reads', () => {
+  const data = () => {
+    const d = JSON.parse(readFileSync(new URL('fixtures/scenes.json', import.meta.url), 'utf8'));
+    Object.assign(d.scenes[1], { introduces: 'workshop', short: [{ id: 'quick', text: 'The workshop again.', board: structuredClone(d.scenes[1].beats[0].board) }] });
+    return d;
+  };
+  const shift = new Shift(parseChapter(data(), 'fixture'));
+  shift.validate();
+  assert.equal(shift.chapter.scenes[1].short[0].id, 'quick');
+  const bad = (change, error) => { const d = data(); change(d.scenes[1]); assert.throws(() => parseChapter(d, 'fixture'), error); };
+  bad((s) => { delete s.short; }, /\.introduces: `introduces` and `short` come together/);
+  bad((s) => { delete s.introduces; }, /\.short: `introduces` and `short` come together/);
+  bad((s) => { s.short = []; }, /short: expected at least one beat/);
+  bad((s) => { s.short[0].id = s.beats[0].id; }, /short\[0\]\.id: duplicate beat/);
+  const broken = data();
+  broken.scenes[1].short[0].board.term = 'p';
+  assert.throws(() => new Shift(parseChapter(broken, 'fixture')).validate(), /scenes\[1\] \(workshop\)\.short\[0\]\.board\.term: /);
+});
+
+// A key shared by one scene alone would never choose a version.
+test('every key a scene introduces is shared by scenes of two shifts or one shift', () => {
+  const users = new Map();
+  for (const chapter of allChapters) for (const scene of chapter.scenes ?? []) {
+    if (scene.introduces === undefined) continue;
+    users.set(scene.introduces, new Set([...users.get(scene.introduces) ?? [], `${chapter.id}/${scene.id}`]));
+  }
+  for (const [key, scenes] of users) assert.ok(scenes.size >= 2, `${key} is introduced by ${[...scenes]} alone`);
 });
 
 test('an empty list in a scene does not give a job away', () => {

@@ -12,7 +12,7 @@ import { edit, field, input, toggle, words } from './fields.ts';
 import { el, scheme } from './dom.ts';
 import { setKey, toggled } from './model.ts';
 
-const sceneOrder = ['id', 'before', 'title', 'card', 'beats'];
+const sceneOrder = ['id', 'before', 'title', 'card', 'introduces', 'beats', 'short'];
 const boardOrder = ['statement', 'term', 'focus', 'play', 'spelledOut', 'values', 'upper'];
 
 // Random, so that a deleted beat's id does not come back under its comments.
@@ -21,27 +21,31 @@ const newBeatId = () => `b${Math.random().toString(36).slice(2, 7)}`;
 // The beat on screen, kept while the same scene is redrawn.
 let current = 0;
 let of: Scene | undefined;
+// Whether the short version is the one being edited.
+let editingShort = false;
 
 export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: string) => void, rebuild: () => void) {
-  current = of === scene ? Math.min(current, scene.beats.length - 1) : 0;
+  if (of !== scene || !scene.short) editingShort = false;
+  const beats = () => editingShort ? scene.short! : scene.beats;
+  current = of === scene ? Math.min(current, beats().length - 1) : 0;
   of = scene;
   const frame = el('div', { className: 'scene-frame' });
   const strip = el('div', { className: 'filmstrip' });
   const form = el('div');
-  const beat = (): Beat => scene.beats[current];
+  const beat = (): Beat => beats()[current];
   const select = (i: number) => { current = i; paint(); fill(); pickBeat(beat().id); };
   // A change of which beats there are, or their order, which the tree and checks follow.
   const reorder = (from: number, to: number) => {
-    scene.beats.splice(to, 0, ...scene.beats.splice(from, 1));
+    beats().splice(to, 0, ...beats().splice(from, 1));
     edit();
     select(to);
   };
 
   function drawings(): (BoardDrawing | Error | null)[] {
     let shift: Shift;
-    try { shift = new Shift(parseChapter(chapter, chapter.id)); } catch (error) { return scene.beats.map(() => error as Error); }
-    return scene.beats.map((_, i) => {
-      const board = stageBoard(scene.beats, i, scene.card);
+    try { shift = new Shift(parseChapter(chapter, chapter.id)); } catch (error) { return beats().map(() => error as Error); }
+    return beats().map((_, i) => {
+      const board = stageBoard(beats(), i, scene.card);
       if (!board) return null;
       try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES[scheme()]); } catch (error) { return error as Error; }
     });
@@ -77,7 +81,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     frame.classList.toggle('boardless', !shown && !(scene.card && current === 0));
     frame.replaceChildren(stage, caption);
 
-    strip.replaceChildren(...scene.beats.map((b, i) => {
+    strip.replaceChildren(...beats().map((b, i) => {
       const thumb = el('button', { type: 'button', draggable: true, onclick: () => select(i) });
       const drawing = drawn[i];
       if (drawing && !(drawing instanceof Error)) thumb.innerHTML = svg(drawing, `thumb-clip-${i}`);
@@ -95,7 +99,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
       type: 'button', onclick: () => {
         // A new beat starts from the board of the one it follows.
         const { board } = beat();
-        scene.beats.splice(current + 1, 0, { id: newBeatId(), text: 'New beat.', ...(board ? { board: structuredClone(board) } : {}) });
+        beats().splice(current + 1, 0, { id: newBeatId(), text: 'New beat.', ...(board ? { board: structuredClone(board) } : {}) });
         edit();
         select(current + 1);
       },
@@ -127,9 +131,9 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
   function fill() {
     const b = beat();
     form.replaceChildren(
-      field('beat', el('span', {}, `${current + 1} of ${scene.beats.length} `, el('button', {
-        type: 'button', disabled: scene.beats.length === 1,
-        onclick: () => { scene.beats.splice(current, 1); edit(); select(Math.max(0, current - 1)); },
+      field('beat', el('span', {}, `${current + 1} of ${beats().length} `, el('button', {
+        type: 'button', disabled: beats().length === 1,
+        onclick: () => { beats().splice(current, 1); edit(); select(Math.max(0, current - 1)); },
       }, 'Delete beat'))),
       input('text', b.text, (v) => { b.text = v; }, { long: true }),
       field('board', toggle('has a board', 'checkbox', !!b.board, (v) => {
@@ -157,9 +161,24 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
             open('play.html');
           },
         }, 'Play scene')),
+      ...(scene.short ? [el('div', { className: 'scene-bar' }, 'version ', ...([false, true] as const).map((short) =>
+        toggle(short ? 'short' : 'full', 'radio', editingShort === short, () => { editingShort = short; current = 0; rebuild(); }, 'version')))] : []),
       frame, strip,
       input('title', scene.title ?? '', (v) => setKey(scene, 'title', v.trim() ? v : undefined, sceneOrder)),
       field('card', toggle('title card first', 'checkbox', !!scene.card, (v) => setKey(scene, 'card', v || undefined, sceneOrder)), 'card'),
+      field('introduces', el('span', { className: 'checks' },
+        el('input', {
+          type: 'text', value: scene.introduces ?? '', size: 16, placeholder: 'none',
+          onchange: (event: Event) => {
+            const key = (event.target as HTMLInputElement).value.trim();
+            setKey(scene, 'introduces', key || undefined, sceneOrder);
+            // A key without a short version does nothing, and a short version without a key is invalid.
+            if (key && !scene.short) setKey(scene, 'short', structuredClone(scene.beats).map((b) => ({ ...b, id: newBeatId() })), sceneOrder);
+            if (!key) { setKey(scene, 'short', undefined, sceneOrder); editingShort = false; }
+            edit();
+            rebuild();
+          },
+        })), 'introduces'),
       form,
     ],
   };

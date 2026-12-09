@@ -210,3 +210,18 @@ test('applying a function previews the Build with the inferred inputs', () => {
   assert.ok(block.plugs.some(q => q.socket?.kind === 'arg'));
   assert.deepEqual(rect(block), ghost);
 });
+
+test('a saved scene remembers which version it showed, and what it introduced', () => {
+  const store = memory();
+  const game = new Game(loadShifts(firstJobs()), store);
+  assert.equal(game.sceneVariant('s', 'a'), undefined);
+  assert.equal(game.sawIntro('match'), false);
+  game.markScene('s', 'a', 'full', 'match');
+  game.markScene('s', 'b', 'short', 'match');
+  game.markScene('s', 'c');
+  const again = new Game(loadShifts(firstJobs()), store);
+  assert.deepEqual(['a', 'b', 'c', 'd'].map(id => again.sceneVariant('s', id)), ['full', 'short', 'full', undefined]);
+  assert.equal(again.sawScene('s', 'b'), true);
+  assert.equal(again.sawIntro('match'), true);
+  assert.equal(again.sawIntro('other'), false);
+});

@@ -2,7 +2,7 @@
 // renderer without a browser.
 import { zoneLabels } from '../campaign/container-implementations.mjs';
 import type { Anchor } from '../campaign/comments.mjs';
-import { parseChapter } from '../campaign/schema.mjs';
+import { allBeats, parseChapter } from '../campaign/schema.mjs';
 import type { Core } from '../core/checker.ts';
 import { context, settle } from './app/canvas/geometry.ts';
 import { readParts } from './app/canvas/parts.ts';
@@ -59,7 +59,7 @@ export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown, 
     return i === undefined ? null : jobSvg(shift, i, colours);
   }
   const found = shift.chapter.scenes?.find((s) => s.id === scene);
-  const frame = beat === undefined ? found?.beats.find((b) => b.board) : found?.beats.find((b) => b.id === beat);
+  const frame = beat === undefined ? found?.beats.find((b) => b.board) : found && allBeats(found).find((b) => b.id === beat);
   return found && frame?.board ? beatSvg(shift, found.before, frame.board, colours) : null;
 }
 
