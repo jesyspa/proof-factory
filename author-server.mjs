@@ -16,6 +16,7 @@ import { namedInCode } from './campaign/behavior.mjs';
 import { formatChapter } from './campaign/format.mjs';
 import { format as formatManifest, manifests, outlined } from './campaign/outline.mjs';
 import { highlightProblems } from './campaign/lints.mjs';
+import { needsProblems } from './campaign/needs.mjs';
 import { manifestFile, manifestFolder } from './campaign/read.mjs';
 import { anchorPlace, parseManifest } from './campaign/schema.mjs';
 import { checkShift } from './editor/check.ts';
@@ -112,6 +113,7 @@ function saveShift(root, name, body, version, commentsDir) {
     if (twin) throw new Error(`${name}.id: ${twin.file} already has the id ${value.id}`);
     const siblings = listed.filter(({ manifest }) => manifest === entry.manifest).map(({ file }) => file === name ? value : load(file));
     if (entry.dir === '') problems.push(...highlightProblems(siblings).filter((p) => p.chapter === value.id));
+    problems.push(...needsProblems(siblings).filter((p) => p.shift === value.id).map(({ message }) => ({ field: 'needs', message })));
     const first = value.levels[0];
     if (siblings[0] === value && !first.intro && !value.scenes?.some((scene) => scene.before === first.id)) {
       problems.push({ job: first.id, field: 'intro', message: 'the welcome dialog needs it, or an opening scene' });

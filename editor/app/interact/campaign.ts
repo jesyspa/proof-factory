@@ -32,7 +32,12 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   let request = 0; // the latest load the player asked for; earlier ones are dropped
   const first: Job = [0, 0];
   const jobs = () => game.outline.flatMap((shift, c) => shift.levels.map((_, i): Job => [c, i]));
-  const next = (): Job | undefined => { const all = jobs(); return all[all.findIndex(([c, i]) => c === game.c && i === game.i) + 1]; };
+  // The job after the open one, unless it starts a shift that is still locked.
+  const next = (): Job | undefined => {
+    const all = jobs();
+    const job = all[all.findIndex(([c, i]) => c === game.c && i === game.i) + 1];
+    return job && (job[0] === game.c || game.isOpen(job[0])) ? job : undefined;
+  };
   const star = (c: number, i: number) => files.manifest?.stars && game.outline[c].levels[i].star ? ' ★' : '';
   const label = (c: number, i: number) => `Job ${i + 1}: ${game.outline[c].levels[i].title}${star(c, i)}`;
   const shiftLabel = (c: number) => `Shift ${c + 1}: ${game.outline[c].title}`;
@@ -120,14 +125,15 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   }
 
   function levels() {
-    const firstUnsolved = jobs().find(([c, i]) => !game.isSolved(c, i));
+    const firstUnsolved = jobs().find(([c, i]) => game.isOpen(c) && !game.isSolved(c, i));
     const rows = (c: number, before: string) => (game.outline[c].scenes ?? []).filter((s) => s.before === before).map((s) =>
-      `<li><button data-scene="${c}:${esc(s.id)}" class="scene-row">▸ ${esc(s.title ?? 'Opening')}</button></li>`).join('');
-    const list = game.outline.map((chapter, c) => `<details class="shift"${c === game.c ? ' open' : ''}><summary>${esc(shiftLabel(c))} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
+      `<li><button data-scene="${c}:${esc(s.id)}" class="scene-row"${game.isOpen(c) ? '' : ' disabled'}>▸ ${esc(s.title ?? 'Opening')}</button></li>`).join('');
+    const unlocked = game.openShifts();
+    const list = game.outline.map((chapter, c) => `<details class="shift${unlocked[c] ? '' : ' locked'}"${c === game.c ? ' open' : ''}><summary>${unlocked[c] ? '' : '🔒 '}${esc(shiftLabel(c))} <span>${chapter.levels.filter((_, i) => game.isSolved(c, i)).length}/${chapter.levels.length}</span></summary><ol>${chapter.levels.map((job, i) => {
       const solved = game.isSolved(c, i);
       const current = game.c === c && game.i === i;
       const isNext = firstUnsolved?.[0] === c && firstUnsolved[1] === i;
-      return `${rows(c, job.id)}<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${i + 1}. ${esc(job.title)}${star(c, i)}${solved ? ' ✓' : ''}</button></li>`;
+      return `${rows(c, job.id)}<li><button data-job="${c}:${i}" class="${solved ? 'done' : ''} ${isNext ? 'next' : ''}" ${unlocked[c] ? '' : 'disabled'} ${current ? 'aria-current="true"' : ''} title="${esc(label(c, i))}${solved ? ' (solved)' : ''}">${i + 1}. ${esc(job.title)}${star(c, i)}${solved ? ' ✓' : ''}</button></li>`;
     }).join('')}${rows(c, 'end')}</ol></details>`).join('');
     dialog.show(`Jobs · ${files.manifest!.title}`, list, [['Back', menu]], { escape: menu, focus: '[aria-current]', screen: true });
     document.querySelectorAll<HTMLButtonElement>('#dialog-text [data-job]').forEach((b) => {

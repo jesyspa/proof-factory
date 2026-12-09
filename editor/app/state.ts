@@ -2,6 +2,7 @@
 // it. No DOM here; the interaction code calls these and redraws.
 import { CONTAINER_KINDS, zoneLabels } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
+import { openShifts } from '../../campaign/needs.mjs';
 import { outlineOf } from '../../campaign/schema.mjs';
 import type { Chapter, ChapterOutline, Starter } from '../../campaign/schema.mjs';
 import { numeral } from '../../core/notation.ts';
@@ -203,6 +204,10 @@ export class Game {
     const shift = this.outline[c], level = shift?.levels[i];
     return !!level && this.store.won([shift.id, level.id]);
   };
+
+  // Which shifts the saved progress opens, by position in the outline.
+  openShifts = () => openShifts(this.outline, (shift, job) => this.store.won([shift, job]));
+  isOpen = (c: number) => this.openShifts()[c] ?? false;
 
   start(layers: ChosenLayers = {}): Machine { return startMachine(this.shift, this.i, layers); }
 

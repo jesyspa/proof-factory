@@ -15,6 +15,7 @@ import { highlightProblems, paletteShapeProblems, paletteUseProblems, writingPro
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
+import { needsClosure, needsProblems, openShifts } from './needs.mjs';
 import { parseChapter } from './schema.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
@@ -356,8 +357,8 @@ test('a library entry copies an earlier job of its campaign, with the types it n
     for (const [c, chapter] of list.entries()) {
       for (const { from, id, title, kind, statement, solution } of chapter.library ?? []) {
         const at = `${chapter.id}.library ${id}`;
-        const source = list.slice(0, c).find((earlier) => earlier.id === from);
-        assert.ok(source, `${at}: ${from} is not an earlier shift`);
+        const source = list.find((earlier) => needsClosure(list, c).has(earlier.id) && earlier.id === from);
+        assert.ok(source, `${at}: ${from} is not a shift it needs`);
         const job = source.levels.find((level) => level.id === id);
         assert.ok(job, `${at}: ${from} has no job ${id}`);
         assert.deepEqual({ title, kind, statement, solution }, { title: job.title, kind: job.kind, statement: job.statement, solution: job.solution }, at);
@@ -388,4 +389,50 @@ test('a job uses a library entry as a built earlier job', () => {
   assert.ok(shift.solved(0, shift.check(0, shift.machine(0, { solution: true }))));
   assert.ok(!shift.solved(0, shift.check(0, shift.machine(0))));
   assert.deepEqual(paletteUseProblems(shift.chapter), []);
+});
+
+// b needs a, c needs a and b, d needs nothing, and e has no `needs`, so it needs all four.
+const stub = (id, star) => ({ id, ...(star ? { star } : {}) });
+const tree = [
+  { id: 'a', levels: [stub('a1'), stub('a2', true)] },
+  { id: 'b', needs: ['a'], levels: [stub('b1')] },
+  { id: 'c', needs: ['a', 'b'], levels: [stub('c1')] },
+  { id: 'd', needs: [], levels: [stub('d1')] },
+  { id: 'e', levels: [stub('e1')] },
+];
+
+test('a shift without needs builds on every shift before it, and needs reach through other needs', () => {
+  assert.deepEqual([...needsClosure(tree, 4)].sort(), ['a', 'b', 'c', 'd']);
+  assert.deepEqual([...needsClosure(tree, 3)], []);
+  assert.deepEqual([...needsClosure(tree, 2)].sort(), ['a', 'b']);
+});
+
+test('a shift is open once the shifts it needs are complete, and stars are not required', () => {
+  const open = (...done) => openShifts(tree, (shift, id) => done.includes(id));
+  assert.deepEqual(open(), [true, false, false, true, false]);
+  assert.deepEqual(open('a1'), [true, true, false, true, false], 'a2 is starred');
+  assert.deepEqual(open('a1', 'b1'), [true, true, true, true, false]);
+  assert.deepEqual(open('a1', 'b1', 'c1', 'd1'), [true, true, true, true, true]);
+  assert.deepEqual(open('a2', 'b1'), [true, false, false, true, false], 'a1 is not starred');
+});
+
+test('needs must name shifts, avoid cycles and follow the order of chapters', () => {
+  assert.deepEqual(needsProblems(tree), []);
+  const problems = (...needs) => needsProblems(tree.slice(0, 3).map((shift, i) => ({ ...shift, needs: needs[i] })));
+  assert.match(problems(undefined, ['zzz'])[0].message, /not a shift/);
+  assert.match(problems(['b'], ['a'])[0].message, /needs it back/);
+  assert.match(problems(['a'])[0].message, /itself/);
+  assert.match(problems(['c'], undefined, [])[0].message, /listed before c/);
+});
+
+test('a highlight is new only to the shifts that build on its shift', () => {
+  const chapter = (id, needs, highlights) => ({ id, ...(needs ? { needs } : {}), levels: [{ id: `${id}1`, allows: { constants: [], build: true }, highlights }] });
+  const problem = (chapters) => highlightProblems(chapters).map(({ chapter }) => chapter);
+  assert.deepEqual(problem([chapter('a', [], ['built']), chapter('b', ['a'], ['built'])]), ['b']);
+  assert.deepEqual(problem([chapter('a', [], ['built']), chapter('b', [], ['built'])]), []);
+  assert.deepEqual(problem([chapter('a', [], ['built']), chapter('b', undefined, ['built'])]), ['b']);
+});
+
+test('every campaign lists its shifts after the shifts they need', () => {
+  for (const list of [chapters, classicChapters, workshopChapters]) assert.deepEqual(needsProblems(list), []);
 });

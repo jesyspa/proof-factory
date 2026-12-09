@@ -7,6 +7,7 @@ import { leanCore } from '../core/prelude.ts';
 import { behaviorGoal } from './behavior-goals.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { hiddenMentions } from './names.mjs';
+import { needsClosure } from './needs.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
@@ -148,21 +149,25 @@ export function paletteUseProblems(chapter, zones) {
 
 const tools = /** @type {const} */ ({ built: 'build', lambda: 'lambda', input: 'lambda', blueprint: 'blueprint', match: 'match', self: 'self', pi: 'pi', map: 'map', bind: 'bind', number: 'numerals' });
 
-/** A campaign highlights an available control once, where it is introduced. @param {Chapter[]} chapters */
+/** A campaign highlights an available control once, where it is introduced: a shift's highlights are new to everything it builds on, not to shifts beside it. @param {Chapter[]} chapters */
 export function highlightProblems(chapters) {
-  const seen = new Set();
+  /** @type {Map<string, Set<string>>} */
+  const introduced = new Map();
   /** @type {(Problem & { chapter: string })[]} */
   const found = [];
-  for (const chapter of chapters) {
+  chapters.forEach((chapter, c) => {
+    const known = new Set([...needsClosure(chapters, c)].flatMap((id) => [...introduced.get(id) ?? []]));
+    const own = new Set();
+    introduced.set(chapter.id, own);
     for (const level of chapter.levels) {
       for (const control of level.highlights ?? []) {
         const tool = control in tools ? tools[/** @type {keyof typeof tools} */ (control)] : undefined;
         const at = { chapter: chapter.id, job: level.id, field: 'highlights' };
         if (!(tool ? level.allows[tool] : level.allows.constants.includes(control))) found.push({ ...at, message: `${control} is unavailable` });
-        if (seen.has(control)) found.push({ ...at, message: `${control} was already introduced` });
-        seen.add(control);
+        if (known.has(control) || own.has(control)) found.push({ ...at, message: `${control} was already introduced` });
+        own.add(control);
       }
     }
-  }
+  });
   return found;
 }
