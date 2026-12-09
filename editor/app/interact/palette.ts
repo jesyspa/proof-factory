@@ -208,7 +208,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
   // An equation that must wrap breaks before its `=`.
   const unbroken = (label: string) => label.includes(' = ') ? label.replace(/ (?!=)/g, '\u00a0') : label;
   const shown = (i: Item) => esc(i.symbol ? `${i.symbol} ${i.label}` : unbroken(i.label));
-  // The shape and colour the board gives the block an entry places.
+  // The shape and color the board gives the block an entry places.
   const drawnAs = ({ template: t }: Item) => {
     if (t.kind !== 'const') return t.kind === 'map' || t.kind === 'bind' ? 'lambda' : t.kind;
     try { return boardDeclaration(ctx.game.result.core, t.name).kind === 'constructor' ? 'ctor' : 'const'; } catch { return 'const'; }
@@ -265,9 +265,9 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     },
     draw() {
       const P = PALETTES[view.scheme];
-      for (const [name, colour] of Object.entries({ plate: P.plate, edge: P.edge, ink: P.text, ctor: P.ctor, 'ctor-edge': P.ctorEdge,
+      for (const [name, color] of Object.entries({ plate: P.plate, edge: P.edge, ink: P.text, ctor: P.ctor, 'ctor-edge': P.ctorEdge,
         build: P.build, blue: P.blue, self: P.self, 'self-edge': P.selfEdge, floor: P.floor[1], band: P.band, lambda: P.lambda,
-        'lambda-edge': P.lambdaEdge, pi: P.pi, match: P.match })) el.style.setProperty(`--block-${name}`, colour);
+        'lambda-edge': P.lambdaEdge, pi: P.pi, match: P.match })) el.style.setProperty(`--block-${name}`, color);
       for (const b of [...el.querySelectorAll<HTMLButtonElement>('button[data-palette]'), ...bar.querySelectorAll<HTMLButtonElement>('button[data-item]')]) {
         const item = items.get(b.dataset.palette ?? b.dataset.item!);
         b.classList.toggle('active', !!view.placing && !!item && (item.key === 'number'

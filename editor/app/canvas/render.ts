@@ -8,7 +8,7 @@ import type { Selection } from '../view.ts';
 import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
-import { dotCentre, frameOf, headerWidth, plugOf, route, stepsOf, wireUnit } from './scene.ts';
+import { dotCenter, frameOf, headerWidth, plugOf, route, stepsOf, wireUnit } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -256,7 +256,7 @@ function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
   const { fill, stroke } = v.shape === 'match' ? { fill: o.P.band, stroke: o.P.match } : blockColors(o.P, v);
   const detail = (layer: number, markup: string) => obscured(
     `<g data-node="${esc(v.id)}" class="part ${v.shape}" data-body-layer="${layer}">${markup}</g>`, shadeOf(range, layer));
-  // A step is in its layer's colour and says which layer that is, legibly even
+  // A step is in its layer's color and says which layer that is, legibly even
   // while that layer is out of view and its inputs are faint.
   const steps = stepsOf(v).map(({ box, layer }) => {
     const hidden = !shade && !!shadeOf(range, layer);
@@ -387,7 +387,7 @@ function drawPill(q: Plug, o: DrawOpts, kind: string, typed: boolean) {
   return outline + compartment + tagContent(q, tagLabel(q.pill, boxed), box, P, typed || !!q.tag?.typeSocket);
 }
 
-// What a plug carries, for its colour: types are the type sockets and the outlets of types.
+// What a plug carries, for its color: types are the type sockets and the outlets of types.
 const plugKind = (q: Plug) => q.socket && ['type', 'resultType', 'domain', 'codomain', 'motive', 'index'].includes(q.socket.kind) ? 'type'
   : q.sort !== undefined ? 'type' : 'data';
 
@@ -472,7 +472,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${q.side === 'right' ? -K.FN_STUB : K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   // The badge shows a dot only while a wire ends there or one is missing.
-  const dot = dotCentre(q);
+  const dot = dotCenter(q);
   if (!q.badge || q.wired || (q.missing && !q.later) || selected) s += `<circle cx="${n(dot.x)}" cy="${n(dot.y)}" r="${K.PLUG_R}" fill="${fill}" stroke="${selected ? P.select : color}" stroke-width="${selected ? 3 : 1.7}"${kind === 'type' ? ' stroke-dasharray="2 1.5"' : ''}/>`;
   if (q.capped) {
     const cap = q.side === 'left' || q.side === 'right' ? { x: q.at.x + (q.side === 'left' ? -9 : 4), y: q.at.y - 8, w: 5, h: 16 } : { x: q.at.x - 8, y: q.at.y - 9, w: 16, h: 5 };
@@ -517,10 +517,10 @@ function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
     * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   const covered = (a: Rect) => taken.reduce((sum, b) => sum + shared(a, b), a.w * a.h - shared(a, full.nodes[0]));
   const box = unknown.flatMap(({ pill }) => {
-    const middle = pill!.y + pill!.h / 2 - h / 2, centred = pill!.x + pill!.w / 2 - w / 2;
+    const middle = pill!.y + pill!.h / 2 - h / 2, centerd = pill!.x + pill!.w / 2 - w / 2;
     const right = pill!.x + pill!.w + 8, left = pill!.x - w - 8;
     return [0, 30, -30].flatMap(dy => [{ x: right, y: middle + dy }, { x: left, y: middle + dy }])
-      .concat([8, 38].flatMap(gap => [{ x: centred, y: pill!.y + pill!.h + gap }, { x: centred, y: pill!.y - h - gap }]));
+      .concat([8, 38].flatMap(gap => [{ x: centerd, y: pill!.y + pill!.h + gap }, { x: centerd, y: pill!.y - h - gap }]));
   }).map(p => ({ ...p, w, h })).reduce((a, b) => (covered(b) < covered(a) ? b : a));
   return `<g class="unknown-label" pointer-events="none">` + rect(box, `rx="5" fill="${P.pillFill}" stroke="${P.muted}"`) +
     lines.map((t, i) => label(t, box.x + w / 2, box.y + 11 + 16 * i, w - 8, { size: 13, fill: P.text, font: SANS, anchor: 'middle' })).join('') + '</g>';
@@ -552,7 +552,7 @@ function openLabelSpot(scene: Scene) {
   if (!open.length) return;
   const q = open.reduce((a, b) => b.at.y < a.at.y ? b : a);
   const w = textW(OPEN_NOTE, 15) + 20;
-  // Raised clear of the neighbouring sockets.
+  // Raised clear of the neighboring sockets.
   return { q, box: { x: q.side === 'left' ? q.at.x - 16 - w : q.at.x + 16, y: q.at.y - 52, w, h: 26 } };
 }
 
@@ -654,7 +654,7 @@ const sourceOf = (w: WireView) => `${w.wire.from.node}|${portKey(w.wire.from.por
 export function valueRoom(scene: Scene) {
   const taken = scene.nodes.flatMap(v => [
     ...v.plugs.flatMap(q => {
-      const at = dotCentre(q), r = K.PLUG_R * (q.unit ?? 1);
+      const at = dotCenter(q), r = K.PLUG_R * (q.unit ?? 1);
       return [{ x: at.x - r, y: at.y - r, w: 2 * r, h: 2 * r }, ...(q.pill ? [q.pill] : [])];
     }),
     ...(v.shape === 'block' ? [v] : v.kind === 'machine' ? [] : v.chip ? [v.chip] : [{ x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit }]),
@@ -681,7 +681,7 @@ function clearSpot(boxes: readonly { box: Rect; at: Pt }[], room: ReturnType<typ
   return clear.length ? clear.reduce((best, next) => hidden(next.box) < hidden(best.box) ? next : best) : undefined;
 }
 
-// A tag centred on `p`, then beside it to either side.
+// A tag centerd on `p`, then beside it to either side.
 const around = (p: Pt, { w, h }: ValueLook) => [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [0, h / 2 + 6], [0, -h / 2 - 6]]
   .map(([dx, dy]) => ({ box: { x: p.x + dx - w / 2, y: p.y + dy - h / 2, w, h }, at: p }));
 

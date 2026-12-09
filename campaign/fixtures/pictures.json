@@ -9,14 +9,14 @@
       "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
     },
     {
-      "name": "Colour",
+      "name": "Color",
       "signature": ": Type",
-      "constructors": { "red": ": Colour", "blue": ": Colour", "yellow": ": Colour" }
+      "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
     },
     {
       "name": "Part",
       "signature": ": Type",
-      "constructors": { "paint": "(c : Colour) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+      "constructors": { "paint": "(c : Color) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
     }
   ],
   "levels": [
@@ -24,13 +24,13 @@
       "id": "painted_turn",
       "title": "Paint a turned shape",
       "kind": "def",
-      "statement": "(c : Colour) (s : Shape) : Part",
+      "statement": "(c : Color) (s : Shape) : Part",
       "allows": { "constants": ["Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "_",
-      "solution": "Part.stack (Part.paint c (Shape.turn s)) (Part.paint Colour.red s)",
+      "solution": "Part.stack (Part.paint c (Shape.turn s)) (Part.paint Color.red s)",
       "values": [
-        { "c": "Colour.blue", "s": "Shape.arrow" },
-        { "c": "Colour.yellow", "s": "Shape.turn (Shape.turn Shape.square)" }
+        { "c": "Color.blue", "s": "Shape.arrow" },
+        { "c": "Color.yellow", "s": "Shape.turn (Shape.turn Shape.square)" }
       ]
     }
   ],
@@ -44,10 +44,10 @@
           "id": "b1",
           "text": "Parts are painted, then stacked.",
           "board": {
-            "statement": "(c : Colour) (s : Shape) : Part",
-            "term": "Part.stack (Part.stack (Part.paint c (Shape.turn s)) (Part.paint Colour.blue Shape.triangle)) (Part.paint Colour.yellow s)",
+            "statement": "(c : Color) (s : Shape) : Part",
+            "term": "Part.stack (Part.stack (Part.paint c (Shape.turn s)) (Part.paint Color.blue Shape.triangle)) (Part.paint Color.yellow s)",
             "play": "run",
-            "values": { "c": "Colour.red", "s": "Shape.arrow" }
+            "values": { "c": "Color.red", "s": "Shape.arrow" }
           }
         }
       ]

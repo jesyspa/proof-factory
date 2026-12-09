@@ -11,16 +11,16 @@
       "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
     },
     {
-      "name": "Colour",
+      "name": "Color",
       "signature": ": Type",
-      "constructors": { "red": ": Colour", "blue": ": Colour", "yellow": ": Colour" }
+      "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
     },
     {
       "name": "Part",
       "signature": ": Type",
-      "constructors": { "paint": "(c : Colour) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+      "constructors": { "paint": "(c : Color) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
     },
-    { "name": "Order", "signature": ": Type", "fields": { "colour": "Colour", "shape": "Shape", "count": "Nat" } }
+    { "name": "Order", "signature": ": Type", "fields": { "color": "Color", "shape": "Shape", "count": "Nat" } }
   ],
   "levels": [
     {
@@ -28,38 +28,38 @@
       "title": "Paint the part an order asks for",
       "kind": "def",
       "statement": "(o : Order) : Part",
-      "allows": { "constants": ["Order.colour", "Order.shape", "Order.count", "Part.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "o": "Order.mk Colour.red Shape.arrow 3" }, { "o": "Order.mk Colour.blue Shape.triangle 1" }],
-      "start": "Part.paint (Order.colour o) _",
-      "solution": "Part.paint (Order.colour o) (Order.shape o)",
-      "leanNote": "Lean calls a type like `Order` a structure. The machines that read a field are projections, and `o.colour` is short for `Order.colour o`."
+      "allows": { "constants": ["Order.color", "Order.shape", "Order.count", "Part.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "o": "Order.mk Color.red Shape.arrow 3" }, { "o": "Order.mk Color.blue Shape.triangle 1" }],
+      "start": "Part.paint (Order.color o) _",
+      "solution": "Part.paint (Order.color o) (Order.shape o)",
+      "leanNote": "Lean calls a type like `Order` a structure. The machines that read a field are projections, and `o.color` is short for `Order.color o`."
     },
     {
       "id": "turned_order",
       "title": "Turn the shape in an order",
       "kind": "def",
       "statement": "(o : Order) : Order",
-      "allows": { "constants": ["Order.mk", "Order.colour", "Order.shape", "Order.count", "Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "o": "Order.mk Colour.red Shape.arrow 3" }, { "o": "Order.mk Colour.blue Shape.triangle 1" }],
-      "start": "Order.mk (Order.colour o) _ (Order.count o)",
-      "solution": "Order.mk (Order.colour o) (Shape.turn (Order.shape o)) (Order.count o)"
+      "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "o": "Order.mk Color.red Shape.arrow 3" }, { "o": "Order.mk Color.blue Shape.triangle 1" }],
+      "start": "Order.mk (Order.color o) _ (Order.count o)",
+      "solution": "Order.mk (Order.color o) (Shape.turn (Order.shape o)) (Order.count o)"
     },
     {
       "id": "double_order",
       "title": "Order twice as many",
       "kind": "def",
       "statement": "(o : Order) : Order",
-      "allows": { "constants": ["Order.mk", "Order.colour", "Order.shape", "Order.count", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "o": "Order.mk Colour.red Shape.arrow 3" }, { "o": "Order.mk Colour.blue Shape.triangle 1" }],
-      "solution": "Order.mk (Order.colour o) (Order.shape o) (Order.count o + Order.count o)"
+      "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "o": "Order.mk Color.red Shape.arrow 3" }, { "o": "Order.mk Color.blue Shape.triangle 1" }],
+      "solution": "Order.mk (Order.color o) (Order.shape o) (Order.count o + Order.count o)"
     },
     {
       "id": "pack",
-      "title": "Pair a colour with a shape",
+      "title": "Pair a color with a shape",
       "kind": "def",
-      "statement": "(c : Colour) (s : Shape) : Colour × Shape",
+      "statement": "(c : Color) (s : Shape) : Color × Shape",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "c": "Colour.red", "s": "Shape.arrow" }, { "c": "Colour.yellow", "s": "Shape.square" }],
+      "values": [{ "c": "Color.red", "s": "Shape.arrow" }, { "c": "Color.yellow", "s": "Shape.square" }],
       "start": "Prod.mk c _",
       "solution": "Prod.mk c s",
       "leanNote": "Lean writes a pair as `(a, b)`, and “pair” is the constant `Prod.mk`."
@@ -99,32 +99,32 @@
       "id": "paint_pair",
       "title": "Paint the shape in a pair",
       "kind": "def",
-      "statement": "(x : Colour × Shape) : Part",
+      "statement": "(x : Color × Shape) : Part",
       "allows": { "constants": ["Part.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match"],
-      "values": [{ "x": "Prod.mk Colour.red Shape.arrow" }, { "x": "Prod.mk Colour.blue Shape.triangle" }],
+      "values": [{ "x": "Prod.mk Color.red Shape.arrow" }, { "x": "Prod.mk Color.blue Shape.triangle" }],
       "solution": "match x with\n  | Prod.mk c s => Part.paint c s"
     },
     {
       "id": "swap",
       "title": "Swap the two values in a pair",
       "kind": "def",
-      "statement": "(x : Colour × Shape) : Shape × Colour",
+      "statement": "(x : Color × Shape) : Shape × Color",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "x": "Prod.mk Colour.red Shape.arrow" }, { "x": "Prod.mk Colour.yellow Shape.square" }],
+      "values": [{ "x": "Prod.mk Color.red Shape.arrow" }, { "x": "Prod.mk Color.yellow Shape.square" }],
       "solution": "match x with\n  | Prod.mk c s => Prod.mk s c"
     },
     {
       "id": "uncurry",
       "title": "Use a two-input function on a pair",
       "kind": "def",
-      "statement": "(f : Colour → Shape → Part) (x : Colour × Shape) : Part",
+      "statement": "(f : Color → Shape → Part) (x : Color × Shape) : Part",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "values": [
-        { "f": "fun c s => Part.paint c (Shape.turn s)", "x": "Prod.mk Colour.red Shape.arrow" },
+        { "f": "fun c s => Part.paint c (Shape.turn s)", "x": "Prod.mk Color.red Shape.arrow" },
         {
           "f": "fun c s => Part.stack (Part.paint c s) (Part.paint c (Shape.turn s))",
-          "x": "Prod.mk Colour.blue Shape.triangle"
+          "x": "Prod.mk Color.blue Shape.triangle"
         }
       ],
       "solution": "match x with\n  | Prod.mk c s => f c s"
@@ -134,12 +134,12 @@
       "title": "Turn a function on pairs into a two-input function",
       "kind": "def",
       "intro": "“paint pair” is the level “Paint the shape in a pair”.",
-      "statement": "(f : Colour × Shape → Part) : Colour → Shape → Part",
+      "statement": "(f : Color × Shape → Part) : Color → Shape → Part",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": { "detached": "fun c => f (Prod.mk c _)" },
       "solution": "fun c s => f (Prod.mk c s)",
       "values": [{ "f": "paint_pair" }],
-      "toolValues": ["Colour.red", "Shape.arrow"],
+      "toolValues": ["Color.red", "Shape.arrow"],
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
       "outro": "The wire to the output shows the function fed a red and then an arrow. A function on pairs and a two-input function can each be built from the other, so either one can do the other’s work."
     }
@@ -152,16 +152,16 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Some values are made of fields. An `Order` has three, each with a name and a type: “colour” holds a `Colour`, “shape” a `Shape` and “count” a `Nat`."
+          "text": "Some values are made of fields. An `Order` has three, each with a name and a type: “color” holds a `Color`, “shape” a `Shape` and “count” a `Nat`."
         },
         {
           "id": "b2",
           "text": "The “order” machine puts the three fields together into one `Order`.",
           "board": {
-            "statement": "(c : Colour) (s : Shape) (n : Nat) : Order",
+            "statement": "(c : Color) (s : Shape) (n : Nat) : Order",
             "term": "Order.mk c s n",
             "play": "deliver",
-            "values": { "c": "Colour.red", "s": "Shape.arrow", "n": "3" }
+            "values": { "c": "Color.red", "s": "Shape.arrow", "n": "3" }
           }
         },
         {
@@ -171,7 +171,7 @@
             "statement": "(q : Order) : Nat",
             "term": "Order.count q",
             "play": "deliver",
-            "values": { "q": "Order.mk Colour.red Shape.arrow 3" }
+            "values": { "q": "Order.mk Color.red Shape.arrow 3" }
           }
         }
       ]
@@ -183,10 +183,10 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A “pair” machine puts two values together into one, a first value and a second. `Colour × Shape` is a product type: the type of a pair of a colour and a shape.",
+          "text": "A “pair” machine puts two values together into one, a first value and a second. `Color × Shape` is a product type: the type of a pair of a color and a shape.",
           "board": {
-            "statement": ": Colour × Shape",
-            "term": "Prod.mk Colour.red Shape.arrow",
+            "statement": ": Color × Shape",
+            "term": "Prod.mk Color.red Shape.arrow",
             "play": "run",
             "values": {}
           }
@@ -208,10 +208,10 @@
           "id": "s1",
           "text": "A Match on a pair has one case, which hands on the first and the second value on wires of their own.",
           "board": {
-            "statement": "(x : Colour × Shape) : Shape",
+            "statement": "(x : Color × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => Shape.turn s",
             "play": "deliver",
-            "values": { "x": "Prod.mk Colour.red Shape.arrow" }
+            "values": { "x": "Prod.mk Color.red Shape.arrow" }
           }
         }
       ],
@@ -220,19 +220,19 @@
           "id": "b1",
           "text": "A Match opens a value into the values it holds. A pair has one case, which hands on the first and the second value on wires of their own.",
           "board": {
-            "statement": "(x : Colour × Shape) : Shape",
+            "statement": "(x : Color × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => Shape.turn s",
-            "values": { "x": "Prod.mk Colour.red Shape.arrow" }
+            "values": { "x": "Prod.mk Color.red Shape.arrow" }
           }
         },
         {
           "id": "b2",
           "text": "What the case sends out leaves the Match at its output.",
           "board": {
-            "statement": "(x : Colour × Shape) : Shape",
+            "statement": "(x : Color × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => Shape.turn s",
             "play": "deliver",
-            "values": { "x": "Prod.mk Colour.red Shape.arrow" }
+            "values": { "x": "Prod.mk Color.red Shape.arrow" }
           }
         }
       ]

@@ -23,7 +23,7 @@ export function leanHTML(source) {
   }).join('');
 }
 
-// Inline Lean reads as part of its sentence, so it is not coloured, and a short
+// Inline Lean reads as part of its sentence, so it is not colored, and a short
 // expression stays on one line.
 const SHORT = 24;
 

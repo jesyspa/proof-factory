@@ -15,7 +15,7 @@ import type { Ctx } from '../view.ts';
 
 export const RESIZE_STEP = 12;
 
-// Zooms around the selected socket or block, or else the board's centre.
+// Zooms around the selected socket or block, or else the board's center.
 export function zoomPreset(ctx: Ctx, scale: number) {
   const { view, game, svg } = ctx;
   const sel = view.selected;
@@ -114,11 +114,11 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const selected = view.selected && view.selected.kind !== 'wire' ? view.selected.id : undefined;
     let v = full.byId.get(view.feeding?.node ?? focused ?? selected ?? '') ?? full.nodes[0];
     while (v.shape !== 'zone' && v.holder !== undefined) v = full.byId.get(v.holder)!;
-    const centre = { x: v.x + v.w / 2, y: v.y + v.h / 2 };
+    const center = { x: v.x + v.w / 2, y: v.y + v.h / 2 };
     const layer = view.feeding ? portLayer(game.layers, view.feeding.node, view.feeding.port) : v.layer;
     const blocked = !game.scene.byId.has(v.id) || !shows(game.scene.range, layer);
     view.carry.at = null;
-    put(shiftKey, { zone: v.id, at: centre, options: { layer, feeds: view.feeding ?? undefined, centred: true, size: undefined }, aim: { refusal: 'That layer is hidden' }, blocked });
+    put(shiftKey, { zone: v.id, at: center, options: { layer, feeds: view.feeding ?? undefined, centerd: true, size: undefined }, aim: { refusal: 'That layer is hidden' }, blocked });
   };
 
   const cancelWire = () => { view.wiring = null; view.preview = null; };

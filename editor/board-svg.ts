@@ -21,8 +21,8 @@ import { Shift } from './level.ts';
 // The parts of the editor's stylesheet that change what a still board shows.
 const style = '.context{opacity:.82}.statement-region{opacity:.38}.layer-above{opacity:.12}.layer-below{opacity:.32}.flow{display:none}';
 
-function svgOf(scene: Scene, core: Core, colours: Scheme) {
-  const palette = PALETTES[colours];
+function svgOf(scene: Scene, core: Core, colors: Scheme) {
+  const palette = PALETTES[colors];
   const parts = (scene.full ?? scene).nodes;
   const margin = 40;
   const x = Math.min(...parts.map((p) => p.x)) - margin, y = Math.min(...parts.map((p) => p.y)) - margin;
@@ -34,38 +34,38 @@ function svgOf(scene: Scene, core: Core, colours: Scheme) {
 }
 
 // The job's board as a player first sees it.
-function jobSvg(shift: Shift, i: number, colours: Scheme) {
+function jobSvg(shift: Shift, i: number, colors: Scheme) {
   const game = new Game([shift]);
   game.open(0, i, true);
-  return svgOf(game.scene, game.result.core, colours);
+  return svgOf(game.scene, game.result.core, colors);
 }
 
-function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoard']>[1], colours: Scheme) {
+function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoard']>[1], colors: Scheme) {
   const { machine, result } = shift.sceneBoard(shift.anchor(before), board);
   const { analysis, problems } = result.machines.at(-1)!;
   const { presentation } = makeBoard(machine);
   const layers = assignLayers(machine, analysis, presentation.layers);
   const ctx = context(readParts(machine, analysis, result.core, problems, layers, shift.chapter.layers === false, zoneLabels(shift.zones[shift.anchor(before)] ?? {})), presentation, machine.wires);
   settle(ctx, rootOf(machine)!.id, undefined, true);
-  return svgOf(buildScene(ctx, machine.wires), result.core, colours);
+  return svgOf(buildScene(ctx, machine.wires), result.core, colors);
 }
 
 // The anchored board, or null when the anchor names none. A scene anchored
 // without a beat shows its first board.
-export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown, colours: Scheme = 'light'): string | null {
+export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown, colors: Scheme = 'light'): string | null {
   const shift = new Shift(parseChapter(chapter, file));
   if (job !== undefined) {
     const i = shift.index.get(job);
-    return i === undefined ? null : jobSvg(shift, i, colours);
+    return i === undefined ? null : jobSvg(shift, i, colors);
   }
   const found = shift.chapter.scenes?.find((s) => s.id === scene);
   const frame = beat === undefined ? found?.beats.find((b) => b.board) : found && allBeats(found).find((b) => b.id === beat);
-  return found && frame?.board ? beatSvg(shift, found.before, frame.board, colours) : null;
+  return found && frame?.board ? beatSvg(shift, found.before, frame.board, colors) : null;
 }
 
 // A job's board as a playtest record holds it, or null when it can't be read.
 // The record is untrusted; only what the editor accepts of a saved board is drawn.
-export function recordedSvg({ file, job }: Anchor, chapter: unknown, floor: unknown, colours: Scheme = 'light'): string | null {
+export function recordedSvg({ file, job }: Anchor, chapter: unknown, floor: unknown, colors: Scheme = 'light'): string | null {
   const shift = new Shift(parseChapter(chapter, file));
   const i = job === undefined ? undefined : shift.index.get(job);
   // The job may have been renamed since the record was made.
@@ -78,5 +78,5 @@ export function recordedSvg({ file, job }: Anchor, chapter: unknown, floor: unkn
   board.machine.name = job!;
   const game = new Game([shift]);
   game.view(i, board);
-  return svgOf(game.scene, game.result.core, colours);
+  return svgOf(game.scene, game.result.core, colors);
 }

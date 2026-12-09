@@ -186,7 +186,7 @@ export function outletPill(part: PartInfo, w: number, h: number, named = false):
   const boxed = isBoxed(out, !!out.typeSlot);
   let pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   // A long type or a name stays about as wide as its block, clear of the
-  // neighbours' tags.
+  // neighbors' tags.
   if (part.shape !== 'zone') pw = grownW(plugTagW({ ...out, makes: undefined }, text, true, !!out.typeSlot),
     plugTagW(out, text, false, !!out.typeSlot), w - Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT);
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
@@ -245,7 +245,7 @@ function pairLayout(pairs: TypedPair[], w: number) {
 }
 
 // A block's leading sockets above its own layer, where it has others below
-// them: they stand at the left end of its top edge, and the rest stay centred.
+// them: they stand at the left end of its top edge, and the rest stay centerd.
 function raisedHead(part: PartInfo, sockets: readonly PlugInfo[]): number {
   if (part.shape === 'zone') return 0;
   return Math.max(0, sockets.findIndex(s => s.layer <= part.layer));
@@ -276,7 +276,7 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
     const short = socketTagW(s, compact), slot = short + 4 + extra;
     const w = grownW(short, socketTagW(s, false), slot - 4);
     const boxed = isBoxed(s, !!s.typeSlot), end = endW(boxed);
-    // The wire point, not the tag's outline, is centred in the slot as far as
+    // The wire point, not the tag's outline, is centerd in the slot as far as
     // the tag stays inside it, so that a lone input stands over the output.
     const x = at(s), room = (slot - w) / 2;
     // Leaning stops at the edge's ends.
@@ -466,7 +466,7 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
     w = Math.max(w, x - K.GAPX * u);
     y += h + K.GAPY * u;
   }
-  // Centre each row.
+  // Center each row.
   let i = 0;
   for (const r of rows.filter(Boolean)) {
     const dx = (w - widths[i++]) / 2;
@@ -478,8 +478,8 @@ function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u
 const portInset = (part: PartInfo) => part.kind === 'arm' ? K.TITLE_INSET : K.PAD;
 // The exposed top wall shares its ends with the zone title and input button.
 const addPortSpace = (part: PartInfo) => !part.locked && (part.kind === 'lambda' || part.kind === 'pi') ? K.ADD_PORT_SIZE + 2 * K.ADD_PORT_INSET : 0;
-// An arm keeps its inputs centred, with room for its label beside them.
-// A zone's one input is centred, so it keeps as much room on both sides.
+// An arm keeps its inputs centerd, with room for its label beside them.
+// A zone's one input is centerd, so it keeps as much room on both sides.
 const titleRailExtra = (part: PartInfo) => part.kind === 'machine' ? 0
   : part.kind === 'arm' ? 2 * titleWidth(part) + addPortSpace(part)
   : part.outlets.filter(o => o.outlet?.kind === 'port').length === 1 ? 2 * Math.max(titleWidth(part), addPortSpace(part))
@@ -527,7 +527,7 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
       gap = Math.max(0, spare) / (ports.length + 1);
     }
     const width = portsWidth(part, ports, u) - 12 * u;
-    // The wire points are centred on the rail, as the result's is.
+    // The wire points are centerd on the rail, as the result's is.
     const first = ordered[0], type = portType(part, first);
     const shift = lean(isBoxed(first, !!type && !type.folded)) * u;
     const centered = (rail.w - width) / 2 + shift;
@@ -691,12 +691,12 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   place(1, machine ? bandInset : 0, oneTop + head(1), machine ? statementW : w);
   place(0, K.BAND, floorY + head(0), w - 2 * K.BAND);
   const size = { w, h: floorY + floorH + foot };
-  if (machine && islands.length) centreStatement(ctx, part, size);
+  if (machine && islands.length) centerStatement(ctx, part, size);
   return size;
 }
 
 // Stands the machine's statement over its one input's column.
-function centreStatement(ctx: Ctx, part: PartInfo, size: Size) {
+function centerStatement(ctx: Ctx, part: PartInfo, size: Size) {
   ctx.p.boxes[part.id] = { x: 0, y: 0, ...size };
   const goal = column(ctx, part);
   if (goal === undefined) return;
@@ -1038,7 +1038,7 @@ function nearestFit(blocked: Rect[], lo: Pt, hi: Pt, near: Pt): Pt | undefined {
   return best;
 }
 
-const SPACE = 16; // between a placed part and its neighbours
+const SPACE = 16; // between a placed part and its neighbors
 
 // The corners at which a part of size `w` by `h` stands clear on layer r: those
 // between `lo` and `hi` outside the obstacles. `shape` is the board holding the
@@ -1352,7 +1352,7 @@ export function blockersOf(ctx: Ctx, id: NodeId): NodeId[] {
 }
 
 // Grows a standing Match about the middle of its top. With nothing in its arms
-// to hide, it stays small rather than grow over a neighbour.
+// to hide, it stays small rather than grow over a neighbor.
 function growMatch(ctx: Ctx, id: NodeId) {
   const b = ctx.p.boxes[id], arms = ctx.children.get(id) ?? [], grown = grownMatch(ctx, id);
   if (!grown) return fitContents(ctx, id);
@@ -1388,7 +1388,7 @@ function clampIn(ctx: Ctx, id: NodeId) {
   b.y = Math.max(b.y, area.y + b.y - extent(ctx, id).y);
 }
 
-// A part can grow into a neighbour: a wire gives a Build its input tags, or a
+// A part can grow into a neighbor: a wire gives a Build its input tags, or a
 // Match its arms. Moves the lower of two such parts down to clear the upper,
 // leaving room for a wire where one feeds the other; fitting the zone then
 // makes room.
@@ -1416,7 +1416,7 @@ function separate(ctx: Ctx, zone: NodeId) {
 // the same and pushes the block down: its wire into the block then runs down.
 function makeRoomOver(ctx: Ctx, zone: NodeId, id: NodeId, at: Pt) {
   if (ctx.parts.byId.get(zone)?.shape !== 'zone') return;
-  const b = ctx.p.boxes[id], aim = centre({ ...b, ...at });
+  const b = ctx.p.boxes[id], aim = center({ ...b, ...at });
   const [under] = (ctx.children.get(zone) ?? []).filter(k => {
     const o = k !== id && ctx.p.boxes[k] && layerOfPart(ctx, k) === 0 ? held(ctx, k) : undefined;
     return !!o && aim.x >= o.x && aim.x <= o.x + o.w && aim.y < o.y;
@@ -1430,12 +1430,12 @@ function makeRoomOver(ctx: Ctx, zone: NodeId, id: NodeId, at: Pt) {
   ctx.p.boxes[under].y += Math.max(0, placed.y + placed.h + SPACE - top);
 }
 
-export const centre = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+export const center = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 // Brings the presentation up to date with the machine: new parts get a free
 // place on their layer, a part whose layer changed moves to it, and zones
 // grow just enough to hold what they hold. Nothing else moves.
-export type Placed = { id: NodeId } & ({ corner: Pt; size?: Size } | { centre: Pt } | { above: Pt });
+export type Placed = { id: NodeId } & ({ corner: Pt; size?: Size } | { center: Pt } | { above: Pt });
 
 export const GRID = 6;
 const snapped = ({ x, y }: Pt): Pt => ({ x: Math.round(x / GRID) * GRID, y: Math.round(y / GRID) * GRID });
@@ -1443,7 +1443,7 @@ const snapped = ({ x, y }: Pt): Pt => ({ x: Math.round(x / GRID) * GRID, y: Math
 // are its size in its holder's coordinates.
 export function heldCorner(placed: Placed, { w, h }: Size): Pt | undefined {
   if ('corner' in placed) return snapped(placed.corner);
-  if ('centre' in placed) return snapped({ x: placed.centre.x - w / 2, y: placed.centre.y - h / 2 });
+  if ('center' in placed) return snapped({ x: placed.center.x - w / 2, y: placed.center.y - h / 2 });
 }
 
 // How far a hand-placed part reaches to put a wire point over another.
@@ -1544,7 +1544,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
       // Only a spot off the machine's left edge lies this far out.
       const out = r === 0 && up === root ? ctx.p.floors[root].x + SIDE - extent(ctx, id).x : 0;
       if (out > 0.5) widenLeft(ctx, root, out);
-    } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, centre(held(ctx, id))) !== r) {
+    } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, center(held(ctx, id))) !== r) {
       // It goes to the nearest room on its new layer, keeping its column.
       Object.assign(b, findSpot(ctx, up, r, b, id, { x: b.x, y: b.y }));
       if (r === 1 && up === root) standUnderStatement(ctx, root, id);
@@ -1703,6 +1703,6 @@ export function resizeTo(ctx: Ctx, id: NodeId, size: Size, sides: Sides = {}) {
   }
   resizePart(ctx, id, size);
   // Fit from the changed part outwards, keeping each part on its assigned
-  // layer. Its resized centre can be across a boundary that must grow.
+  // layer. Its resized center can be across a boundary that must grow.
   for (let at: NodeId | undefined = id; at !== undefined; at = ctx.parts.byId.get(at)!.holder) fitContents(ctx, at);
 }

@@ -142,7 +142,7 @@
       "beats": [
         {
           "id": "b0",
-          "text": "An input labelled `Nat` carries a number, as before.",
+          "text": "An input labeled `Nat` carries a number, as before.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "values": { "n": "3" }, "focus": ["n"] }
         },
         {

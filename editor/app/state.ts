@@ -40,7 +40,7 @@ import type { JobId, Storage } from './persistence.ts';
 export type { Storage } from './persistence.ts';
 
 export type Placement = Template | { kind: 'build-from'; from: End<Outlet> };
-type PlacementOptions = { layer?: number | null; feeds?: End<Socket>; centred?: boolean; size?: Size };
+type PlacementOptions = { layer?: number | null; feeds?: End<Socket>; centerd?: boolean; size?: Size };
 // A dragged part over a zone: where it would land, where the pointer holds it,
 // what it collides with there (parts, or the wall of the room), and why it is
 // refused.
@@ -557,12 +557,12 @@ export class Game {
     this.save();
   }
 
-  private placementAt(id: NodeId, zone: NodeId, at: Pt, anchor: 'corner' | 'centre' | 'above', size?: Size): Placed | undefined {
+  private placementAt(id: NodeId, zone: NodeId, at: Pt, anchor: 'corner' | 'center' | 'above', size?: Size): Placed | undefined {
     const z = this.fullScene.byId.get(zone);
     if (!z) return;
     const p = local(z, at);
     if (size) return { id, corner: p, size: { w: size.w / z.unit, h: size.h / z.unit } };
-    return anchor === 'centre' ? { id, centre: p } : anchor === 'above' ? { id, above: p } : { id, corner: p };
+    return anchor === 'center' ? { id, center: p } : anchor === 'above' ? { id, above: p } : { id, corner: p };
   }
 
   private previewBox(ctx: Ctx, root: NodeId, id: NodeId, placed?: Placed): Aim {
@@ -587,7 +587,7 @@ export class Game {
   }
 
   // Check the prospective edit once per target, and leave routing to the commit.
-  private preview(key: string, zone: NodeId, at: Pt, anchor: 'corner' | 'centre',
+  private preview(key: string, zone: NodeId, at: Pt, anchor: 'corner' | 'center',
     prepare: (m: Machine, p: Presentation) => PlacementEdit, size?: Size): Aim {
     if (this.placementProbe?.key !== key) {
       let part!: { id: NodeId; zoneBody?: NodeId };
@@ -617,7 +617,7 @@ export class Game {
   }
 
   placementCheck(t: Placement, zone: NodeId, pointer: Pt, { layer, feeds, size }: PlacementOptions): Aim {
-    return this.preview(JSON.stringify([t, zone, layer, feeds]), zone, pointer, 'centre',
+    return this.preview(JSON.stringify([t, zone, layer, feeds]), zone, pointer, 'center',
       (m, p) => this.addPlacement(m, p, t, zone, layer, feeds), size);
   }
 
@@ -668,12 +668,12 @@ export class Game {
   }
 
   // Places a block on the layer of the socket it feeds, else on `layer`, else on its zone's floor.
-  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds, centred, size }: PlacementOptions = {}) => this.edit((m, p) => {
+  place = (t: Template, zone: NodeId, at?: Pt, { layer, feeds, centerd, size }: PlacementOptions = {}) => this.edit((m, p) => {
     const made = this.addPlacement(m, p, t, zone, layer, feeds);
     if ('error' in made) return made.error;
     if (at) {
       const id = size && made.zoneBody ? made.zoneBody : made.id;
-      this.placed = this.placementAt(id, zone, at, centred ? 'centre' : 'corner', size);
+      this.placed = this.placementAt(id, zone, at, centerd ? 'center' : 'corner', size);
       p.moved[id] = true;
     }
   });
@@ -807,13 +807,13 @@ export class Game {
     const type = this.analysis.outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
     return !!this.job.allows.build && !!type && this.analysis.metas.whnf(type).tag === 'pi';
   }
-  applyFunction(from: End<Outlet>, zone: NodeId, centre: Pt, layer?: number | null): NodeId | undefined {
+  applyFunction(from: End<Outlet>, zone: NodeId, center: Pt, layer?: number | null): NodeId | undefined {
     let id: NodeId | undefined;
     const refusal = this.edit((m, p) => {
       const made = this.addPlacement(m, p, { kind: 'build-from', from }, zone, layer);
       if ('error' in made) return made.error;
       id = made.id;
-      this.placed = this.placementAt(id, zone, centre, 'centre');
+      this.placed = this.placementAt(id, zone, center, 'center');
       p.moved[id] = true;
     });
     return refusal ? undefined : id;

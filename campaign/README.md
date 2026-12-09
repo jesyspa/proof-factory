@@ -30,7 +30,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 ### The board
 
 - Every port carries its type label. Types become something the player wires in the Polymorphism topic.
-- A label states its type exactly: a port labelled α carries values of type α.
+- A label states its type exactly: a port labeled α carries values of type α.
 - A type and a value of that type look clearly different, and each thing on the board has a label of its own.
 - A level shows the layers the player works on; a higher layer appears when the level needs it.
 - A port shows a name when the player needs it to tell inputs apart, and the first level with such a name points it out.
@@ -43,6 +43,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - The campaign is made of topics, and a topic of levels.
 - Level text says what the player can do and what to achieve, and every sentence helps the player.
 - Text reads as written by a person for a person: plain, specific and connected.
+- The game uses US English, as Lean and Mathlib do: in player text, level and scene ids, identifiers, comments and docs.
 
 ### Levels
 
@@ -54,7 +55,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 ### Topics
 
 - The campaign is a graph of topics. Each topic declares the topics it needs, and the player chooses among the open ones.
-- Functions teaches that ports give values of various types, that a machine has fixed types and transforms the values fed into it, and that a zone organises part of a board or becomes a blueprint to use as a machine elsewhere. Its examples use values of several types.
+- Functions teaches that ports give values of various types, that a machine has fixed types and transforms the values fed into it, and that a zone organizes part of a board or becomes a blueprint to use as a machine elsewhere. Its examples use values of several types.
 - Polymorphism is motivated by reusing the same functions in different contexts.
 
 ## Shift dependencies

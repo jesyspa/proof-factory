@@ -42,7 +42,7 @@ export function rounded(points: Point[]): string {
   return d;
 }
 
-// Greedy interval colouring: the track of each interval, so that two that
+// Greedy interval coloring: the track of each interval, so that two that
 // overlap never share one. Returns the tracks and how many there are.
 function tracksOf(intervals: [lo: number, hi: number][]): { track: number[]; count: number } {
   const order = intervals.map((_, i) => i).sort((a, b) => intervals[a][0] - intervals[b][0] || intervals[a][1] - intervals[b][1]);
@@ -70,7 +70,7 @@ export function layoutMap(shifts: readonly ChapterOutline[]): MapLayout {
   const present = TRACKS.filter((t) => shifts.some((s) => trackOf(s) === t));
 
   // Order each lane's column to cross few edges: sweep from either side,
-  // placing a shift among the others by where its neighbours stand.
+  // placing a shift among the others by where its neighbors stand.
   const slots = new Map<string, number[]>();
   const key = (t: Track, col: number) => `${t}/${col}`;
   shifts.forEach((s, c) => {
@@ -112,8 +112,8 @@ export function layoutMap(shifts: readonly ChapterOutline[]): MapLayout {
   const laneOf = new Map(lanes.map((l) => [l.track, l]));
   const nodes: MapNode[] = shifts.map((s, c) => {
     const track = trackOf(s), lane = laneOf.get(track)!;
-    const centre = (rows(track) - 1) / 2 + height(c);
-    return { c, track, column: column[c], x: SIDE + column[c] * (NODE_W + COLUMN_GAP), y: lane.y + LANE_TOP + centre * pitch };
+    const center = (rows(track) - 1) / 2 + height(c);
+    return { c, track, column: column[c], x: SIDE + column[c] * (NODE_W + COLUMN_GAP), y: lane.y + LANE_TOP + center * pitch };
   });
   const width = n ? SIDE * 2 + columns * NODE_W + (columns - 1) * COLUMN_GAP : 0;
 

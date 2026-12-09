@@ -65,7 +65,7 @@ async function play(page, origin) {
 
   // A job that one wire solves.
   await openJob(page, 'same');
-  // The title and target stand in the centre when the level opens.
+  // The title and target stand in the center when the level opens.
   const intro = page.locator('#level-intro.shown');
   await intro.waitFor();
   const vw = page.viewportSize();
@@ -173,7 +173,7 @@ async function author(page, origin) {
   // The starting board is the game's page in a frame.
   await page.getByRole('button', { name: 'Edit starting board' }).click();
   await page.frameLocator('iframe').locator('#start-as:not(:empty)').waitFor();
-  // The page and the framed board follow the system's colours.
+  // The page and the framed board follow the system's colors.
   for (const root of [page.locator('html'), page.frameLocator('iframe').locator('html')]) {
     assert.equal(await root.getAttribute('data-theme'), 'light');
   }

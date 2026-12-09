@@ -73,7 +73,7 @@ Follow these when changing how the board looks or responds to the player.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
 - Zooming out removes detail smoothly: at a middle zoom a machine shows its input and output types, and further out only its output.
 - A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards.
-- Use colour sparingly: red marks errors, and build and blueprint each pair a colour with a second cue. Text is smooth, readable and consistent in size.
+- Use color sparingly: red marks errors, and build and blueprint each pair a color with a second cue. Text is smooth, readable and consistent in size.
 - A dragged part follows the pointer and shows any conflict while it moves. When a dialog blocks the board, the screen shows that it does.
 - Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
 - Keep geometry (`canvas/geometry.ts`, `canvas/scene.ts`) apart from the art style (`canvas/render.ts`, `canvas/theme.ts`), so that a restyle leaves positions and routes alone.

@@ -39,7 +39,7 @@ export interface Part extends PartInfo, Rect {
 }
 // Where a plug's dot is drawn: mostly outside its tag's edge, clear of the
 // label. Wires still end on the edge, at `at`.
-export function dotCentre({ at, side, pill, badge, unit = 1 }: Plug): Pt {
+export function dotCenter({ at, side, pill, badge, unit = 1 }: Plug): Pt {
   if (!pill || badge || side === 'left' || side === 'right') return at;
   return { x: at.x, y: at.y + (side === 'top' ? -1 : 1) * K.DOT_OUT * unit };
 }
@@ -59,7 +59,7 @@ export interface Scene {
 export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.unit, y: (at.y - part.y) / part.unit });
 
 // The steps under a block's or Match's inputs above its own layer: one for each
-// run of neighbours on a layer, wide enough to name it.
+// run of neighbors on a layer, wide enough to name it.
 export function stepsOf(v: Part): { box: Rect; layer: number }[] {
   if (v.shape === 'zone') return [];
   const runs: Plug[][] = [];

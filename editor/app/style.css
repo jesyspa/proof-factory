@@ -451,7 +451,7 @@ body:has(.hotbar:not([hidden])) > #privacy-notice { bottom: 68px; }
 .lane.proofs, .node.proofs { --lane: var(--proofs); }
 .lane-label { position: sticky; left: 12px; display: inline-block; margin: 10px 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--lane) 75%, var(--ink)); }
 .node { position: absolute; display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left; padding: 6px 8px 6px 14px; border-radius: 6px; font-size: 13px; line-height: 1.2; overflow: hidden; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(0 0 0 / .15); z-index: 1; }
-/* The lane's colour runs down the node's left edge. */
+/* The lane's color runs down the node's left edge. */
 .node::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 6px; background: var(--lane); }
 .node .head { display: flex; align-items: center; gap: 6px; }
 .node .no { font-size: 11px; color: var(--quiet); font-variant-numeric: tabular-nums; }
@@ -513,7 +513,7 @@ ol.jobs .tick { color: var(--good); font-weight: 400; }
   #map-side { position: static; width: auto; }
 }
 
-/* The level's title and target, centred over the board when it opens. */
+/* The level's title and target, centerd over the board when it opens. */
 #level-intro { position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; pointer-events: none; opacity: 0; transition: opacity .4s; }
 #level-intro.shown { opacity: 1; }
 #level-intro > div { max-width: min(36rem, 90vw); padding: 20px 28px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: 0 4px 18px rgb(0 0 0 / .3); }
@@ -521,7 +521,7 @@ ol.jobs .tick { color: var(--good); font-weight: 400; }
 #level-intro p { margin: 8px 0 0; font-size: var(--fs-l); }
 #level-intro .eyebrow-label { font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .06em; color: var(--quiet); margin: 12px 0 0; }
 
-/* Pictures of shapes, colours and painted parts: the outline follows the text colour. */
+/* Pictures of shapes, colors and painted parts: the outline follows the text color. */
 :root { --paint-metal: #a9b0ad; --paint-red: #d64a3a; --paint-blue: #2a4f9e; --paint-yellow: #f2d33a; }
 :root[data-theme="dark"] { --paint-metal: #8e9893; --paint-red: #e5604f; --paint-blue: #3f66c4; --paint-yellow: #f5dc5c; }
 svg.picture { vertical-align: middle; overflow: visible; }

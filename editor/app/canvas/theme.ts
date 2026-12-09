@@ -1,4 +1,4 @@
-// Workshop colours in dark and light schemes.
+// Workshop colors in dark and light schemes.
 export type Scheme = 'light' | 'dark';
 
 export interface Palette {

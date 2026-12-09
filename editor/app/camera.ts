@@ -51,7 +51,7 @@ export function tierOf(scale: number): Tier {
   return (Object.keys(w) as Tier[]).reduce((a, b) => w[a] >= w[b] ? a : b);
 }
 
-// Centre the scene at the largest scale that fits, up to `most`.
+// Center the scene at the largest scale that fits, up to `most`.
 export function fit(w: number, h: number, vw: number, vh: number, most = 1): Camera {
   const scale = clamp(Math.min(vw / w, vh / h), MIN_SCALE, most);
   return { scale, x: -(vw / scale - w) / 2, y: -(vh / scale - h) / 2 };
@@ -86,5 +86,5 @@ export function keepShown(c: Camera, before: Framed, now: Framed): Camera | unde
   return { scale, x: x + after.x - m - view.x / scale, y: y + after.y - m - view.y / scale };
 }
 
-// Zooms to a preset scale around the viewport centre.
+// Zooms to a preset scale around the viewport center.
 export const preset = (c: Camera, scale: number, vw: number, vh: number) => setScaleAt(c, scale, vw / 2, vh / 2);

@@ -242,7 +242,7 @@ function main() {
   const markTargets = wireTargets(ctx);
   new ResizeObserver(() => { if (game.opened) { toolbar.resize(); toolbar.point(); } }).observe(svg);
 
-  // Title and target stand in the centre when a level opens, until the player acts or a few seconds pass.
+  // Title and target stand in the center when a level opens, until the player acts or a few seconds pass.
   const intro = $('level-intro');
   let introTimer = 0;
   const hideIntro = () => { intro.classList.remove('shown'); clearTimeout(introTimer); };

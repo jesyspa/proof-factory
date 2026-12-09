@@ -1,19 +1,19 @@
-// Pictures for values of the types Shape, Colour and Part. A value arrives as
-// the text the board writes for it, such as `Part.paint Colour.red (Shape.turn Shape.arrow)`;
+// Pictures for values of the types Shape, Color and Part. A value arrives as
+// the text the board writes for it, such as `Part.paint Color.red (Shape.turn Shape.arrow)`;
 // this reads that text back and draws it. No DOM here.
 // The constructor names are reserved: no other shift declares a type with them.
 
 export type Base = 'triangle' | 'square' | 'arrow';
 export type PaintName = 'red' | 'blue' | 'yellow';
 export interface Shape { type: 'shape'; base: Base; turns: number }
-export interface Colour { type: 'colour'; paint: PaintName }
+export interface Color { type: 'color'; paint: PaintName }
 export type Part = { type: 'paint'; paint: PaintName; shape: Shape } | { type: 'stack'; top: Part; bottom: Part };
-export type Picture = Shape | Colour | Part;
+export type Picture = Shape | Color | Part;
 
 // The constructors each reserved type has.
 export const RESERVED_TYPES: Record<string, string[]> = {
   Shape: ['triangle', 'square', 'arrow', 'turn'],
-  Colour: ['red', 'blue', 'yellow'],
+  Color: ['red', 'blue', 'yellow'],
   Part: ['paint', 'stack'],
 };
 
@@ -25,7 +25,7 @@ const WORDS: Record<string, string> = Object.fromEntries(Object.entries(RESERVED
 // The picture a piece of board text stands for; undefined when the whole text is anything else.
 export function parsePicture(text: string): Picture | undefined {
   const tokens = text.match(/[()]|[^\s()]+/g)?.map((token) => WORDS[token] ?? token);
-  if (!tokens || !/^(Shape|Colour|Part)\./.test(tokens[0])) return undefined;
+  if (!tokens || !/^(Shape|Color|Part)\./.test(tokens[0])) return undefined;
   let at = 0;
   const bad = Symbol();
   const atom = (): Picture | typeof bad => {
@@ -40,9 +40,9 @@ export function parsePicture(text: string): Picture | undefined {
     const [type, ctor] = name.split('.');
     const [a, b] = args;
     if (type === 'Shape' && BASES.includes(ctor) && !args.length) return { type: 'shape', base: ctor as Base, turns: 0 };
-    if (type === 'Colour' && PAINTS.includes(ctor) && !args.length) return { type: 'colour', paint: ctor as PaintName };
+    if (type === 'Color' && PAINTS.includes(ctor) && !args.length) return { type: 'color', paint: ctor as PaintName };
     if (name === 'Shape.turn' && args.length === 1 && a?.type === 'shape') return { ...a, turns: (a.turns + 1) % 4 };
-    if (name === 'Part.paint' && args.length === 2 && a?.type === 'colour' && b?.type === 'shape') return { type: 'paint', paint: a.paint, shape: b };
+    if (name === 'Part.paint' && args.length === 2 && a?.type === 'color' && b?.type === 'shape') return { type: 'paint', paint: a.paint, shape: b };
     if (name === 'Part.stack' && args.length === 2 && a && b && isPart(a) && isPart(b)) return { type: 'stack', top: a, bottom: b };
     return bad;
   }
@@ -68,7 +68,7 @@ const isPart = (p: Picture): p is Part => p.type === 'paint' || p.type === 'stac
 export function pictureWords(p: Picture, nested = false): string {
   let words: string;
   switch (p.type) {
-    case 'colour': return p.paint;
+    case 'color': return p.paint;
     case 'shape': {
       words = p.base;
       for (let k = 0; k < p.turns; k++) words = `turn ${words}`;
@@ -80,7 +80,7 @@ export function pictureWords(p: Picture, nested = false): string {
   return nested ? `(${words})` : words;
 }
 
-// What colours a picture is drawn in. The outline is the text colour of the
+// What colors a picture is drawn in. The outline is the text color of the
 // place it stands in, so a yellow fill always has a dark edge.
 export interface Ink { outline: string; metal: string; red: string; blue: string; yellow: string }
 
@@ -116,7 +116,7 @@ const place = (d: Drawn, x: number, y: number) => `<g transform="translate(${x} 
 export function drawPicture(p: Picture, ink: Ink, framed = false): Drawn {
   switch (p.type) {
     case 'shape': return { w: CELL, h: CELL, svg: `<g transform="translate(1 1)">${glyph(p, ink.metal, ink)}</g>` };
-    case 'colour': return { w: CELL, h: CELL, svg: `<g transform="translate(1 1)">${drop(ink[p.paint], ink)}</g>` };
+    case 'color': return { w: CELL, h: CELL, svg: `<g transform="translate(1 1)">${drop(ink[p.paint], ink)}</g>` };
     case 'paint': return { w: CELL, h: CELL, svg: `<g transform="translate(1 1)">${glyph(p.shape, ink[p.paint], ink)}</g>` };
     case 'stack': {
       const top = drawPicture(p.top, ink, true), bottom = drawPicture(p.bottom, ink, true);
@@ -164,10 +164,10 @@ export const sameDrawing = (a: Picture, b: Picture, ink: Ink) => drawPicture(a, 
 
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-// The theme's colours for pictures in the page's own markup, which the style sheet sets.
+// The theme's colors for pictures in the page's own markup, which the style sheet sets.
 export const PAGE_INK: Ink = { outline: 'var(--ink)', metal: 'var(--paint-metal)', red: 'var(--paint-red)', blue: 'var(--paint-blue)', yellow: 'var(--paint-yellow)' };
 
-// Page text with its pictures in place: each item of a list, such as `c = Colour.red, s = Shape.arrow`,
+// Page text with its pictures in place: each item of a list, such as `c = Color.red, s = Shape.arrow`,
 // that is a picture becomes one, and anything else is text.
 export function inlinePictures(text: string): string {
   return text.split(/(, | → | = |\n)/).map((part, k) => {

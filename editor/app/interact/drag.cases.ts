@@ -50,7 +50,7 @@ test('a block fed to a layer 1 socket of a wide arm stands over it, without wide
   game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'append_nil'), true);
   const [part, tool] = game.scene.nodes.flatMap(v => v.plugs.map(p => [v, p] as const)).find(([, p]) => p.text?.startsWith('f :'))!;
   const arm = game.scene.byId.get(part.holder!)!, before = new Set(game.machine.nodes.map(n => n.id));
-  game.place({ kind: 'const', name: 'List.cons' }, arm.id, tool.at, { feeds: { node: part.id, port: tool.socket! }, centred: true });
+  game.place({ kind: 'const', name: 'List.cons' }, arm.id, tool.at, { feeds: { node: part.id, port: tool.socket! }, centerd: true });
   const made = game.scene.nodes.find(v => !before.has(v.id) && v.holder === arm.id)!;
   assert.equal(game.scene.byId.get(arm.id)!.w, arm.w);
   assert.ok(made.x <= tool.at.x && tool.at.x <= made.x + made.w);

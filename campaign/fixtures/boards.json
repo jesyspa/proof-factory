@@ -193,15 +193,15 @@
     },
     {
       "id": "paint_with",
-      "title": "Make a machine that paints in the given colour",
+      "title": "Make a machine that paints in the given color",
       "intro": "Wires from outside can run into a blueprint. The function it hands out uses what they carry every time it is used.",
-      "outro": "The wire to the output shows the function at work: it paints an arrow red. Each colour makes a different machine, so your machine takes a colour and sends out a machine.",
+      "outro": "The wire to the output shows the function at work: it paints an arrow red. Each color makes a different machine, so your machine takes a color and sends out a machine.",
       "kind": "def",
-      "statement": "(c : Colour) : Shape → Part",
+      "statement": "(c : Color) : Shape → Part",
       "solution": "fun s => Part.paint c s",
       "allows": { "constants": ["Part.paint"], "match": false, "self": false, "build": false, "lambda": false, "blueprint": true },
       "start": "fun s => Part.paint _ s",
-      "values": [{ "c": "Colour.red" }, { "c": "Colour.blue" }],
+      "values": [{ "c": "Color.red" }, { "c": "Color.blue" }],
       "toolValues": ["Shape.arrow"]
     },
     {
@@ -210,9 +210,9 @@
       "intro": "This zone makes a badge, red over blue, from the shape that arrives at the zone’s input, and sends it out of its output. The `+` in a zone’s corner gives the zone another input.",
       "kind": "def",
       "statement": "(s : Shape) : Part",
-      "solution": "(fun x => Part.stack (Part.paint Colour.red x) (Part.paint Colour.blue x)) (Shape.turn s)",
-      "allows": { "constants": ["Colour.red", "Colour.blue", "Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "build": false, "lambda": true, "blueprint": false },
-      "start": { "detached": "(fun x => Part.stack (Part.paint Colour.red x) (Part.paint Colour.blue x)) _" },
+      "solution": "(fun x => Part.stack (Part.paint Color.red x) (Part.paint Color.blue x)) (Shape.turn s)",
+      "allows": { "constants": ["Color.red", "Color.blue", "Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "build": false, "lambda": true, "blueprint": false },
+      "start": { "detached": "(fun x => Part.stack (Part.paint Color.red x) (Part.paint Color.blue x)) _" },
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }]
     }
   ],
@@ -233,14 +233,14 @@
       "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
     },
     {
-      "name": "Colour",
+      "name": "Color",
       "signature": ": Type",
-      "constructors": { "red": ": Colour", "blue": ": Colour", "yellow": ": Colour" }
+      "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
     },
     {
       "name": "Part",
       "signature": ": Type",
-      "constructors": { "paint": "(c : Colour) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+      "constructors": { "paint": "(c : Color) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
     }
   ],
   "library": [

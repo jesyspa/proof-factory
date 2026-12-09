@@ -180,9 +180,9 @@ const stateFirst = state(nat, (s) => pair(nat, nat, app(twice, s), succ(s)));
 const stateStep = fn(nat, (x) => state(nat, (s) => pair(nat, nat, call('Nat.add', x, s), app(twice, s))));
 
 const five = num(5);
-const [shapeType, colourType] = ['Shape', 'Colour'].map(constant);
+const [shapeType, colorType] = ['Shape', 'Color'].map(constant);
 const [triangle, square, arrow] = ['triangle', 'square', 'arrow'].map((n) => constant(`Shape.${n}`));
-const [red, blue, yellow] = ['red', 'blue', 'yellow'].map((n) => constant(`Colour.${n}`));
+const [red, blue, yellow] = ['red', 'blue', 'yellow'].map((n) => constant(`Color.${n}`));
 /** @param {Term} s */
 const turn = (s) => call('Shape.turn', s);
 /** @param {Term} c @param {Term} s */
@@ -193,18 +193,18 @@ const paintWith = (c) => fn(shapeType, (s) => paint(c, s));
 const paintTurned = (c) => fn(shapeType, (s) => paint(c, turn(s)));
 const turnFn = fn(shapeType, turn);
 /** @param {Term} s */
-const shapeLeft = (s) => left(shapeType, colourType, s);
+const shapeLeft = (s) => left(shapeType, colorType, s);
 /** @param {Term} c */
-const colourRight = (c) => right(shapeType, colourType, c);
-const stackBoth = fn(colourType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
-const paintAnyFn = fn(colourType, (c) => fn(shapeType, (s) => paint(c, s), 's'), 'c');
+const colorRight = (c) => right(shapeType, colorType, c);
+const stackBoth = fn(colorType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
+const paintAnyFn = fn(colorType, (c) => fn(shapeType, (s) => paint(c, s), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
 /** @param {Term} c @param {Term} s @param {Term} n */
 const order = (c, s, n) => call('Order.mk', c, s, n);
 const orders = [[order(red, arrow, three)], [order(blue, turn(triangle), zero)]];
-const paintPairs = [[pair(colourType, shapeType, red, arrow)], [pair(colourType, shapeType, blue, turn(square))]];
-const stackPair = fn(pairType(colourType, shapeType), (p) => app(stackBoth,
-  call('Prod.fst', colourType, shapeType, p), call('Prod.snd', colourType, shapeType, p)));
+const paintPairs = [[pair(colorType, shapeType, red, arrow)], [pair(colorType, shapeType, blue, turn(square))]];
+const stackPair = fn(pairType(colorType, shapeType), (p) => app(stackBoth,
+  call('Prod.fst', colorType, shapeType, p), call('Prod.snd', colorType, shapeType, p)));
 const addNat = fn(nat, (a) => fn(nat, (b) => call('Nat.add', a, b), 'b'), 'a');
 const choices = {
   pack: examples([[three, yes], [zero, no]]),
@@ -265,7 +265,7 @@ const suiteTable = {
     blue_arrow: examples([[]]),
     plus_two: doubling, plus_five: doubling,
     shape_and_turn: examples([[red, arrow], [yellow, triangle], [blue, turn(arrow)]]),
-    two_colours: examples([[red, blue, arrow], [yellow, red, triangle], [blue, blue, turn(arrow)]]),
+    two_colors: examples([[red, blue, arrow], [yellow, red, triangle], [blue, blue, turn(arrow)]]),
     badge_zone: examples([[arrow], [triangle], [turn(arrow)]]),
     two_badges: examples([[arrow, triangle], [triangle, arrow], [turn(arrow), arrow]]),
     apply: examples([[paintWith(red), arrow], [paintTurned(blue), arrow], [paintTurned(blue), triangle]]),
@@ -275,8 +275,8 @@ const suiteTable = {
     paint_any: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
     paint_maker: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
     use_both: examples([[paintAnyFn, red, arrow], [paintAnyFn, blue, triangle], [stackBoth, red, turn(arrow)]]),
-    pick_colour: examples([[paintAnyFn, red], [stackBoth, blue]], (f) => app(f, arrow)),
-    one_colour_two_shapes: examples([[blue, arrow, triangle], [yellow, square, arrow], [red, triangle, triangle]]),
+    pick_color: examples([[paintAnyFn, red], [stackBoth, blue]], (f) => app(f, arrow)),
+    one_color_two_shapes: examples([[blue, arrow, triangle], [yellow, square, arrow], [red, triangle, triangle]]),
   },
   Sums: {
     ...only(choices, 'negate', 'both_true', 'or_default'),
@@ -284,11 +284,11 @@ const suiteTable = {
     is_red: examples([[red], [blue], [yellow]]),
     swap_red_blue: examples([[red], [blue], [yellow]]),
     wrap: examples([[arrow], [turn(triangle)]]),
-    fill_part: examples([[shapeLeft(arrow), red, triangle], [colourRight(yellow), red, triangle], [colourRight(blue), blue, arrow]]),
-    mirror: examples([[shapeLeft(arrow)], [colourRight(blue)]]),
-    shape_or_square: examples([[shapeLeft(arrow)], [colourRight(red)], [shapeLeft(triangle)]]),
+    fill_part: examples([[shapeLeft(arrow), red, triangle], [colorRight(yellow), red, triangle], [colorRight(blue), blue, arrow]]),
+    mirror: examples([[shapeLeft(arrow)], [colorRight(blue)]]),
+    shape_or_square: examples([[shapeLeft(arrow)], [colorRight(red)], [shapeLeft(triangle)]]),
     nothing: examples([[]]),
-    take_shape: examples([[shapeLeft(arrow)], [colourRight(red)], [shapeLeft(triangle)]]),
+    take_shape: examples([[shapeLeft(arrow)], [colorRight(red)], [shapeLeft(triangle)]]),
   },
   NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'two', 'double', 'iterate') },
   Polymorphism: polymorphism,

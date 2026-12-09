@@ -45,7 +45,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Eq.refl', ['refl', '=']], ['Eq.symm', ['symm', '=']], ['Eq.trans', ['trans', '=']], ['congrArg', ['congrArg', '=']],
   ['Nat.succ', ['+1']],
   ['Shape.triangle', ['triangle']], ['Shape.square', ['square']], ['Shape.arrow', ['arrow']], ['Shape.turn', ['turn']],
-  ['Colour.red', ['red']], ['Colour.blue', ['blue']], ['Colour.yellow', ['yellow']], ['Part.paint', ['paint']], ['Part.stack', ['stack']],
+  ['Color.red', ['red']], ['Color.blue', ['blue']], ['Color.yellow', ['yellow']], ['Part.paint', ['paint']], ['Part.stack', ['stack']],
   ['Prod.mk', ['pair', '×']], ['Prod.fst', ['first', '×']], ['Prod.snd', ['second', '×']],
   ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
   ['Option.some', ['some']], ['Option.none', ['none']],
@@ -57,7 +57,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Vec.cons', ['cons']], ['Vec.nil', ['empty']],
   ['Tree.leaf', ['leaf']], ['Tree.node', ['branch']],
   ['Point.mk', ['point']], ['Point.x', ['x']], ['Point.y', ['y']],
-  ['Order.mk', ['order']], ['Order.colour', ['colour']], ['Order.shape', ['shape']], ['Order.count', ['count']],
+  ['Order.mk', ['order']], ['Order.color', ['color']], ['Order.shape', ['shape']], ['Order.count', ['count']],
   ['Counter.mk', ['counter']], ['Counter.start', ['start']], ['Counter.step', ['step']],
   ['State.mk', ['state']], ['State.run', ['run']],
 

@@ -69,11 +69,11 @@ export function placementAim(game: Game, view: View, pointer: Pt) {
   const target = placementAt(game, view, press);
   const at = d?.to ? { x: Math.min(press.x, d.to.x), y: Math.min(press.y, d.to.y) } : press;
   const size = d?.to && { w: Math.abs(press.x - d.to.x), h: Math.abs(press.y - d.to.y) };
-  return { zone: target.zone, at, options: { layer: target.layer, feeds: target.feeds, centred: !size, size } };
+  return { zone: target.zone, at, options: { layer: target.layer, feeds: target.feeds, centerd: !size, size } };
 }
 
 // A part lands near the pointer. It settles clear of margins, tags and
-// neighbours by up to half its width sideways and a tag row past half its
+// neighbors by up to half its width sideways and a tag row past half its
 // height. Where it would have to go further although its layer has room for it,
 // it is refused. A layer that must grow for it takes it wherever it is let go,
 // but layer 1 stands its parts over the floor and takes none let go beside or
@@ -102,8 +102,8 @@ export function placementOutcome(game: Game, view: View, pointer: Pt) {
   const { box } = aim;
   const size = box ?? { w: K.BW, h: K.BH };
   const held = { x: at.x - size.w / 2, y: at.y - size.h / 2, w: size.w, h: size.h };
-  if (zone && options.centred && !options.feeds && overMatch(game, zone, at)) aim = { refusal: BETWEEN_ARMS };
-  else if (box && options.centred && !options.feeds) {
+  if (zone && options.centerd && !options.feeds && overMatch(game, zone, at)) aim = { refusal: BETWEEN_ARMS };
+  else if (box && options.centerd && !options.feeds) {
     const made = game.placementShape(view.placing!, zone!, options);
     if (made && movedAside(game, box, held, zone!, at, made.id, made.ctx)) aim = { refusal: NO_ROOM };
   }

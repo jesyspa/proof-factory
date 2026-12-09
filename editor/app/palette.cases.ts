@@ -39,7 +39,7 @@ test('each highlight names its page control', () => {
 test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
   const chapter = readChapter('fixtures/boards.json');
   const shift = new Shift({ ...chapter, levels: [...chapter.levels, {
-    id: 'paint_in_steps', title: 'Paint in two steps', kind: 'def', statement: '(c : Colour) (s : Shape) : Part',
+    id: 'paint_in_steps', title: 'Paint in two steps', kind: 'def', statement: '(c : Color) (s : Shape) : Part',
     allows: { constants: ['paint_with'], match: false, self: false, blueprint: false, build: true, lambda: false },
     solution: 'paint_with c s',
   }] });
@@ -68,7 +68,7 @@ test('a block dropped anywhere on the floor of a new function zone is taken', ()
 test('a Match let go just under a block lands below it, close by', () => {
   const game = open('not_not_elim');
   const f = game.scene.nodes[0].floor!;
-  assert.equal(game.place({ kind: 'const', name: 'Classical.em' }, root(game), { x: f.x + f.w / 2, y: f.y + 100 }, { centred: true }), undefined);
+  assert.equal(game.place({ kind: 'const', name: 'Classical.em' }, root(game), { x: f.x + f.w / 2, y: f.y + 100 }, { centerd: true }), undefined);
   const above = game.scene.nodes.find((v) => v.title === 'excluded middle')!;
   const view = { placing: { kind: 'match' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   for (const under of [14, 54, 94]) {
@@ -106,7 +106,7 @@ test('a function zone too big for the space over a block pushes the block down',
   const arm = game.scene.nodes.find((v) => v.kind === 'arm')!.id;
   const middle = () => game.scene.byId.get(arm)!.x + game.scene.byId.get(arm)!.w / 2;
   const top = game.scene.byId.get(arm)!.y;
-  assert.equal(game.place({ kind: 'const', name: 'Or.inr' }, arm, { x: middle(), y: top + 120 }, { centred: true }), undefined);
+  assert.equal(game.place({ kind: 'const', name: 'Or.inr' }, arm, { x: middle(), y: top + 120 }, { centerd: true }), undefined);
   const fed = game.machine.nodes.at(-1)!.id;
   const view = { placing: { kind: 'lambda', blueprint: true }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const { aim, at, options, blocked } = placementOutcome(game, view, { x: middle(), y: top + 60 });
@@ -140,7 +140,7 @@ test('a Match that opens on a pair case lets that case take a pair as it is, and
   const pair: Placement = { kind: 'const', name: 'Prod.mk' };
   const view = { placing: pair, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
   const middle = { x: arm.x + arm.w / 2, y: arm.y + arm.h / 2 };
-  const check = game.placementCheck(pair, arm.id, middle, { centred: true });
+  const check = game.placementCheck(pair, arm.id, middle, { centerd: true });
   assert.deepEqual([check.refusal, check.grown], [undefined, []], 'the case holds the pair without growing');
   const areas = placementAreas(game, view);
   const fits = (p: { x: number; y: number }) => areas.findLast((a) => inside(a.box, p))?.fits;
