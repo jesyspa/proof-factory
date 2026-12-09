@@ -16,6 +16,8 @@ Campaigns teach logic and programming through factory machines. They are plain J
 
 ## Principles for levels and scenes
 
+Add or change a principle only when the operator agrees with it, and fix a problem in a single level or scene in that level or scene.
+
 ### Teaching
 
 - Motivate each idea: the level that introduces it sets a task in which the idea is what the player needs.

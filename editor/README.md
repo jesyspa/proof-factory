@@ -62,6 +62,22 @@ Drag between an outlet and a socket, or click the two ends in turn. Hover a bloc
 
 See the [repository test instructions](../README.md#tests) to run the unit tests and the shared browser smoke test.
 
+## Principles for the look and interface
+
+Follow these when changing how the board looks or responds to the player.
+
+- Keep the screen spacious and calm: decoration stays muted, what the player works on stands out, and each control sits beside what it affects.
+- Improve the current style step by step, and get a mechanic working before polishing its look.
+- Values flow from top to bottom: a block's inputs are on top and its output below. A blueprint's output is on its right, and a build takes its function from the left. A wire enters its block through a port and runs around other blocks and wires.
+- Ports are the most important part of the board. Draw every port the same way, as an industrial opening in a wall seen from a clear angle.
+- The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
+- Zooming out removes detail smoothly: at a middle zoom a machine shows its input and output types, and further out only its output.
+- A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards.
+- Use colour sparingly: red marks errors, and build and blueprint each pair a colour with a second cue. Text is smooth, readable and consistent in size.
+- A dragged part follows the pointer and shows any conflict while it moves. When a dialog blocks the board, the screen shows that it does.
+- Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
+- Keep geometry (`canvas/geometry.ts`, `canvas/scene.ts`) apart from the art style (`canvas/render.ts`, `canvas/theme.ts`), so that a restyle leaves positions and routes alone.
+
 ## Elaboration
 
 Every unknown is a metavariable of one store, and every equation a constraint that waits until it can be decided. Work that needs a type first is a task that waits the same way: a Build waits for its function's type, a Match for its scrutinee's family, an arm of an indexed family for the scrutinee's indices (its refinement, `core/terms.ts::refinement`). A Build's or Match's value is a metavariable the task defines when it runs.
