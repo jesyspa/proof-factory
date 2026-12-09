@@ -1,6 +1,6 @@
 {
   "id": "ClassicalLogic",
-  "title": "Holds or not",
+  "title": "Classical logic",
   "intro": "A claim holds or it fails. The “holds or not” block hands on one of the two without saying which, and a Match on it has an arm for each.",
   "needs": ["Reasons", "Predicate"],
   "track": "proofs",

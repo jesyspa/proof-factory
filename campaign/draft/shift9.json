@@ -1,6 +1,6 @@
 {
   "id": "Inductive",
-  "title": "Proofs about lists and trees",
+  "title": "Induction on lists and trees",
   "intro": "Proofs about the lists and trees you built.",
   "needs": ["Lists", "Naturals"],
   "track": "proofs",

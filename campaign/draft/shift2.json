@@ -1,6 +1,6 @@
 {
   "id": "Choices",
-  "title": "Flags and choices",
+  "title": "Sums",
   "intro": "A flag is an item that is `true` or `false`, and a choice holds one of two things. A choice can also hold a number or nothing.",
   "needs": ["Machines"],
   "layers": false,

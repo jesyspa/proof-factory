@@ -22,7 +22,7 @@
   "outline": [
     {
       "id": "Machines",
-      "title": "Jobs on numbers",
+      "title": "Functions",
       "needs": [],
       "levels": [
         { "id": "plus_one", "title": "Add one" },
@@ -52,7 +52,7 @@
     },
     {
       "id": "Products",
-      "title": "Items with compartments",
+      "title": "Products",
       "needs": [
         "Machines"
       ],
@@ -79,7 +79,7 @@
     },
     {
       "id": "Choices",
-      "title": "Flags and choices",
+      "title": "Sums",
       "needs": [
         "Machines"
       ],
@@ -99,7 +99,7 @@
     },
     {
       "id": "Recursion",
-      "title": "Counting and repeating",
+      "title": "Natural numbers and recursion",
       "needs": [
         "Choices"
       ],
@@ -120,7 +120,7 @@
     },
     {
       "id": "Stamps",
-      "title": "What the types are",
+      "title": "Polymorphism",
       "needs": [
         "Machines",
         "Products",
@@ -145,7 +145,7 @@
     },
     {
       "id": "Operators",
-      "title": "Items that may be empty",
+      "title": "Type operators",
       "needs": [
         "Choices",
         "Stamps"
@@ -183,7 +183,7 @@
     },
     {
       "id": "Chains",
-      "title": "Steps in a row",
+      "title": "Functors and monads",
       "needs": [
         "Products",
         "Operators",
@@ -211,7 +211,7 @@
     },
     {
       "id": "Reasons",
-      "title": "Reasons",
+      "title": "Propositional logic",
       "needs": [
         "Machines",
         "Products",
@@ -255,7 +255,7 @@
     },
     {
       "id": "Predicate",
-      "title": "Claims about values",
+      "title": "Predicate logic",
       "needs": [
         "Stamps",
         "Reasons"
@@ -282,7 +282,7 @@
     },
     {
       "id": "ClassicalLogic",
-      "title": "Holds or not",
+      "title": "Classical logic",
       "needs": [
         "Reasons",
         "Predicate"
@@ -302,7 +302,7 @@
     },
     {
       "id": "Equality",
-      "title": "Equal values",
+      "title": "Equality",
       "needs": [
         "Predicate"
       ],
@@ -325,7 +325,7 @@
     },
     {
       "id": "Cases",
-      "title": "Working things out",
+      "title": "Computation and cases",
       "needs": [
         "Machines",
         "Products",
@@ -344,7 +344,7 @@
     },
     {
       "id": "Naturals",
-      "title": "Equal numbers",
+      "title": "Induction on numbers",
       "needs": [
         "Recursion",
         "Cases"
@@ -367,7 +367,7 @@
     },
     {
       "id": "Inductive",
-      "title": "Proofs about lists and trees",
+      "title": "Induction on lists and trees",
       "needs": [
         "Lists",
         "Naturals"
@@ -387,7 +387,7 @@
     },
     {
       "id": "Rules",
-      "title": "Claims made from rules",
+      "title": "Inductive predicates",
       "needs": [
         "Predicate",
         "Naturals"
@@ -406,7 +406,7 @@
     },
     {
       "id": "Indexed",
-      "title": "Data whose type records a value",
+      "title": "Indexed data",
       "needs": [
         "Lists",
         "Naturals",

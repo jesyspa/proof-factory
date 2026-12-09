@@ -1,6 +1,6 @@
 {
   "id": "Products",
-  "title": "Items with compartments",
+  "title": "Products",
   "intro": "Points and counters are items with named compartments, and a pair is an item with two. A function can take a pair, or take its two inputs one at a time.",
   "needs": ["Machines"],
   "layers": false,

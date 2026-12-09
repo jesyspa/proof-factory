@@ -1,6 +1,6 @@
 {
   "id": "Predicate",
-  "title": "Claims about values",
+  "title": "Predicate logic",
   "intro": "Claims can be about every value, or about some value.",
   "needs": ["Stamps", "Reasons"],
   "track": "proofs",

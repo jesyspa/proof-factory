@@ -1,6 +1,6 @@
 {
   "id": "Operators",
-  "title": "Items that may be empty",
+  "title": "Type operators",
   "intro": "An item of type `Option α` holds one item of type `α`, or nothing.",
   "needs": ["Choices", "Stamps"],
   "layers": false,

@@ -1,6 +1,6 @@
 {
   "id": "Indexed",
-  "title": "Data whose type records a value",
+  "title": "Indexed data",
   "intro": "The type of a row says how many items it holds. A `Vec α 3` holds three items of type `α`, and no other length fits it.",
   "needs": ["Lists", "Naturals", "Rules"],
   "types": [

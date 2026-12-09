@@ -1,6 +1,6 @@
 {
   "id": "Reasons",
-  "title": "Reasons",
+  "title": "Propositional logic",
   "intro": "The items in this shift are reasons that claims hold, and your builds turn reasons into other reasons.",
   "needs": ["Machines", "Products", "Choices"],
   "track": "proofs",

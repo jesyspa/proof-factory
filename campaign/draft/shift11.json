@@ -1,6 +1,6 @@
 {
   "id": "Chains",
-  "title": "Steps in a row",
+  "title": "Functors and monads",
   "intro": "Steps that can fail, steps that give many results and steps that keep a count each run one after another.",
   "needs": ["Products", "Operators", "Lists"],
   "layers": false,

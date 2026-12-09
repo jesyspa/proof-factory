@@ -1,6 +1,6 @@
 {
   "id": "Recursion",
-  "title": "Counting and repeating",
+  "title": "Natural numbers and recursion",
   "intro": "Every number is `0` or one more than a smaller number. A Match opens a number, and a Self block runs your build again on the smaller one.",
   "needs": ["Choices"],
   "layers": false,

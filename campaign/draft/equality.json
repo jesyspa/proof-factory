@@ -1,6 +1,6 @@
 {
   "id": "Equality",
-  "title": "Equal values",
+  "title": "Equality",
   "intro": "An item of type `a = b` is a reason that `a` and `b` are the same value. Equal values can stand in for each other, and a function turns equal inputs into equal outputs.",
   "needs": ["Predicate"],
   "track": "proofs",
