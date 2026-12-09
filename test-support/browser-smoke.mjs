@@ -99,7 +99,7 @@ async function play(page, origin) {
     assert.ok(await mapScroll.evaluate(el => el.scrollLeft) > 0, 'Dragging did not pan the campaign map');
   }
   await button('Back to the level').press('Enter');
-  const proof = await center(board.getByRole('button', { name: 'Outlet, parameter x' }).locator('circle'));
+  const proof = await center(board.getByRole('button', { name: 'Output, parameter x' }).locator('circle'));
   const goal = await center(board.locator('[data-socket$="|result"] circle'));
   await page.mouse.move(...proof);
   await page.mouse.down();
