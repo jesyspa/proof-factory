@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import { readChapter } from '../../../campaign/read.mjs';
+import { Shift } from '../../level.ts';
+import { exampleInputs, wireValues } from '../../values.ts';
+import { drawPicture, inlinePictures, INKS, parsePicture, pictureWords, pieces, RESERVED_TYPES, sameDrawing } from './picture.ts';
+import { portValueTags, valueRoom, valueTag } from './render.ts';
+import { PALETTES } from './theme.ts';
+import type { Ink } from './picture.ts';
+
+const ink: Ink = { ...INKS.dark, outline: '#fff' };
+const draw = (text: string) => drawPicture(parsePicture(text)!, ink);
+
+test('board text reads back as a picture, and as the words of the board', () => {
+  const words = (text: string) => pictureWords(parsePicture(text)!);
+  assert.equal(words('Shape.arrow'), 'arrow');
+  assert.equal(words('Colour.blue'), 'blue');
+  assert.equal(words('Part.paint Colour.blue (Shape.turn Shape.arrow)'), 'paint blue (turn arrow)');
+  assert.equal(words('Part.stack (Part.paint Colour.red Shape.square) (Part.stack (Part.paint Colour.blue Shape.arrow) (Part.paint Colour.yellow Shape.triangle))'),
+    'stack (paint red square) (stack (paint blue arrow) (paint yellow triangle))');
+});
+
+test('only whole values of the three types are pictures', () => {
+  for (const text of ['3', 'x ↦ Part.paint Colour.red x', '(Colour.red, 3)', 'Part.paint Colour.red', 'Part.paint Shape.arrow Colour.red',
+    'Part.stack Shape.arrow Shape.arrow', 'Shape.turn Colour.red', 'Shape.arrow Shape.arrow', 'Shape.cube', 'Shape.turn (Shape.arrow']) {
+    assert.equal(parsePicture(text), undefined, text);
+  }
+  // A function keeps its constants as words, and a pair holding a part stays text.
+  assert.equal(inlinePictures('x ↦ Part.paint Colour.red x'), 'x ↦ Part.paint Colour.red x');
+  assert.equal(pieces('(Colour.red, 3)'), undefined);
+});
+
+test('values that look alike are told apart, and values that differ draw differently', () => {
+  const same = (a: string, b: string) => sameDrawing(parsePicture(a)!, parsePicture(b)!, ink);
+  const turns = (n: number) => Array.from({ length: n }, () => 'Shape.turn (').join('') + 'Shape.arrow' + ')'.repeat(n);
+  assert.ok(same(turns(4), turns(0)));
+  assert.ok(same('Shape.turn Shape.square', 'Shape.square'));
+  for (const n of [1, 2, 3]) assert.ok(!same(turns(n), turns(0)));
+  assert.ok(!same('Part.paint Colour.red Shape.arrow', 'Part.paint Colour.blue Shape.arrow'));
+  assert.ok(!same('Part.paint Colour.red Shape.arrow', 'Shape.arrow'));
+  assert.ok(!same('Colour.red', 'Part.paint Colour.red Shape.square'));
+  const [a, b, c] = ['Part.paint Colour.red Shape.arrow', 'Part.paint Colour.blue Shape.arrow', 'Part.paint Colour.yellow Shape.arrow'];
+  const stack = (x: string, y: string) => `Part.stack (${x}) (${y})`;
+  assert.ok(!same(stack(stack(a, b), c), stack(a, stack(b, c))));
+  assert.ok(!same(stack(a, b), stack(b, a)));
+});
+
+test('a stack is one glyph row per part, and a lone glyph is one row', () => {
+  const one = draw('Part.paint Colour.red Shape.arrow'), two = draw('Part.stack (Part.paint Colour.red Shape.arrow) (Part.paint Colour.red Shape.arrow)');
+  assert.equal(one.h, 18);
+  assert.equal(two.h, 2 * 18 + 2);
+  assert.ok(draw('Colour.blue').svg.includes(ink.blue) && !draw('Colour.blue').svg.includes(ink.red));
+});
+
+test('a value tag holds the picture, titled with its words, and grows with a stack', () => {
+  const wire = { wire: { id: 'w', from: { node: 'n', port: { kind: 'out' } } }, path: [{ x: 0, y: 50 }, { x: 400, y: 50 }], info: { carries: 'data' } };
+  const scene = { range: { lower: 0, upper: 0 }, nodes: [], wires: [wire] } as unknown as Parameters<typeof valueTag>[1];
+  const tag = (value: string) => {
+    const room = valueRoom(scene);
+    const markup = valueTag(wire as never, scene, value, PALETTES.dark, room);
+    return { markup, box: room.tags[0] };
+  };
+  const one = tag('Part.paint Colour.red (Shape.turn Shape.arrow)'), plain = tag('8');
+  assert.match(one.markup, /<title>paint red \(turn arrow\)<\/title>/);
+  assert.match(one.markup, /rotate\(90 8 8\)/);
+  assert.equal(one.box.h, 20);
+  const parts = tag('Part.stack (Part.paint Colour.red Shape.arrow) (Part.paint Colour.blue Shape.arrow)');
+  assert.ok(parts.box.h > one.box.h);
+  assert.equal(plain.box.h, 20);
+  assert.ok(!plain.markup.includes('<title>'));
+  // The row of a function's output: pictures joined by text.
+  const row = tag('Colour.blue, Shape.arrow → Part.paint Colour.blue Shape.arrow');
+  assert.match(row.markup, /<title>blue, arrow → paint blue arrow<\/title>/);
+  assert.ok(row.box.w > one.box.w);
+  // An input's tag takes the same picture.
+  const plug = { key: 'x', outlet: { kind: 'port' }, at: { x: 100, y: 20 }, layer: 0 };
+  const inputs = { range: { lower: 0, upper: 0 }, nodes: [{ id: 'n', kind: 'machine', plugs: [plug] }], wires: [] } as unknown as Parameters<typeof portValueTags>[0];
+  assert.match(portValueTags(inputs, new Map([['n|x', 'Shape.arrow']]), PALETTES.light, valueRoom(inputs)), /<title>arrow<\/title>/);
+});
+
+const shift = new Shift(readChapter('fixtures/pictures.json'));
+
+test('a level of painted parts carries pictures on its wires and in its examples', () => {
+  shift.validate();
+  const statement = shift.level(0).statement;
+  const { machine, result } = shift.sceneBoard(0, { statement, term: 'Part.paint c (Shape.turn s)' });
+  const [example] = shift.level(0).values!;
+  const values = [...wireValues(machine, result.machines.at(-1)!, result.core, exampleInputs(shift, 0, statement, example)).values()];
+  assert.deepEqual(values.sort(), ['Colour.blue', 'Part.paint Colour.blue (Shape.turn Shape.arrow)', 'Shape.arrow', 'Shape.turn Shape.arrow']);
+  assert.ok(values.every((v) => parsePicture(v)));
+  const scene = shift.sceneBoard(0, { statement, term: 'Part.paint c (Shape.turn s)', values: { c: 'Colour.red', s: 'Shape.arrow' } });
+  assert.ok(scene.machine);
+  const html = inlinePictures(`c = ${values[0]}, s = ${values[1]}`);
+  assert.equal(html.match(/<svg /g)!.length, 2);
+  assert.ok(html.includes('<title>'));
+});
+
+test('only the pictures\' own shift declares the types they are keyed by', () => {
+  const dirs = ['campaign', 'campaign/draft'];
+  for (const dir of dirs) for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+    const chapter = JSON.parse(readFileSync(`${dir}/${file}`, 'utf8'));
+    for (const type of chapter.types ?? []) {
+      if (!(type.name in RESERVED_TYPES)) continue;
+      assert.deepEqual(Object.keys(type.constructors ?? {}), RESERVED_TYPES[type.name], `${dir}/${file}: ${type.name}`);
+    }
+  }
+  assert.deepEqual(Object.keys(RESERVED_TYPES), ['Shape', 'Colour', 'Part']);
+});

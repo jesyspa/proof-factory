@@ -3,6 +3,7 @@
 import { exampleInputs, exampleLabel, hasTypeInput, toolInputs, wireValues } from '../../values.ts';
 import type { Ctx } from '../view.ts';
 import { esc } from '../canvas/render.ts';
+import { inlinePictures } from '../canvas/picture.ts';
 
 export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
   let job = '', chosen = 0;
@@ -28,7 +29,7 @@ export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
         const examples = hasTypeInput(game.shift, game.i, statement) ? [] : values ?? [];
         const rows = examples.map((row) => exampleLabel(game.shift, game.i, statement, row, game.result.core));
         host.hidden = !rows.some((row) => row);
-        host.innerHTML = '<span class="examples-label">Example input on wires</span>' + rows.map((row, k) => `<button type="button" data-example="${k}">${esc(row)}</button>`).join('');
+        host.innerHTML = '<span class="examples-label">Example input on wires</span>' + rows.map((row, k) => `<button type="button" data-example="${k}" title="${esc(row)}">${inlinePictures(row)}</button>`).join('');
         mark();
       }
       const { i, result, machine, shift } = game;

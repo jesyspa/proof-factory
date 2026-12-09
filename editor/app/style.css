@@ -520,3 +520,8 @@ ol.jobs .tick { color: var(--good); font-weight: 400; }
 #level-intro h2 { margin: 0; font-size: var(--fs-xl); }
 #level-intro p { margin: 8px 0 0; font-size: var(--fs-l); }
 #level-intro .eyebrow-label { font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .06em; color: var(--quiet); margin: 12px 0 0; }
+
+/* Pictures of shapes, colours and painted parts: the outline follows the text colour. */
+:root { --paint-metal: #a9b0ad; --paint-red: #d64a3a; --paint-blue: #2a4f9e; --paint-yellow: #f2d33a; }
+:root[data-theme="dark"] { --paint-metal: #8e9893; --paint-red: #e5604f; --paint-blue: #3f66c4; --paint-yellow: #f5dc5c; }
+svg.picture { vertical-align: middle; overflow: visible; }

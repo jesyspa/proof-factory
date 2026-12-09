@@ -14,6 +14,9 @@ import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
 import { compactTagText } from './tag-text.ts';
 type Inset = NonNullable<ReturnType<typeof signatureInset>>;
+import { drawPicture, INKS, pieces, valueWords } from './picture.ts';
+import type { Ink, Piece } from './picture.ts';
+import { PALETTES } from './theme.ts';
 import type { Palette } from './theme.ts';
 import { JOG, wireWidth } from './routing.ts';
 import { partShade, shadeOf, wireShade } from './visible.ts';
@@ -679,8 +682,24 @@ function clearSpot(boxes: readonly { box: Rect; at: Pt }[], room: ReturnType<typ
 }
 
 // A tag centred on `p`, then beside it to either side.
-const around = (p: Pt, w: number) => [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [0, VALUE_H / 2 + 6], [0, -VALUE_H / 2 - 6]]
-  .map(([dx, dy]) => ({ box: { x: p.x + dx - w / 2, y: p.y + dy - VALUE_H / 2, w, h: VALUE_H }, at: p }));
+const around = (p: Pt, { w, h }: ValueLook) => [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [0, h / 2 + 6], [0, -h / 2 - 6]]
+  .map(([dx, dy]) => ({ box: { x: p.x + dx - w / 2, y: p.y + dy - h / 2, w, h }, at: p }));
+
+const inkOf = (P: Palette): Ink => ({ ...(P.page === PALETTES.light.page ? INKS.light : INKS.dark), outline: P.text });
+
+// What a value tag holds and how much room it takes: its text, or its pictures
+// with the text that joins them. A tag is as tall as its tallest picture.
+interface ValueLook { w: number; h: number; value: string; parts?: { piece: Piece; w: number; h: number; svg: string }[] }
+function lookOf(value: string, P: Palette): ValueLook {
+  const found = pieces(value);
+  if (!found) return { w: Math.min(180, textW(value, 13) + 12), h: VALUE_H, value };
+  const ink = inkOf(P);
+  const parts = found.map((piece) => {
+    if ('text' in piece) return { piece, w: textW(piece.text, 13), h: 0, svg: '' };
+    return { piece, ...drawPicture(piece.picture, ink) };
+  });
+  return { w: Math.max(28, 12 + parts.reduce((sum, p) => sum + p.w, 0)), h: Math.max(VALUE_H, 2 + Math.max(...parts.map((p) => p.h))), value, parts };
+}
 
 // What a wire carries, written on a tag over its middle, or beside it where
 // something stands there. A wire with no clear place goes without.
@@ -689,14 +708,14 @@ export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, r
   // Wires from one outlet that share a run are one value there, tagged once.
   const source = sourceOf(w);
   if (room.marks.some(m => m.source === source && onPath(w.path, m.at))) return '';
-  const width = Math.min(180, textW(value, 13) + 12);
-  const places = SPOTS.map(t => around(along(w.path, t), width));
+  const look = lookOf(value, P);
+  const places = SPOTS.map(t => around(along(w.path, t), look));
   // Anywhere over the wire is better than anywhere beside it.
   const spot = clearSpot([...places.map(p => p[0]), ...places.flatMap(p => p.slice(1))], room, source);
   if (!spot) return '';
   room.tags.push(spot.box);
   room.marks.push({ source, at: spot.at });
-  return valueBox(w.wire.id, spot.box, value, wireColor(P, w), P);
+  return valueBox(w.wire.id, spot.box, look, wireColor(P, w), P);
 }
 
 // What an input holds while no wire leaves it, on a tag under its plug, or else
@@ -705,20 +724,33 @@ export function portValueTags(scene: Scene, values: ReadonlyMap<string, string>,
   return scene.nodes.flatMap(v => v.plugs.map(q => {
     const key = `${v.id}|${q.key}`, value = q.outlet && values.get(key);
     if (value === undefined || shadeOf(scene.range, q.layer)) return '';
-    const width = Math.min(180, textW(value, 13) + 12);
-    const places = around({ x: q.at.x, y: q.at.y + 8 + VALUE_H / 2 }, width);
+    const look = lookOf(value, P), { w: width, h } = look;
+    const places = around({ x: q.at.x, y: q.at.y + 8 + h / 2 }, look);
     if (q.pill) for (const x of [q.pill.x + q.pill.w + 6, q.pill.x - 6 - width])
-      places.push({ box: { x, y: q.pill.y + (q.pill.h - VALUE_H) / 2, w: width, h: VALUE_H }, at: q.at });
+      places.push({ box: { x, y: q.pill.y + (q.pill.h - h) / 2, w: width, h }, at: q.at });
     const spot = clearSpot(places.filter(({ box }) => !room.runs.some(r => covered(box, r.box) > 0)), room, key);
     if (!spot) return '';
     room.tags.push(spot.box);
-    return valueBox(key, spot.box, value, P.edge, P);
+    return valueBox(key, spot.box, look, P.edge, P);
   })).join('');
 }
 
-const valueBox = (key: string, box: Rect, value: string, stroke: string, P: Palette) => `<g data-value="${esc(key)}">` +
-  rect(box, `rx="10" fill="${P.page}" stroke="${stroke}" stroke-width="2"`) +
-  label(value, box.x + box.w / 2, box.y + 10, box.w - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
+function valueBox(key: string, box: Rect, look: ValueLook, stroke: string, P: Palette) {
+  const frame = rect(box, `rx="10" fill="${P.page}" stroke="${stroke}" stroke-width="2"`);
+  if (!look.parts) {
+    return `<g data-value="${esc(key)}">${frame}` +
+      label(look.value, box.x + box.w / 2, box.y + 10, box.w - 6, { size: 13, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
+  }
+  let x = box.x + (box.w - look.parts.reduce((sum, p) => sum + p.w, 0)) / 2;
+  const row = look.parts.map(({ piece, w, h, svg }) => {
+    const at = x;
+    x += w;
+    return 'text' in piece ? label(piece.text, at + w / 2, box.y + box.h / 2, w, { size: 13, fill: P.text, anchor: 'middle', weight: 750 })
+      : `<g transform="translate(${at} ${box.y + (box.h - h) / 2})">${svg}</g>`;
+  }).join('');
+  const said = esc(valueWords(look.parts.map((p) => p.piece)));
+  return `<g data-value="${esc(key)}" role="img" aria-label="${said}"><title>${said}</title>${frame}${row}</g>`;
+}
 
 // The scene in world coordinates. The scale picks the detail drawn; see `detailKey`.
 export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
