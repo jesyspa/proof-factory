@@ -375,15 +375,16 @@ dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto
 .scene-board { width: 100%; height: 100%; user-select: none; }
 .scene-board .scene-dim { opacity: .2; }
 /* Each rule rests at the end of its animation, which is all reduced motion shows. */
-/* A crate shows only on its way: one left standing reads as a block on the wire. */
-.scene-crate { offset-rotate: 0deg; opacity: 0; animation: scene-travel var(--run) ease-in-out var(--delay), scene-show var(--run) var(--delay); pointer-events: none; }
+/* A wire lights only in its step, then goes back to rest. */
+.scene-lit { opacity: 0; animation: scene-flash var(--run) ease-in-out var(--delay); pointer-events: none; }
+.scene-value { transform-box: fill-box; transform-origin: center; animation: scene-pop var(--run) var(--delay) both; pointer-events: none; }
 .scene-arrived, .scene-seal { animation: scene-appear var(--run) var(--delay) both; pointer-events: none; }
 .scene-board .scene-fold { opacity: 0; animation: scene-vanish .8s .9s both; }
-@keyframes scene-travel { from { offset-distance: 0%; } }
-@keyframes scene-show { from, to { opacity: 1; } }
+@keyframes scene-flash { 20%, 70% { opacity: .9; } }
+@keyframes scene-pop { 0% { opacity: 0; transform: scale(.6); } 40% { transform: scale(1.35); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes scene-appear { from { opacity: 0; } to { opacity: 1; } }
 @keyframes scene-vanish { from { opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .scene-crate, .scene-arrived, .scene-seal, .scene-board .scene-fold { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .scene-lit, .scene-value, .scene-arrived, .scene-seal, .scene-board .scene-fold { animation: none; } .scene-lit { display: none; } }
 .scene-card { text-align: center; }
 .scene-stage.titled:has(> svg) { grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
 .titled:has(> svg) h2 { margin-top: 2px; font-size: 28px; }

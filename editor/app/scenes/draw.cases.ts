@@ -47,18 +47,18 @@ const statement = '(p q : Prop) (hp : p) (h : p → q) : q';
 const shift = new Shift(readChapter('fixtures/scenes.json'));
 const draw = (board: Parameters<typeof drawBoard>[2]) => drawBoard(shift, 0, board, PALETTES.dark);
 const points = (d: string) => [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [+x, +y]);
-const crates = (animation: string) => [...animation.matchAll(/class="scene-crate" style="offset-path:path\('([^']*)'\);--delay:([\d.]+)s/g)]
+const steps = (animation: string) => [...animation.matchAll(/class="scene-lit" d="([^"]*)"[^>]*style="--delay:([\d.]+)s/g)]
   .map(([, d, delay]) => ({ d, delay: +delay }));
-// The crate that ends lowest is the one that reaches the output.
-const delivery = (run: ReturnType<typeof crates>) => run.reduce((a, b) => points(b.d).at(-1)![1] > points(a.d).at(-1)![1] ? b : a);
+// The step that ends lowest is the one that reaches the output.
+const delivery = (run: ReturnType<typeof steps>) => run.reduce((a, b) => points(b.d).at(-1)![1] > points(a.d).at(-1)![1] ? b : a);
 
-test('deliver and run send crates along the wires, a block after what feeds it', () => {
+test('deliver and run light the wires the wires, a block after what feeds it', () => {
   const delivered = draw({ statement, term: 'hp', play: 'deliver' });
-  assert.equal(crates(delivered.animation).length, 1);
-  assert.ok(delivered.markup.includes(`<path d="${crates(delivered.animation)[0].d}"`), 'the crate follows a drawn wire');
+  assert.equal(steps(delivered.animation).length, 1);
+  assert.ok(delivered.markup.includes(`<path d="${steps(delivered.animation)[0].d}"`), 'the step follows a drawn wire');
   assert.match(delivered.animation, /class="scene-arrived"/);
 
-  const run = crates(draw({ statement, term: 'h hp', play: 'run' }).animation);
+  const run = steps(draw({ statement, term: 'h hp', play: 'run' }).animation);
   const out = delivery(run), into = run.filter((c) => c !== out);
   assert.equal(into.length, 2);
   assert.ok(into.every((c) => c.delay < out.delay));
@@ -68,10 +68,10 @@ test('deliver and run send crates along the wires, a block after what feeds it',
 
 test('a run through a Match goes by the arm the example takes, Self before the output', () => {
   const nats = { statement: '(n : Nat) : Nat', term: 'match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ k' };
-  const run = crates(draw({ ...nats, play: 'run', values: { n: '3' } }).animation);
+  const run = steps(draw({ ...nats, play: 'run', values: { n: '3' } }).animation);
   // Into the Match, into +1, out of it, out of the Match: nothing in the 0 arm.
   assert.equal(run.length, 4);
-  assert.equal(crates(draw({ ...nats, play: 'run' }).animation).length, 5);
+  assert.equal(steps(draw({ ...nats, play: 'run' }).animation).length, 5);
   const delays = run.map((c) => c.delay).sort((a, b) => a - b);
   assert.equal(new Set(delays).size, 4);
   assert.equal(delivery(run).delay, delays[3]);
