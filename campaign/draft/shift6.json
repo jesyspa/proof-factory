@@ -102,6 +102,7 @@
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
+      "showNames": ["n", "x"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
       "outro": "Your build joins the Blocks panel as “repeat”. With 2 on `n` it does what `twice` does, and `n` can ask for any number of uses.",

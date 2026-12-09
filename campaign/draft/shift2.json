@@ -118,7 +118,7 @@
       "solution": "fun n => m + n",
       "values": [{ "m": "3" }],
       "toolValues": ["4"],
-      "outro": "The wire to the output shows the tool at work: “4 → 7” means it turns 4 into 7. Each `m` makes a different tool: 3 makes one that adds 3, and 0 makes one that changes nothing."
+      "outro": "The wire to the output shows the tool at work: “4 → 7” means it turns 4 into 7. Each number makes a different tool: 3 makes one that adds 3, and 0 makes one that changes nothing."
     },
     {
       "id": "feed_both",
@@ -182,6 +182,7 @@
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["self"],
       "noInfer": ["Self 0", "Self 1"],
+      "showNames": ["m", "n"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ (add _ k)",
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
       "values": [{ "m": "3", "n": "2" }],
@@ -208,6 +209,7 @@
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
+      "showNames": ["m", "n"],
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => mul m k + m",
       "values": [{ "m": "3", "n": "2" }],
       "outro": "Each step down to 0 adds one more `m`, so `n` steps add up to `m` times `n`."

@@ -1,6 +1,7 @@
 // What each wire and Match arm input of a board carries for one choice of the machine's inputs.
 // No DOM here.
 import { evaluate } from '../campaign/behavior.mjs';
+import { shownNames } from '../campaign/names.mjs';
 import type { Core } from '../core/checker.ts';
 import { floorConstant, numeral } from '../core/notation.ts';
 import { show, coreHooks } from '../core/show.ts';
@@ -45,8 +46,9 @@ function earlierJobs(term: Term, earlier: (name: string) => boolean): Term {
 // An example as the board writes it, for picking it.
 export function exampleLabel(shift: Shift, i: number, statement: string, example: Example, core: Core): string {
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
+  const shown = shownNames(statement, shift.level(i).showNames);
   return [...exampleInputs(shift, i, statement, example)]
-    .map(([name, term]) => `${name} = ${show(term, hooks)}`).join(', ');
+    .map(([name, term]) => `${shown.has(name) ? `${name} = ` : ''}${show(term, hooks)}`).join(', ');
 }
 
 // The job's examples with what each should give, where that is data.

@@ -36,7 +36,7 @@ export function move(chapter: Chapter, from: Row, to: Row): string | null {
   return null;
 }
 
-const order = ['id', 'title', 'star', 'hideBlocks', 'intro', 'kind', 'statement', 'allows', 'noInfer', 'highlights', 'startingBlocks', 'start', 'solution', 'values', 'toolValues', 'outro', 'leanNote'];
+const order = ['id', 'title', 'star', 'hideBlocks', 'intro', 'kind', 'statement', 'allows', 'noInfer', 'showNames', 'nameNote', 'highlights', 'startingBlocks', 'start', 'solution', 'values', 'toolValues', 'outro', 'leanNote'];
 
 // A list with `name` added, or removed if it has it; undefined when left empty.
 export function toggled(names: string[] = [], name: string) {

@@ -143,7 +143,7 @@ const features = ['build', 'lambda', 'blueprint', 'match', 'self', 'pi', 'numera
 function jobForm(chapter: Chapter, job: Level): Node[] {
   const optional = (key: 'intro' | 'outro' | 'leanNote', name: string) =>
     input(name, job[key] ?? '', (v) => setField(job, key, v.trim() ? v : undefined), { long: true, key });
-  const names = (key: 'noInfer' | 'highlights') =>
+  const names = (key: 'noInfer' | 'highlights' | 'showNames') =>
     input(key, (job[key] ?? []).join(', '), (v) => {
       // A noInfer entry is a block and an index, so only commas separate them.
       const list = key === 'noInfer' ? v.split(',').map((s) => s.trim()).filter(Boolean) : words(v);
@@ -169,7 +169,8 @@ function jobForm(chapter: Chapter, job: Level): Node[] {
     field('kind', el('span', { className: 'checks' },
       ...(['theorem', 'def'] as const).map((kind) => toggle(kind, 'radio', job.kind === kind, () => { job.kind = kind; })),
       toggle('star', 'checkbox', !!job.star, (v) => setField(job, 'star', v || undefined)),
-      toggle('hide blocks', 'checkbox', !!job.hideBlocks, (v) => setField(job, 'hideBlocks', v || undefined))), 'kind'),
+      toggle('hide blocks', 'checkbox', !!job.hideBlocks, (v) => setField(job, 'hideBlocks', v || undefined)),
+      toggle('name note', 'checkbox', !!job.nameNote, (v) => setField(job, 'nameNote', v || undefined))), 'kind'),
     input('statement', job.statement, (v) => { job.statement = v; }, { long: true, mono: true }),
     field('allows', el('span', { className: 'checks' },
       ...features.map((name) => toggle(name, 'checkbox', !!job.allows[name], (v) => { job.allows[name] = v; }))), 'allows'),
@@ -180,6 +181,7 @@ function jobForm(chapter: Chapter, job: Level): Node[] {
     optional('outro', 'outro'),
     optional('leanNote', 'lean note'),
     names('noInfer'),
+    names('showNames'),
     names('highlights'),
     ...(job.startingBlocks ? [field('blocks', el('span', {}, `${job.startingBlocks.length} starting blocks`))] : []),
     field('board', el('span', {}, action('Edit starting board', () => { boardOf = job; renderForm(); }))),

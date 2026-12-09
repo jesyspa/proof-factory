@@ -91,6 +91,12 @@ export class Shift extends ChapterJobs {
     }
   }
 
+  // The inputs whose names job i's board shows, by job: its own declaration
+  // and those of the earlier jobs whose blocks it can use.
+  declaredNames(i: number): Map<string, readonly string[]> {
+    return new Map(this.defs.slice(0, i + 1).flatMap(({ name }, j) => this.level(j).showNames ? [[name, this.level(j).showNames!] as const] : []));
+  }
+
   prepare(i: number) {
     if (i < this.length) this.check(i, this.machine(i));
   }

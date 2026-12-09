@@ -61,7 +61,7 @@
     {
       "id": "step_twice",
       "title": "Use a step that can fail, twice",
-      "intro": "`step` turns a number into an `Option Nat`, which is empty when the step fails.",
+      "intro": "The step turns a number into an `Option Nat`, which is empty when the step fails.",
       "kind": "def",
       "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },

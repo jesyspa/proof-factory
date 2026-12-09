@@ -88,7 +88,7 @@
       "noInfer": ["Self 3"],
       "start": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => _",
       "solution": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => Even.step _ (even_add m k hm h')",
-      "outro": "Every “two more” inside `hn` ends up on top of `hm`.",
+      "outro": "Every “two more” inside the second proof ends up on top of the first.",
       "leanNote": "Running Self on the smaller proof is induction on how `n` was shown even."
     },
     {

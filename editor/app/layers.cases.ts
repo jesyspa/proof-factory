@@ -183,7 +183,7 @@ test('an input never reads as the name of a binding above it', () => {
   const game = deferredGame([shift]);
   game.open(0, shift.index.get('first_delivery')!, true);
   const inputs = game.scene.full!.nodes[0].plugs.filter(q => q.outlet?.kind === 'port');
-  assert.deepEqual(inputs.map(q => [q.layer, q.text]).toSorted(), [[0, 'hp : p'], [1, 'p : Prop']]);
+  assert.deepEqual(inputs.map(q => [q.layer, q.text]).toSorted(), [[0, 'p'], [1, 'p : Prop']]);
 });
 
 test('a shift without layers shows its floor alone', () => {

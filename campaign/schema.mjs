@@ -38,7 +38,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  * @typedef {{
  *   id: string, title: string, intro?: string, outro?: string, leanNote?: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string,
- *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, values?: Record<string, string>[], toolValues?: string[], highlights?: string[], spelledOut?: boolean, hideBlocks?: boolean,
+ *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, values?: Record<string, string>[], toolValues?: string[], highlights?: string[], spelledOut?: boolean, hideBlocks?: boolean, showNames?: string[], nameNote?: boolean,
  * }} Level
  */
 const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
@@ -264,7 +264,7 @@ function parseExample(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values, toolValues, spelledOut, hideBlocks } = object(value, at);
+  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values, toolValues, spelledOut, hideBlocks, showNames, nameNote } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   if (values !== undefined && kind !== 'def') invalid(`${at}.values`, 'only a def job has examples');
@@ -290,6 +290,8 @@ function parseLevel(value, at) {
     ...(examples === undefined ? {} : { values: examples }),
     ...(toolValues === undefined ? {} : { toolValues: list(toolValues, `${at}.toolValues`, text) }),
     ...(spelledOut === undefined ? {} : { spelledOut: bool(spelledOut, `${at}.spelledOut`) }),
+    ...(showNames === undefined ? {} : { showNames: list(showNames, `${at}.showNames`, text) }),
+    ...(nameNote === undefined ? {} : { nameNote: bool(nameNote, `${at}.nameNote`) }),
     ...(hideBlocks === undefined ? {} : { hideBlocks: bool(hideBlocks, `${at}.hideBlocks`) }),
   };
 }

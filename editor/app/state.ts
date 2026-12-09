@@ -283,7 +283,7 @@ export class Game {
     const faults = layerFaults(machine, layers, !!verdict.definition);
     // An unfilled input that is not shown is not the player's to wire.
     const diagnostics = [...problems, ...faults].filter(e => !(this.flat && isGapError(e) && e.at.kind === 'socket' && portLayer(layers, e.at.node, e.at.socket) > 0));
-    const parts = readParts(machine, analysis, result.core, diagnostics, layers, this.flat, this.zoneNames);
+    const parts = readParts(machine, analysis, result.core, diagnostics, layers, this.flat, this.zoneNames, this.shift.declaredNames(this.i));
     const ctx = context(parts, presentation, machine.wires);
     const root = rootOf(machine)!.id;
     if (!layoutReady) settle(ctx, root, this.placed, freshFloor);
@@ -592,7 +592,7 @@ export class Game {
       else {
         const { copy: { machine, presentation }, result, layers } = checked;
         const { analysis } = result.machines.at(-1)!;
-        const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat, this.zoneNames), presentation, machine.wires);
+        const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat, this.zoneNames, this.shift.declaredNames(this.i)), presentation, machine.wires);
         this.placementProbe.layout = { ctx, ...part, root: rootOf(machine)!.id };
       }
     }
@@ -857,7 +857,7 @@ export class Game {
     if (typeof checked === 'string' || !id) return {};
     const { copy: { machine, presentation }, result, layers } = checked;
     const { analysis } = result.machines.at(-1)!;
-    const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat, this.zoneNames), presentation, machine.wires);
+    const ctx = context(readParts(machine, analysis, result.core, [], layers, this.flat, this.zoneNames, this.shift.declaredNames(this.i)), presentation, machine.wires);
     const aim = this.previewBox(ctx, rootOf(machine)!.id, id, placed);
     const box = aim.box!, out = plugOf(this.fullScene.byId.get(rootOf(machine)!.id), 'socket', portKey({ kind: 'result' }));
     if (out?.pill) {

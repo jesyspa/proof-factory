@@ -4,7 +4,9 @@
 import { implicitInfo } from '../core/lean.ts';
 import { boardWords } from '../core/notation.ts';
 import { leanCore } from '../core/prelude.ts';
+import { behaviorGoal } from './behavior-goals.mjs';
 import { declareTypes } from './elaborate.mjs';
+import { hiddenMentions } from './names.mjs';
 import { floorOf, parseSolution, requirements } from './solution.mjs';
 
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
@@ -31,8 +33,8 @@ const squash = (text) => text.replace(/\s+/g, ' ').trim();
 const contains = (text, term) => squash(text).split(squash(term)).some((before, i, parts) =>
   i > 0 && !/[\w']$/.test(parts[i - 1]) && !/^[\w']/.test(before));
 
-/** Writing rules for player text. `vocabulary` is off for the archived campaign. @param {Chapter} chapter @returns {Problem[]} */
-export function writingProblems(chapter, { vocabulary = true } = {}) {
+/** Writing rules for player text. `vocabulary` is off for the archived campaign; `names` is on for the main campaign's own shifts. @param {Chapter} chapter @returns {Problem[]} */
+export function writingProblems(chapter, { vocabulary = true, names = false } = {}) {
   /** @type {Problem[]} */
   const found = [];
   /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
@@ -56,6 +58,15 @@ export function writingProblems(chapter, { vocabulary = true } = {}) {
       const sentences = text.match(/[.!?](\s|$)/g)?.length ?? 0;
       if (sentences < 1 || sentences > most) found.push({ job: job.id, field, message: `has ${sentences} sentences, not 1 to ${most}` });
       plain({ job: job.id, field }, text);
+    }
+    // Text names an input only where the board shows the name.
+    if (names) {
+      const goal = behaviorGoal(chapter.id, job.id);
+      for (const [field, text] of /** @type {const} */ ([['goal', goal], ['intro', job.intro?.match(/`[^`]*`/g)?.join(' ')], ['outro', job.outro?.match(/`[^`]*`/g)?.join(' ')]])) {
+        for (const name of text ? hiddenMentions(job.statement, job.showNames, text) : []) {
+          found.push({ job: job.id, field, message: `names the input ${name}, which the board does not show` });
+        }
+      }
     }
     // The note is readable before the job is solved.
     if (job.leanNote && contains(job.leanNote, job.solution)) found.push({ job: job.id, field: 'leanNote', message: 'contains the solution' });

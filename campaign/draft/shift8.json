@@ -9,6 +9,7 @@
       "kind": "def",
       "statement": "(m n : Nat) : List Nat",
       "allows": { "constants": ["List.nil", "List.cons"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "showNames": ["m", "n"],
       "highlights": ["List.nil", "List.cons"],
       "start": "List.cons m _",
       "solution": "List.cons m (List.cons n List.nil)",
@@ -35,6 +36,7 @@
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "showNames": ["xs", "ys"],
       "start": "match xs with\n  | List.nil => _\n  | List.cons h t => List.cons h (append α _ _)",
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons h t => List.cons h (append α t ys)",
       "values": [
@@ -55,7 +57,7 @@
         { "α": "Nat", "β": "Nat", "f": "fun x => x + x", "xs": "List.cons 3 (List.cons 1 (List.cons 2 List.nil))" },
         { "α": "Nat", "β": "Nat", "f": "fun x => x + x", "xs": "List.nil" }
       ],
-      "outro": "`f` turns each `α` into a `β`, so what comes out is a `List β`."
+      "outro": "The tool turns each `α` into a `β`, so what comes out is a `List β`."
     },
     {
       "id": "reverse",

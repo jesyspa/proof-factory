@@ -227,8 +227,18 @@ test('an empty list in a scene does not give a job away', () => {
 
 test('player text follows the writing rules', () => {
   const found = [[allChapters.filter((c) => !workshopChapters.includes(c)), true], [workshopChapters, false], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
-    list.flatMap((chapter) => writingProblems(chapter, { vocabulary }).map((problem) => ({ chapter: chapter.id, ...problem }))));
+    list.flatMap((chapter) => writingProblems(chapter, { vocabulary, names: chapters.includes(chapter) }).map((problem) => ({ chapter: chapter.id, ...problem }))));
   assert.deepEqual(found, []);
+});
+
+test('player text names an input only where the board shows it', () => {
+  const chapter = load('draft/numbers.json');
+  const job = chapter.levels.find(({ id }) => id === 'compose');
+  chapter.levels[0].intro = 'Add one to `n`, or `x`.';
+  assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, message }) => `${job} ${message}`),
+    ['plus_one names the input n, which the board does not show']);
+  assert.deepEqual(job.showNames, ['f', 'g']);
+  assert.deepEqual(writingProblems(chapter).filter((p) => p.message.includes('input')), []);
 });
 
 test('player text uses the board word for a constant', () => {

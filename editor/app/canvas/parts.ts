@@ -114,37 +114,43 @@ function appliedLabel(elab: BoardAnalysis, n: Node): string | undefined {
 
 const rank = (s: Socket) => ({ fn: 0, scrutinee: 0, domain: 0, codomain: 1, arg: 2, index: 2, motive: 3 } as Record<string, number>)[s.kind] ?? 4;
 
-// The names a declaration's inputs show: only an input that a later type
-// refers to needs one.
-export function named(type: Term): string[] {
+// The names a declaration's inputs show: an input that a later type refers
+// to, or one its job declares.
+export function named(type: Term, declared: readonly string[] = []): string[] {
   const names: string[] = [];
-  for (; type.tag === 'pi'; type = type.body) names.push(occurs(type.v, type.body) && type.v.hint !== '_' && type.v.hint !== 'unused' ? type.v.hint : '');
+  for (; type.tag === 'pi'; type = type.body) names.push((occurs(type.v, type.body) || declared.includes(type.v.hint)) && type.v.hint !== '_' && type.v.hint !== 'unused' ? type.v.hint : '');
   return names;
 }
 
 const mentioned = (elab: BoardAnalysis, node: NodeId, port: Parameters<typeof samePort>[0]) =>
   elab.mentions.some(m => m.node === node && m.on.some(p => samePort(p, port)));
 
+// The inputs of the player's machine whose names show: those a job declares,
+// and those another input's type or the output's type mentions.
+function shownInputs(machine: Machine, elab: BoardAnalysis, declared: readonly string[]): Set<string> {
+  const root = rootOf(machine);
+  const shown = new Set(declared);
+  if (!root) return shown;
+  const types = [...(elab.outlets.get(root.id) ?? []).filter(o => o.outlet.kind === 'port').flatMap(o => o.type ? [elab.metas.show(o.type)] : []),
+    ...(elab.sockets.get(root.id) ?? []).flatMap(s => s.expected ? [elab.metas.show(s.expected)] : [])];
+  for (const p of root.ports) if (p.name && types.some(t => new RegExp(`(?<![\\w'])${p.name}(?![\\w'])`).test(t))) shown.add(p.name);
+  return shown;
+}
+
 // The sockets a block shows: its fixed ones, and the arguments elaboration
 // found or the constant's type promises.
-function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node): { socket: Socket; label: string }[] {
+function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node, shown: ReadonlySet<string>, declared: readonly string[]): { socket: Socket; label: string }[] {
   const out: { socket: Socket; label: string }[] = [];
   const add = (socket: Socket, label: string) => { if (!out.some((o) => samePort(o.socket, socket))) out.push({ socket, label }); };
   if (n.kind === 'const') {
     let t: Term | undefined;
     try { t = boardDeclaration(core, n.name).type; } catch { /* unknown constant */ }
-    if (t) named(t).slice(0, n.applyCount).forEach((label, i) => add({ kind: 'arg', index: i }, label));
+    if (t) named(t, declared).slice(0, n.applyCount).forEach((label, i) => add({ kind: 'arg', index: i }, label));
   } else if (n.kind === 'self') {
     const root = rootOf(machine);
-    const types = root?.ports.map((p) => {
-      const t = elab.outlets.get(root.id)?.find((o) => o.outlet.kind === 'port' && o.outlet.port === p.id)?.type;
-      return t && elab.metas.whnf(t).tag !== 'sort' ? elab.metas.show(t) : undefined;
-    }) ?? [];
     root?.ports.forEach((p, i) => {
       const s = { kind: 'arg', index: i } as const;
-      // Inputs of one type are told apart by name.
-      const twin = !!types[i] && types.some((t, j) => j !== i && t === types[i]);
-      add(s, twin || mentioned(elab, n.id, s) ? p.name : '');
+      add(s, shown.has(p.name) || mentioned(elab, n.id, s) ? p.name : '');
     });
   } else if (n.kind === 'build' || n.kind === 'match') {
     add(n.kind === 'build' ? { kind: 'fn' } : { kind: 'scrutinee' }, NAMES[n.kind === 'build' ? 'fn' : 'scrutinee']);
@@ -198,7 +204,8 @@ function isTool(elab: BoardAnalysis, core: Core, type: Term): boolean {
   try { return core.whnf(elab.metas.instantiate(type)).tag === 'pi'; } catch { return false; }
 }
 
-export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false, zones: ReadonlyMap<string, string> = new Map()): Parts {
+export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false, zones: ReadonlyMap<string, string> = new Map(), declared: ReadonlyMap<string, readonly string[]> = new Map()): Parts {
+  const own = shownInputs(machine, elab, declared.get(machine.name) ?? []);
   const errorAt = new Map<string, string>();
   const errors: string[] = [];
   for (const e of problems) {
@@ -259,7 +266,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (zone) {
       for (const p of n.ports) {
         const value = { kind: 'port', port: p.id } as const;
-        const outlet = { ...outletPlug(n, value, p.name), showName: !!p.name };
+        const outlet = { ...outletPlug(n, value, p.name), showName: !!p.name && (n.kind !== 'machine' || own.has(p.name)) };
         if (typedPort(n, p.id)) sockets.push(socketPlug(n, { kind: 'type', port: p.id }, `${p.name} type`));
         else if (n.kind === 'lambda') {
           const gap = socketPlug(n, { kind: 'gap', port: p.id }, p.name);
@@ -272,7 +279,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       if (n.kind === 'lambda') outs.push({ ...outletPlug(n, { kind: 'out' }, title(n)), bare: !n.blueprint });
       if (n.kind === 'pi') outs.push(outletPlug(n, { kind: 'out' }, title(n)));
     } else {
-      for (const { socket, label } of blockSockets(machine, elab, core, n)) sockets.push(socketPlug(n, socket, label));
+      for (const { socket, label } of blockSockets(machine, elab, core, n, own, n.kind === 'const' ? declared.get(shownName(n.name)) ?? [] : [])) sockets.push(socketPlug(n, socket, label));
       // The inputs of → show the types wired into them, as other type blocks' do.
       if (n.kind === 'arrow') for (const q of sockets) {
         const fed = q.sort === undefined ? undefined : elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.fed;

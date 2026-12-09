@@ -147,6 +147,8 @@
       "kind": "def",
       "statement": "(f g : Nat → Nat) : Nat → Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "showNames": ["f", "g"],
+      "nameNote": true,
       "solution": "fun x => f (g x)",
       "values": [
         { "f": "fun x => Nat.succ x", "g": "fun x => x + x" },

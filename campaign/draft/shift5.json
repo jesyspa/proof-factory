@@ -77,7 +77,7 @@
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "Whichever value an `∃ x, P x` holds, `h` turns its proof into `False`. So there can be no such value."
+      "outro": "Whichever value an `∃ x, P x` holds, the rule turns its proof into `False`. So there can be no such value."
     },
     {
       "id": "reflexive",

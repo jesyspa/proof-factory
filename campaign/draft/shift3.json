@@ -8,7 +8,7 @@
       "id": "use_rule",
       "title": "Use an if",
       "kind": "theorem",
-      "intro": "`h` turns a reason for `p` into a reason for `q`.",
+      "intro": "The rule turns a reason for `p` into a reason for `q`.",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",

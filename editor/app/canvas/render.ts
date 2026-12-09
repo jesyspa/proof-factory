@@ -49,6 +49,7 @@ export interface DrawOpts {
   canDivide?: boolean;
   values?: ReadonlyMap<string, string>; // see `wireValues`
   labelOpen?: boolean; // see `openLabel`
+  nameNote?: boolean; // see `nameLabel`
 }
 
 function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
@@ -565,6 +566,22 @@ function openLabel(scene: Scene, P: Palette) {
     label(OPEN_NOTE, box.x + box.w / 2, box.y + box.h / 2, w - 8, { size: 15, fill: '#18211b', anchor: 'middle', weight: 750 }) + '</g>';
 }
 
+// Says what a name on an input is for, beside the first named input of the
+// board's root zone.
+const NAME_NOTE = 'A name tells inputs of one type apart';
+function nameLabel(scene: Scene, P: Palette) {
+  const root = (scene.full ?? scene).nodes[0];
+  const q = root.plugs.find(q => q.outlet?.kind === 'port' && q.showName && q.label && q.pill && !shadeOf(scene.range, q.layer));
+  if (!q) return '';
+  const pill = q.pill!, w = textW(NAME_NOTE, 15) + 20, h = 26;
+  const box = { x: pill.x, y: pill.y + pill.h + 22, w, h };
+  const from = { x: pill.x + 14, y: pill.y + pill.h };
+  return `<g class="name-label" pointer-events="none">` +
+    `<path d="M${n(from.x)} ${n(from.y)}L${n(box.x + 14)} ${n(box.y)}" stroke="${P.edge}" stroke-width="3"/>` +
+    rect(box, `rx="6" fill="${P.pillFill}" stroke="${P.edge}" stroke-width="2"`) +
+    label(NAME_NOTE, box.x + w / 2, box.y + h / 2, w - 8, { size: 15, fill: P.text, anchor: 'middle', weight: 750 }) + '</g>';
+}
+
 // Grips keep a readable size on screen, so they follow the scale between redraws.
 export const gripTransform = (scale: number) => `scale(${n(Math.max(12, 16 / scale))})`;
 
@@ -764,7 +781,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const value = o.values?.get(w.wire.id);
     if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []])}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []])}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

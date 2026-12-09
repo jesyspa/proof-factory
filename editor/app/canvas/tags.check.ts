@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { shownNames } from '../../../campaign/names.mjs';
 import type { Game } from '../state.ts';
 import { K, endW, inside, tagBox, tagOutline, tagW } from './geometry.ts';
 import type { TagSide } from './geometry.ts';
@@ -29,6 +30,11 @@ function checkTags(jobs: string[] | undefined, game: Game) {
     const check = (phase: string) => {
       game.setRange({ lower: 0, upper: game.layers.max });
       checkScene(game.scene, `${level.id} (${phase})`);
+      // The job's inputs show their names where it says so, and where a type refers to them.
+      const shown = shownNames(game.job.statement, game.job.showNames);
+      for (const q of game.scene.full!.nodes[0].plugs.filter(q => q.outlet?.kind === 'port')) {
+        assert.equal(!!q.showName, shown.has(q.label), `${level.id} (${phase}): ${q.label} shows its name wrongly`);
+      }
       if (!jobs && game.shift.chapter.layers !== false) checkNames(game.scene, `${level.id} (${phase})`);
     };
     if (!jobs) check('fresh');

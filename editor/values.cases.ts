@@ -35,7 +35,12 @@ test('a zone used in place passes values inside', () => {
 
 test('an example is named as the board writes it', () => {
   const { result } = shift.sceneBoard(0, { statement: '(f : Nat → Nat) : Nat', term: '_' });
-  assert.equal(exampleLabel(shift, 0, '(f : Nat → Nat) : Nat', { f: 'fun x => Nat.succ x' }, result.core), 'f = x ↦ x + 1');
+  const label = () => exampleLabel(shift, 0, '(f : Nat → Nat) : Nat', { f: 'fun x => Nat.succ x' }, result.core);
+  // A name the board does not show stays out of the example.
+  assert.equal(label(), 'x ↦ x + 1');
+  shift.level(0).showNames = ['f'];
+  assert.equal(label(), 'f = x ↦ x + 1');
+  delete shift.level(0).showNames;
 });
 
 test('scene values name inputs of the statement', () => {
@@ -57,11 +62,11 @@ test('a shift with values is valid', () => { new Shift(readChapter('fixtures/val
 test('an example can hand an earlier job to an input', () => {
   const chapter = structuredClone(shift.chapter);
   chapter.levels.push({ ...chapter.levels[0], id: 'apply', statement: '(f : Nat → Nat) (n : Nat) : Nat', start: '_', solution: 'f n',
-    allows: { ...chapter.levels[0].allows, constants: [], build: true }, values: [{ f: 'add_one', n: '3' }] });
+    allows: { ...chapter.levels[0].allows, constants: [], build: true }, values: [{ f: 'add_one', n: '3' }], showNames: ['n'] });
   const later = new Shift(parseChapter(chapter, 'values'));
   const { core, machines } = later.check(1, later.machine(1, { solution: true }));
   assert.deepEqual(valueExamples(later, 1, core, machines.at(-1)!.verdict.definition!.name).map((e) => [e.input, e.expected]),
-    [['f = add_one, n = 3', '4']]);
+    [['add_one, n = 3', '4']]);
 });
 
 test('a fed tool shows what it makes, inside its zone and on the output', () => {

@@ -27,7 +27,7 @@
       "highlights": ["and_then"],
       "start": { "detached": "and_then _ _ (step n) step" },
       "solution": "and_then _ _ (and_then _ _ (step n) step) step",
-      "outro": "After the first empty item, every later “and then” hands it on without running `step`."
+      "outro": "After the first empty item, every later “and then” hands it on without running the step."
     },
     {
       "id": "add_maybe",
@@ -43,7 +43,7 @@
     {
       "id": "for_each",
       "title": "Gather a list from each item",
-      "intro": "`f` makes a whole list from one item. “join” makes one list from two, with the items of the first in front.",
+      "intro": "The tool makes a whole list from one item. “join” makes one list from two, with the items of the first in front.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
@@ -86,7 +86,7 @@
     {
       "id": "pass_count",
       "title": "Run one State after another",
-      "intro": "`first` hands back a value and a new count. `f` makes the next `State` from that value.",
+      "intro": "The first computation hands back a value and a new count. The tool makes the next `State` from that value.",
       "kind": "def",
       "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
