@@ -45,7 +45,7 @@ export const K = {
   ARM_SIDE: 28, // the outer gutters
   ARM_GUTTER: 40, // between arm columns
   ARM_FOOT: 24, // under the arms
-  ARM_ROOM_TYPED_W: 460, // an empty arm in a machine with a type input: wide enough to take a Prod pair drawn with its type tags
+  ARM_ROOM_TYPED_W: 340, // an empty arm in a machine with a type input: wide enough to take a Prod pair drawn with its type tags
   ARMLESS_W: 150, // a Match with no arms is its band and a line saying so
   ARMLESS_BODY: 28,
   CHIP: 24, // the height of an arm's label and of the result badge's lane
@@ -174,7 +174,7 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
-// λ or Π, or under a blueprint's sheet. It shows its type, except a
+// λ or Π, or beside a blueprint's sheet. It shows its type, except a
 // λ's, which its result inside shows, and a blueprint's, whose function type
 // the selection panel shows. A type block's tag names what it makes only as
 // drawn (`named`): wires and layout keep to the width without the name, so
@@ -190,8 +190,10 @@ export function outletPill(part: PartInfo, w: number, h: number, named = false):
   // neighbors' tags.
   if (part.shape !== 'zone') pw = grownW(plugTagW({ ...out, makes: undefined }, text, true, !!out.typeSlot),
     plugTagW(out, text, false, !!out.typeSlot), w - Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT);
+  // Without a type box the outline starts past the stem; put that against the sheet.
+  if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET - (boxed ? 0 : K.STEM), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
-  return { text, boxed, side: 'bottom', rect: { x: center, y: part.blueprint ? h + K.SHEET : h, w: pw, h: K.PILL } };
+  return { text, boxed, side: 'bottom', rect: { x: center, y: h, w: pw, h: K.PILL } };
 }
 
 const clone = (r: Rect): Rect => ({ x: r.x, y: r.y, w: r.w, h: r.h });
