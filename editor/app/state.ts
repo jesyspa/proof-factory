@@ -191,6 +191,9 @@ export class Game {
   sawIntro = (introduces: string) => this.store.sawIntro(introduces);
   markScene = (shift: string, scene: string, variant?: 'full' | 'short', introduces?: string) => this.store.markScene(shift, scene, variant, introduces);
 
+  unknownNoteFits = () => this.store.unknownNoteFits(this.jobId);
+  markUnknownNote = () => this.store.markUnknownNote(this.jobId);
+
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }
   get job() { return this.shift.level(this.i); }

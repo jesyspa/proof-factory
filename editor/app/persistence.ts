@@ -111,6 +111,7 @@ export class SaveStore {
   private wins = new Map<string, JobId>();
   private variants = new Map<string, 'full' | 'short'>();
   private intros = new Set<string>();
+  private unknownNoted?: string;
   private storage: Storage | null;
   private prefix: string;
   private failed = false;
@@ -161,6 +162,21 @@ export class SaveStore {
   /** Whether the player has played a scene that introduces `introduces`, in any shift. */
   sawIntro(introduces: string) {
     return this.intros.has(introduces) || this.read(this.introKey(introduces)) === true;
+  }
+
+  private get unknownKey() { return `${this.prefix}note:unknown`; }
+
+  /** Whether the note on `?` may show on `job`: it has shown on no other job. */
+  unknownNoteFits(job: JobId) {
+    const first = this.unknownNoted ?? this.read(this.unknownKey);
+    return !text(first) || first === keyOf(job);
+  }
+
+  /** Records that the note on `?` showed on `job`, unless it showed on one before. */
+  markUnknownNote(job: JobId) {
+    if (this.unknownNoted !== undefined || text(this.read(this.unknownKey))) return;
+    this.unknownNoted = keyOf(job);
+    this.write(this.unknownKey, this.unknownNoted);
   }
 
   visit(job: JobId) {

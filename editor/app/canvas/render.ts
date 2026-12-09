@@ -54,6 +54,7 @@ export interface DrawOpts {
   values?: ReadonlyMap<string, string>; // see `wireValues`
   labelOpen?: boolean; // see `openLabel`
   nameNote?: boolean; // see `nameLabel`
+  unknownNote?: boolean; // see `unknownLabel`; on unless false
 }
 
 function zoneColors(P: Palette, v: Part): { fill: string; stroke: string } {
@@ -822,7 +823,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     const value = o.values?.get(w.wire.id);
     if (value !== undefined) values += `<g pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []])}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + (o.unknownNote === false ? '' : unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []]))}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

@@ -152,13 +152,15 @@ function main() {
       // A player who has finished no job has yet to learn what an orange dot asks.
       const labelOpen = !game.outline.some((shift, c) => shift.levels.some((_, i) => game.isSolved(c, i)));
       const nameNote = game.job.nameNote && !notesClosed.has(game.jobKey());
-      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, labelOpen, nameNote];
+      const unknownNote = game.unknownNoteFits();
+      const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, labelOpen, nameNote, unknownNote];
       if (shown.some((v, i) => v !== drawn[i])) {
         drawn = shown;
         board.scene(renderScene(game.scene, scale, {
-          P, core, values, labelOpen, nameNote, selected: view.selected, highlightInput: firstUse.inputPending,
+          P, core, values, labelOpen, nameNote, unknownNote, selected: view.selected, highlightInput: firstUse.inputPending,
           canAddPort: (id) => !busy && game.canAddPort(id), canStepNumber: (id) => busy ? undefined : game.numberSteps(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
         }));
+        if (sceneLayer.querySelector('.unknown-label')) game.markUnknownNote();
         markTargets();
         gripScale = scale;
         panelsStale = true; // First-use and hint marks live on scene elements.
