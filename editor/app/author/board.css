@@ -1,6 +1,6 @@
 /* The starting-board screen's additions to the game's page. */
 /* The player's own controls make way; Undo and Redo stay. */
-#corner > .group:first-child, #next-level, #feedback-open { display: none; }
+#corner > .group:has(> #menu-btn), #next-level, #feedback-open { display: none; }
 #authoring-bar { position: fixed; bottom: 8px; left: calc(clamp(160px, 15vw, 220px) + 20px); right: calc(clamp(240px, 22vw, 340px) + 20px); padding: 6px; }
 #authoring { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #authoring button[aria-pressed=true] { font-weight: bold; text-decoration: underline; }

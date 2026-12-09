@@ -26,7 +26,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   openMainMenu(): void;
   showPrivacy?: () => void;
   afterOutro(shift: string | null, action: () => void): void;
-}, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement, nextButton: HTMLButtonElement, drawMap = setupMap) {
+}, menuButton: HTMLButtonElement, helpButton: HTMLButtonElement, nextButton: HTMLButtonElement, introButton: HTMLButtonElement, drawMap = setupMap) {
   const { game, view } = ctx;
   let started = false;
   let won = false;
@@ -163,6 +163,14 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     if (mine === request && job >= 0) await open(c, job);
   }
 
+  // The latest slides before the open job that the player has seen.
+  const lastIntro = () => {
+    const { chapter } = game.shift;
+    const before = (s: Scene) => chapter.levels.findIndex((l) => l.id === s.before);
+    return chapter.scenes?.filter((s) => before(s) >= 0 && before(s) <= game.i && game.sawScene(chapter.id, s.id))
+      .sort((a, b) => before(a) - before(b)).at(-1);
+  };
+
   const following = () => won ? next() : undefined;
 
   // The closing scene follows the last job, once the player moves on from it.
@@ -204,6 +212,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const justSolved = started && !won && game.solved && !hooks.sandbox;
     won ||= justSolved;
     nextButton.hidden = !started || !following();
+    introButton.hidden = !started || hooks.sandbox || !lastIntro();
     if (!justSolved) return;
     const { chapter } = game.shift;
     const unsolved = chapter.levels.filter((_, i) => !game.isSolved(game.c, i)).length;
@@ -227,6 +236,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   menuButton.onclick = menu;
   nextButton.onclick = () => { const job = following(); if (job) advance(job); };
+  introButton.onclick = () => { const scene = lastIntro(); if (scene) play(game.shift, game.c, scene, 'Done'); };
   helpButton.onclick = () => dialog.show('Controls', controlsTable(game.opened && (game.layers?.max ?? 0) > 0), [['Close']]);
   return {
     open, refresh,

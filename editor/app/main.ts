@@ -239,7 +239,7 @@ function main() {
     openSandbox: () => location.assign(`${location.pathname}?sandbox`),
     openMainMenu: () => location.assign(`${location.pathname}?menu`),
     afterOutro: playtest.afterOutro, showPrivacy: playtest.showPrivacy,
-  }, $('menu-btn'), $('help-btn'), $('next-level'));
+  }, $('menu-btn'), $('help-btn'), $('next-level'), $('intro-btn'));
 
   // Closing a note is all a press on it does.
   svg.addEventListener('pointerdown', (e) => {
@@ -276,7 +276,7 @@ function main() {
     ctx.refresh(); toolbar.frame(); ctx.draw();
     if (opening) showIntro(); else hideIntro();
   }
-  // The corner row wraps where a job's examples are long; the left column starts under it.
+  // The corner row wraps where a job's examples are long; the level panel starts under it.
   const corner = $('corner');
   new ResizeObserver(() => document.documentElement.style.setProperty('--corner-h', `${corner.offsetHeight}px`)).observe(corner);
   if (authoring) authoring.start({ ctx, reset: () => resetBoardPanel(true) });

@@ -18,14 +18,15 @@
   <div id="formula-tooltip" aria-hidden="true" hidden></div>
 </div>
 <div id="corner" class="float corner">
-  <div class="group"><button id="menu-btn" aria-haspopup="dialog">Menu</button><button id="help-btn" aria-haspopup="dialog">Help</button></div>
+  <div id="examples" class="group" role="group" aria-label="Example" hidden></div>
+  <button id="next-level" hidden>Next level</button>
+  <button id="job-hint" hidden>Show hint</button>
+  <button id="lean-btn" type="button" aria-controls="lean-box" aria-expanded="false">Lean</button>
   <div class="group" role="group" aria-label="History">
     <button id="undo" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z">Undo</button><button id="redo" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y">Redo</button>
   </div>
-  <button id="lean-btn" type="button" aria-controls="lean-box" aria-expanded="false">Lean</button>
-  <button id="job-hint" hidden>Show hint</button>
-  <button id="next-level" hidden>Next level</button>
-  <div id="examples" class="group" role="group" aria-label="Example" hidden></div>
+  <button id="intro-btn" type="button" hidden>Repeat intro</button>
+  <div class="group"><button id="help-btn" aria-haspopup="dialog">Help</button><button id="menu-btn" aria-haspopup="dialog">Menu</button></div>
   <p id="save-warning" class="save-warning" role="status" hidden>Progress is not being saved: browser storage is full or blocked. <button id="save-warning-dismiss" type="button" aria-label="Dismiss">×</button></p>
 </div>
 <button id="to-board" class="to-board" type="button" aria-keyshortcuts="F" hidden><span class="arrow" aria-hidden="true">→</span>Board <kbd>F</kbd></button>

@@ -1,4 +1,6 @@
-#feedback-open { position:fixed; right:16px; bottom:16px; z-index:5 }
+#feedback-open { position:fixed; right:16px; bottom:16px; z-index:5; min-height:40px; padding:8px 16px }
+/* The press area runs to the screen corner. */
+#feedback-open::after { content:''; position:absolute; inset:-8px -17px -17px -8px }
 /* Moved into a modal to stay usable, it keeps its place. */
 dialog > #feedback-open { margin:0 }
 #feedback-dialog, #chapter-feedback {

@@ -17,7 +17,7 @@ button[disabled] { opacity: .45; cursor: default; }
 button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .group { display: inline-flex; align-items: center; gap: 4px; }
 .group[hidden] { display: none; }
-.corner { --frame-edge: top; position: fixed; top: 8px; left: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px; max-width: calc(100vw - var(--side-w) - 24px); }
+.corner { --frame-edge: top; position: fixed; top: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding: 6px; max-width: calc(100vw - var(--shelf-w) - 24px); }
 .corner .save-warning { flex-basis: 100%; }
 /* The Solved card has its own, and holds back clicks on the rest. */
 body:has(dialog.aside[open]) #next-level { visibility: hidden; }
@@ -35,10 +35,10 @@ body:has(dialog.aside[open]) #next-level { visibility: hidden; }
 .examples-label { width: 12ch; color: var(--quiet); font-size: var(--fs-s); line-height: 13px; text-align: right; }
 #examples button { white-space: nowrap; }
 #carry-layer { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
-/* The left column: the palette under the corner buttons; the selection and the
-   layer range stand in the bottom corner. */
+/* The left column: the palette at the top; the selection and the layer range
+   stand in the bottom corner. */
 .left {
-  position: fixed; z-index: 2; top: calc(var(--corner-h, 44px) + 16px); bottom: 8px; left: 8px; width: var(--shelf-w);
+  position: fixed; z-index: 2; top: 8px; bottom: 8px; left: 8px; width: var(--shelf-w);
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
   font-size: var(--fs-m); line-height: 1.5;
 }
@@ -95,7 +95,7 @@ nav#palette summary { color: var(--quiet); cursor: pointer; margin-bottom: 4px; 
 nav#palette .num { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 nav#palette input { width: 70px; font: inherit; }
 .side {
-  position: fixed; z-index: 2; top: 8px; right: 8px; bottom: 8px; width: var(--side-w);
+  position: fixed; z-index: 2; top: calc(var(--corner-h, 44px) + 16px); right: 8px; bottom: 8px; width: var(--side-w);
   display: flex; flex-direction: column; gap: 8px; overflow: auto; pointer-events: none;
   font-size: var(--fs-m); line-height: 1.5; padding: 2px;
 }
@@ -179,12 +179,6 @@ nav#palette button[data-palette] { touch-action: none; }
 @media (min-width: 701px) and (max-width: 1279px), (min-width: 701px) and (max-height: 719px) {
   :root { --shelf-w: 150px; --side-w: 220px; --rail-w: 68px; }
 }
-/* Too narrow for the examples beside the side column: the toolbar row takes the
-   whole width, over the column. */
-@media (max-width: 1279px) {
-  .corner { max-width: calc(100vw - 16px); }
-  body:has(#examples:not([hidden])) .side { top: 56px; }
-}
 @media (max-width: 1000px) {
   .corner { column-gap: 4px; }
 }
@@ -192,9 +186,10 @@ nav#palette button[data-palette] { touch-action: none; }
   .hotbar { left: 8px; right: 8px; max-width: calc(100vw - 16px); }
   /* Above the hotkey bar, over a modal too; a cutscene has no bar. */
   body #feedback-open { bottom: 60px; }
+  body #feedback-open::after { content: none; }
   body dialog.scene > #feedback-open { bottom: 16px; }
   .hotbar [data-slot] { height: 36px; font-size: var(--fs-s); }
-  .corner { gap: 4px; padding: 4px; }
+  .corner { gap: 4px; padding: 4px; max-width: calc(100vw - 16px); }
   .left { top: 108px; bottom: 64px; width: 130px; }
   .left > .float { --frame-edge: bottom; }
   .left > .shelf { margin-top: auto; max-height: 45dvh; }
@@ -405,7 +400,7 @@ dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto
 .scene-card p { margin: 0; color: var(--quiet); text-transform: uppercase; letter-spacing: .2em; }
 .scene-card h2 { margin: 8px 0 0; font-size: clamp(28px, 6vw, 52px); }
 .scene-caption { background: var(--panel); border-top: 1px solid var(--line); padding: 16px 24px 4px; text-align: center; font-size: clamp(17px, 2.4vw, 22px); min-height: 5.5em; }
-.scene-caption p { max-width: 36em; margin: 0 auto; }
+.scene-caption p { max-width: 30em; margin: 0 auto; text-wrap: balance; }
 dialog.scene.boardless[open] { grid-template-rows: minmax(0, 1fr) auto; }
 .boardless > .scene-stage { display: none; }
 .boardless > .scene-caption { display: grid; align-content: center; min-height: 0; overflow: auto; border: 0; background: none; font-size: clamp(20px, 3.2vw, 30px); }
