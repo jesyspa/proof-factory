@@ -21,9 +21,9 @@ const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
 const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|witness)\b`, 'i');
 
 // Words the main campaign's text avoids, with the word the game uses instead. A
-// machine's name in quotes may hold one, as in “flag as number”.
+// block's name in quotes may hold one, as in “flag as number”.
 const banned = /** @type {const} */ ([
-  [/\bitems?\b/i, 'value or connection'], [/\bshifts?\b/i, 'topic'], [/\bjobs?\b/i, 'level'],
+  [/\bitems?\b/i, 'value or connection'], [/\bshifts?\b/i, 'topic'], [/\bjobs?\b/i, 'level'], [/\bmachines?\b/i, 'block or board'],
   [/\bbuilds?\b/, 'your board'], [/\bflags?\b/i, 'Bool'], [/\bchoices?\b/i, 'a value of a sum type'], [/\breasons?\b/i, 'proof'],
   [/\bclaims?\b/i, 'proposition'], [/\bcompartments?\b/i, 'field'], [/\bpack(?:s|ed|ing)?\b/i, 'make or put together'], [/\btags?\b/i, 'label'],
   [/\bsockets?\b/i, 'input'], [/\boutlets?\b/i, 'output'], [/\barms?\b/i, 'case'], [/\bstatements?\b/i, 'target'], [/\bsorts?\b/i, 'Type or Prop'],
