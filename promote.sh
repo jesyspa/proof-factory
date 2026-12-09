@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Promote a commit on origin/dev to main: list what main would gain, test that
-# commit in a temporary worktree, and with --push fast-forward origin/main to it.
+# commit in a temporary worktree, and fast-forward origin/main to it. With
+# --dry-run, stop before pushing.
 set -euo pipefail
 
 usage() {
-    echo 'Usage: ./promote.sh [--push] <commit>' >&2
+    echo 'Usage: ./promote.sh [--dry-run] <commit>' >&2
     exit 2
 }
 refuse() {
@@ -12,11 +13,11 @@ refuse() {
     exit 1
 }
 
-push=0
+dry_run=0
 commit=
 for arg; do
     case "$arg" in
-        --push) push=1 ;;
+        --dry-run) dry_run=1 ;;
         -*) usage ;;
         *) [[ -z $commit ]] || usage; commit=$arg ;;
     esac
@@ -56,8 +57,8 @@ git worktree add --quiet --detach "$tree" "$sha"
     refuse "tests failed on $sha"
 echo "tests passed on $sha"
 
-if (( ! push )); then
-    echo "not pushed; run './promote.sh --push $sha' to push"
+if (( dry_run )); then
+    echo "dry run, not pushed; run './promote.sh $sha' to promote"
     exit 0
 fi
 fetch
