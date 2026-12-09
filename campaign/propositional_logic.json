@@ -5,6 +5,10 @@
   "needs": ["Functions", "Products", "Sums"],
   "track": "proofs",
   "layers": false,
+  "types": [
+    { "name": "ArrowIsRed", "signature": ": Prop", "constructors": { "intro": ": ArrowIsRed" } },
+    { "name": "SquareIsBlue", "signature": ": Prop", "constructors": { "intro": ": SquareIsBlue" } }
+  ],
   "levels": [
     {
       "id": "use_rule",
@@ -45,7 +49,7 @@
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "This is the wiring of “Swap the two values in a pair”, with proofs on the wires.",
+      "outro": "This is the wiring of “Swap the two values in a pair”: proofs follow the same rules as values, so you make, open and wire them the same way.",
       "start": "match h with\n  | And.intro a b => _"
     },
     {
@@ -68,16 +72,6 @@
       "start": "match h with\n  | Or.inl a => hpr a\n  | Or.inr b => _",
       "solution": "match h with\n  | Or.inl a => hpr a\n  | Or.inr b => hqr b",
       "leanNote": "Logic books call this proof by cases."
-    },
-    {
-      "id": "or_swap",
-      "title": "Swap the sides of an or",
-      "highlights": ["Or.inl", "Or.inr"],
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : p ∨ q) : q ∨ p",
-      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match h with\n  | Or.inl a => Or.inr a\n  | Or.inr b => Or.inl b",
-      "outro": "This is the wiring of “Swap the sides of a sum”, because a `p ∨ q` works like a sum with a proof on each side."
     },
     {
       "id": "compose",
@@ -114,7 +108,7 @@
       "id": "modus_tollens",
       "title": "Rule out the premise",
       "kind": "theorem",
-      "intro": "An output of type `¬p` wants a function that turns a proof of `p` into `False`.",
+      "intro": "In an if such as `p → q`, `p` is called the premise: what has to be proved before the if gives `q`. An output of type `¬p` wants a function that turns a proof of `p` into `False`.",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun a => _",
@@ -157,16 +151,8 @@
       "statement": "(p q : Prop) (h : ¬(p ∨ q)) : ¬p ∧ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "And.intro (fun hp => h (Or.inl hp)) _",
-      "solution": "And.intro\n  (fun hp => h (Or.inl hp))\n  (fun hq => h (Or.inr hq))"
-    },
-    {
-      "id": "and_not_to_not_or",
-      "title": "Neither proposition can hold",
-      "kind": "theorem",
-      "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
-      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "let hnp := And.left h; let hnq := And.right h; fun hpq => match hpq with\n  | Or.inl hp => _\n  | Or.inr hq => _",
-      "solution": "let hnp := And.left h; let hnq := And.right h; fun hpq => match hpq with\n  | Or.inl hp => hnp hp\n  | Or.inr hq => hnq hq"
+      "solution": "And.intro\n  (fun hp => h (Or.inl hp))\n  (fun hq => h (Or.inr hq))",
+      "highlights": ["Or.inl", "Or.inr"]
     },
     {
       "id": "or_not_to_not_and",
@@ -177,27 +163,38 @@
       "start": "fun hpq => match h with\n  | Or.inl hnp => _\n  | Or.inr hnq => _",
       "solution": "fun hpq => match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
       "outro": "Whichever side of the or holds, the `p ∧ q` hands over the proof that side rules out.",
-      "leanNote": "This is the third direction of De Morgan's laws that needs no extra axiom. The fourth, `¬(p ∧ q) → ¬p ∨ ¬q`, needs the law of excluded middle."
+      "leanNote": "This is one of De Morgan's laws. Of their four directions, only `¬(p ∧ q) → ¬p ∨ ¬q` needs the law of excluded middle."
     },
     {
       "id": "iff_make",
       "title": "Put both directions together",
-      "intro": "Each direction wants a function. You already hold both `p` and `q`, so a function can leave its input unused.",
+      "intro": "Each direction wants a function. You already hold both `p` and `q`, so a function can leave its input unused, as the one already built does.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ↔ q",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": "Iff.intro _ _",
+      "start": "Iff.intro (fun (_ : p) => hq) _",
       "solution": "Iff.intro (fun (_ : p) => hq) (fun (_ : q) => hp)",
       "leanNote": "Lean calls “both ways” `Iff.intro`, and “forwards” and “backwards” are `Iff.mp` and `Iff.mpr`."
     },
     {
-      "id": "iff_use",
-      "title": "Go back from q to p",
+      "id": "and_or",
+      "title": "Share a proof",
       "kind": "theorem",
-      "statement": "(p q : Prop) (h : p ↔ q) (hq : q) : p",
-      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Iff.mpr h hq",
-      "start": "Iff.mpr _ _"
+      "statement": "(p q r : Prop) (h : p ∧ (q ∨ r)) : (p ∧ q) ∨ (p ∧ r)",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match h with\n  | And.intro hp hqr => _",
+      "solution": "match h with\n  | And.intro hp hqr => match hqr with\n    | Or.inl hq => Or.inl (And.intro hp hq)\n    | Or.inr hr => Or.inr (And.intro hp hr)"
+    },
+    {
+      "id": "not_iff",
+      "title": "Negate both sides",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : p ↔ q) : ¬p ↔ ¬q",
+      "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "highlights": ["Iff.mp"],
+      "start": "Iff.intro (fun (hnp : ¬p) => fun hq => hnp (Iff.mpr h hq)) (fun (hnq : ¬q) => _)",
+      "solution": "Iff.intro\n  (fun (hnp : ¬p) => fun hq => hnp (Iff.mpr h hq))\n  (fun (hnq : ¬q) => fun hp => hnq (Iff.mp h hp))",
+      "outro": "Each direction of the output uses the opposite direction of `p ↔ q`: to rule out `q` from `¬p`, you first go back from `q` to `p`."
     }
   ],
   "scenes": [
@@ -208,16 +205,25 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A proposition, such as `p`, is something that may be true, and a value of type `p` is a proof that `p` holds, which means it is true. Any proof of `p` serves as well as another, and a wire that carries one is purple."
+          "text": "A proposition is something that may be true, such as `ArrowIsRed`, “the arrow is red”. A value of type `ArrowIsRed` is a proof that it holds, which means it is true, and a wire that carries a proof is purple."
         },
         {
           "id": "b2",
-          "text": "An output of type `p` wants a proof of `p`, so any value of type `p` fills it.",
-          "board": { "statement": "(p : Prop) (a : p) : p", "term": "a", "play": "deliver" }
+          "text": "An output of type `ArrowIsRed` wants a proof of it. Any proof serves as well as another.",
+          "board": { "statement": "(a : ArrowIsRed) : ArrowIsRed", "term": "a", "play": "deliver" }
         },
         {
           "id": "b3",
-          "text": "A value of type `p → q` reads “if p, then q”. It is a function that turns a proof of `p` into a proof of `q`, and a Build uses it.",
+          "text": "`ArrowIsRed → SquareIsBlue` reads “if the arrow is red, then the square is blue”. It is a function that turns a proof of the first into a proof of the second, and a Build uses it.",
+          "board": {
+            "statement": "(a : ArrowIsRed) (f : ArrowIsRed → SquareIsBlue) : SquareIsBlue",
+            "term": "f a",
+            "play": "run"
+          }
+        },
+        {
+          "id": "b4",
+          "text": "Letters such as `p` and `q` stand for any proposition, so a board that proves `q` from `p` and `p → q` works whatever they say.",
           "board": { "statement": "(p q : Prop) (a : p) (f : p → q) : q", "term": "f a", "play": "run" }
         }
       ]

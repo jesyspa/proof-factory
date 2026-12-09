@@ -243,7 +243,6 @@
         { "id": "swap_and", "title": "Swap the proofs in a pair" },
         { "id": "either_left", "title": "Prove an or from its left side" },
         { "id": "cases", "title": "Reach r either way" },
-        { "id": "or_swap", "title": "Swap the sides of an or" },
         { "id": "compose", "title": "Join two ifs" },
         { "id": "from_curried", "title": "Turn a two-step function into a both-function" },
         { "id": "not_elim", "title": "Reach False from not p" },
@@ -252,10 +251,10 @@
         { "id": "explosion", "title": "Anything from False" },
         { "id": "contradiction", "title": "Anything from a clash" },
         { "id": "not_or_to_and_not", "title": "Rule out each side of an or" },
-        { "id": "and_not_to_not_or", "title": "Neither proposition can hold" },
         { "id": "or_not_to_not_and", "title": "Rule out both propositions together" },
         { "id": "iff_make", "title": "Put both directions together" },
-        { "id": "iff_use", "title": "Go back from q to p" }
+        { "id": "and_or", "title": "Share a proof" },
+        { "id": "not_iff", "title": "Negate both sides" }
       ],
       "scenes": [
         { "id": "claims", "before": "use_rule" },
@@ -281,21 +280,20 @@
       "track": "proofs",
       "levels": [
         { "id": "pick_claim", "title": "Prove Q for 3" },
-        { "id": "specialize_imp", "title": "Prove Q for 3 from P for 3" },
         { "id": "generalize", "title": "Prove Q for every value" },
-        { "id": "forall_and", "title": "Prove both for every value" },
         { "id": "forall_trans", "title": "Every P is a Q" },
-        { "id": "witness", "title": "Show P holds somewhere" },
         { "id": "some_number", "title": "Find a number with Q" },
-        { "id": "witness_both", "title": "One value for both propositions" },
-        { "id": "match_exists", "title": "Keep the value for P" },
+        { "id": "witness", "title": "Show P holds somewhere" },
         { "id": "match_exists_build", "title": "Get Q from some value" },
-        { "id": "not_exists", "title": "Show P holds nowhere" }
+        { "id": "match_exists", "title": "Keep the value for P" },
+        { "id": "not_exists", "title": "Show P holds nowhere" },
+        { "id": "forall_not", "title": "P fails everywhere" },
+        { "id": "moved_witness", "title": "Move the witness" }
       ],
       "scenes": [
         { "id": "claim_from_number", "before": "pick_claim", "title": "A proposition about a number" },
         { "id": "values", "before": "generalize", "title": "Propositions about values" },
-        { "id": "some_value", "before": "witness", "title": "At least one" }
+        { "id": "some_value", "before": "some_number", "title": "At least one" }
       ]
     },
     {
