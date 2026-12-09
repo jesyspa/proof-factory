@@ -44,7 +44,7 @@ export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
         usable = readableRows(game.shift, game.i, statement, game.result.core);
         chosen = usable[0] ?? 0;
         const label = (k: number) => exampleLabel(game.shift, game.i, statement, values[k], game.result.core);
-        host.innerHTML = '<span class="examples-label">Example input on wires</span>' + usable.map((k) => `<button type="button" data-example="${k}" title="${esc(label(k))}">${inlinePictures(label(k))}</button>`).join('');
+        host.innerHTML = '<span class="examples-label">Example input on pipes</span>' + usable.map((k) => `<button type="button" data-example="${k}" title="${esc(label(k))}">${inlinePictures(label(k))}</button>`).join('');
         mark();
         from = [];
       }

@@ -135,8 +135,8 @@ export function moveNode(m: Machine, id: NodeId, zone: NodeId): string | undefin
 
 export function removeWire(m: Machine, id: string): string | undefined {
   const w = m.wires.find((x) => x.id === id);
-  if (!w) return 'No such wire';
-  if (w.locked) return 'This wire is part of the target';
+  if (!w) return 'No such pipe';
+  if (w.locked) return 'This pipe is part of the target';
   m.wires = m.wires.filter((x) => x !== w);
   return undefined;
 }
@@ -156,7 +156,7 @@ export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | 
   const open = uncapped(m, to), nodes = nodeMap(open);
   const target = nodes.get(to.node), source = nodes.get(from.node);
   if (!target || !source) return 'No such block';
-  if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the target';
+  if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This pipe is part of the target';
   if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The target is fixed';
   if (isAbstracted(target, to.port)) return 'This input belongs to the function';
   const trial = { ...open, wires: m.wires.filter((w) => endKey(w.to) !== endKey(to)) };
@@ -237,7 +237,7 @@ export function connectionFault(m: Machine, added: readonly Wire[]): string | un
     const goal = endKey(w.to), todo = [endKey(w.from)], seen = new Set<string>();
     while (todo.length) {
       const next = todo.pop()!;
-      if (next === goal) return 'This wire would create a wiring cycle';
+      if (next === goal) return 'This pipe would create a cycle';
       if (seen.has(next)) continue;
       seen.add(next);
       for (const dep of deps.get(next) ?? []) todo.push(dep);
@@ -265,7 +265,7 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
   if (n.blueprint) {
     if (n.kind === 'lambda') {
       const typeWire = (w: Wire) => w.to.node === id && w.to.port.kind === 'type' && isAbstracted(n, { kind: 'gap', port: w.to.port.port });
-      if (m.wires.some((w) => w.locked && typeWire(w))) return 'This wire is part of the target';
+      if (m.wires.some((w) => w.locked && typeWire(w))) return 'This pipe is part of the target';
       m.wires = m.wires.filter((w) => !typeWire(w));
     }
     delete n.blueprint;
@@ -288,7 +288,7 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
   const taken = (values.length ? values : fed).map((s) => s.socket);
   const cut = (w: Wire) => w.to.node === id && taken.some((s) => samePort(w.to.port, s));
   const refused = !taken.length ? 'This block has no input a blueprint could take'
-    : m.wires.some((w) => w.locked && cut(w)) ? 'This wire is part of the target' : undefined;
+    : m.wires.some((w) => w.locked && cut(w)) ? 'This pipe is part of the target' : undefined;
   if (refused) { delete n.blueprint; return refused; }
   m.wires = m.wires.filter((w) => !cut(w));
   for (const socket of taken) cap(m, n, socket);
@@ -302,8 +302,8 @@ export function toggleCap(m: Machine, id: NodeId, socket: Socket): string | unde
   const at = n.blueprint.abstract.findIndex((a) => samePort(a.socket, socket));
   const affected = (w: Wire) => w.to.node === id && (samePort(w.to.port, socket) ||
     (socket.kind === 'gap' && w.to.port.kind === 'type' && w.to.port.port === socket.port));
-  if (m.wires.some((w) => w.locked && affected(w))) return 'This wire is part of the target';
-  if (n.kind !== 'lambda' && at < 0 && m.wires.some(affected)) return 'A wired input cannot be capped';
+  if (m.wires.some((w) => w.locked && affected(w))) return 'This pipe is part of the target';
+  if (n.kind !== 'lambda' && at < 0 && m.wires.some(affected)) return 'A piped input cannot be capped';
   // A λ swaps a gap for a type socket.
   if (n.kind === 'lambda') m.wires = m.wires.filter((w) => !affected(w));
   if (at >= 0) n.blueprint.abstract.splice(at, 1);
@@ -329,7 +329,7 @@ const touchesPort = (w: Wire, zone: NodeId, port: PortId) =>
 export function portDeleteRefusal(m: Machine, zone: NodeId, port: PortId): string | undefined {
   const z = m.nodes.find((x) => x.id === zone);
   if (!z || !isZone(z) || z.kind === 'arm' || isLocked(z) || !z.ports.some((p) => p.id === port)) return 'This input cannot be removed';
-  if (m.wires.some((w) => w.locked && touchesPort(w, zone, port))) return 'This wire is part of the target';
+  if (m.wires.some((w) => w.locked && touchesPort(w, zone, port))) return 'This pipe is part of the target';
 }
 
 export function removePort(m: Machine, zone: NodeId, port: PortId): string | undefined {

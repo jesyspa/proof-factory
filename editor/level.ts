@@ -82,7 +82,7 @@ export class Shift extends ChapterJobs {
         if (board.play === 'seal' && !machine.nodes.some((node) => node.kind === 'lambda' && node.zone === root.id))
           throw new Error(`${at}.play: no λ zone on the floor to seal`);
         if ((board.play === 'deliver' || board.play === 'run') && !machine.wires.some((w) => w.to.node === root.id && w.to.port.kind === 'result'))
-          throw new Error(`${at}.play: nothing is wired to the output`);
+          throw new Error(`${at}.play: nothing is piped to the output`);
         try { exampleInputs(this, i, board.statement, board.values ?? {}); }
         catch (cause) { throw new Error(`${at}.values: ${cause instanceof Error ? cause.message : cause}`, { cause }); }
         // A sealed zone hides its inside.

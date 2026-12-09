@@ -484,7 +484,7 @@ function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
     .toSorted((a, b) => b.at.y - a.at.y || b.at.x - a.at.x);
   if (!unknown.length) return '';
   // Two lines, narrow enough for the free floor of an arm.
-  const lines = ['? : type set by', 'what you wire'], w = Math.max(...lines.map(t => textW(t, 13))) + 16, h = 38;
+  const lines = ['? : type set by', 'what you pipe'], w = Math.max(...lines.map(t => textW(t, 13))) + 16, h = 38;
   // A zone, Match or arm is open floor inside its walls.
   const walls = ({ x, y, w, h }: Rect): Rect[] => [{ x, y, w, h: 4 }, { x, y: y + h - 4, w, h: 4 }, { x, y, w: 4, h }, { x: x + w - 4, y, w: 4, h }];
   const note = toolNoteSpot(scene);
@@ -522,7 +522,7 @@ function toolNote(scene: Scene, P: Palette) {
     label(FUNCTION_NOTE, box.x + w / 2, box.y + box.h / 2, w - 6, { size: 11, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
 }
 
-const OPEN_NOTE = 'Orange: needs a wire';
+const OPEN_NOTE = 'Orange: needs a pipe';
 function openLabelSpot(scene: Scene) {
   const open = (scene.full ?? scene).nodes.flatMap(v => v.plugs)
     .filter(q => needsWire(q) && !shadeOf(scene.range, q.layer));

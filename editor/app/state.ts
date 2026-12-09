@@ -351,7 +351,7 @@ export class Game {
     const loops = uphillLoops(machine, analysis);
     if (loops.size) {
       const existing = this.uphill ??= uphillLoops(this.machine, this.analysis);
-      if ([...loops].some(rise => !existing.has(rise))) return 'This wire would create an uphill loop';
+      if ([...loops].some(rise => !existing.has(rise))) return 'This pipe would create an uphill loop';
     }
     for (const w of added) {
       const fault = wireFault(layers, w);
@@ -698,7 +698,7 @@ export class Game {
       if (!this.canApplyFunction(from)) return { error: 'This output does not carry a function' };
       const nodes = new Map(m.nodes.map(n => [n.id, n]));
       if (target.kind !== 'machine' && isLocked(target)) return { error: 'The target is fixed' };
-      if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'A wire cannot leave its zone: what it carries exists only inside it' };
+      if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'A pipe cannot leave its zone: what it carries exists only inside it' };
       const [id] = addBlock(m, { kind: 'build' }, zone);
       // An input can feed any layer up to its own; another outlet only its own.
       const own = portLayer(this.layers, from.node, from.port);

@@ -200,7 +200,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const target = nodes.get(w.to.node);
     if (target && isAbstracted(target, w.to.port)) {
       fail({ kind: 'wire', wire: w.id }, 'This input belongs to the function');
-    } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Input already wired');
+    } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Input already piped');
     else wiresTo.set(key, w);
   }
   const root = rootOf(machine);
@@ -261,7 +261,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const [expected, actual] = c.check ? [fmt(c.check.meta), fmt(c.b)] : M.showDifference(c.b, c.a);
     // Where a type itself is wanted, a wire of anything else says what it holds.
     const carried = sortWords(actual) ?? (sortWords(expected) ? `something of type ${actual}` : actual);
-    fail(c.at, `This input takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`, sortWords(expected) ? 'sort-wanted' : undefined);
+    fail(c.at, `This input takes ${sortWords(expected) ?? expected}, but the pipe carries ${carried}`, sortWords(expected) ? 'sort-wanted' : undefined);
   }
 
   function attempt(c: Constraint): boolean {
@@ -360,7 +360,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (n.kind !== 'lambda' && isAbstracted(n, s)) {
       info.capped = true;
       const at: At = { kind: 'node', node: n.id };
-      if (!exp && expected !== 'sort') throw new Fault(at, 'This input’s type depends on inputs with no wire yet');
+      if (!exp && expected !== 'sort') throw new Fault(at, 'This input’s type depends on inputs with no pipe yet');
       const type = exp ?? M.fresh(ctx, 'sort');
       const v = M.local(abstractedName(n, s) || 'x', type);
       caps.set(n.id, [...(caps.get(n.id) ?? []), v]);
@@ -404,7 +404,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     if (!from) { fail(at, 'Source block is gone'); brokenWires.add(w.id); return undefined; }
     const path = zonesBetween(nodes, socketScope(n, s), outletScope(nodes, from, w.from.port));
     if (!path) {
-      errors.push({ at, message: 'A wire cannot leave its zone: what it carries exists only inside it', code: 'wire-scope' });
+      errors.push({ at, message: 'A pipe cannot leave its zone: what it carries exists only inside it', code: 'wire-scope' });
       brokenWires.add(w.id);
       return undefined;
     }
@@ -438,7 +438,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       const t = M.whnf(v.type);
       const [h] = spine(t);
       if (M.isUnsolved(h)) return 'stuck';
-      if (t.tag !== 'sort') throw new Fault(at, `This input takes a type, but the wire carries ${fmt(v.term)} : ${fmt(v.type)}`, 'sort-wanted');
+      if (t.tag !== 'sort') throw new Fault(at, `This input takes a type, but the pipe carries ${fmt(v.term)} : ${fmt(v.type)}`, 'sort-wanted');
       return 'done';
     });
   }
@@ -487,7 +487,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const key = endKey(end);
     if (demand) used.add(end.node);
     const m = memo.get(key);
-    if (m === 'busy') throw new Fault({ kind: 'node', node: end.node }, 'Wiring cycle');
+    if (m === 'busy') throw new Fault({ kind: 'node', node: end.node }, 'Pipe cycle');
     if (m) {
       if (m.error) throw m.error;
       return m.value!;
@@ -520,7 +520,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const key = `${z.id}/${port}`;
     let type = portTypes.get(key);
     if (!type) {
-      if (portBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Wiring cycle');
+      if (portBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Pipe cycle');
       portBusy.add(key);
       if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The case’s fields are not known yet');
       if (typedPort(z, port)) {
@@ -669,7 +669,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
           if (closed) break;
           return 'stuck';
         }
-        if (!args.length) throw new Fault(at, `Build takes a function, but the wire carries ${fmt(fn.type)}`);
+        if (!args.length) throw new Fault(at, `Build takes a function, but the pipe carries ${fmt(fn.type)}`);
         break;
       }
       if (args.length) applications.set(n.id, { count: args.length, more: M.whnf(type).tag === 'pi' });
@@ -960,7 +960,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       if (info.expected) info.expected = M.instantiate(info.expected, labels);
       if (info.missing && !(info.wire && brokenWires.has(info.wire))) {
         errors.push({ at: { kind: 'socket', node: n.id, socket: info.socket }, gap: true,
-          message: info.inferable ? 'Cannot be inferred: wire it' : 'Wire this input' });
+          message: info.inferable ? 'Cannot be inferred: pipe it' : 'Pipe this input' });
       }
     }
   }

@@ -95,7 +95,7 @@ export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Read
 export function wireFault(layers: Layers, { from, to }: Pick<Wire, 'from' | 'to'>): string | undefined {
   const a = portLayer(layers, from.node, from.port), b = portLayer(layers, to.node, to.port);
   if (a === b || (from.port.kind === 'port' && (a > b || layers.mistyped.has(portLayerKey(to.node, to.port))))) return undefined;
-  return `This wire's output is on layer ${a}, but its input is on layer ${b}`;
+  return `This pipe's output is on layer ${a}, but its input is on layer ${b}`;
 }
 
 // The display clamps heights, so a strict rise can look flat at the top.

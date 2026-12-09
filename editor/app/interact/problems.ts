@@ -210,7 +210,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       let html = '';
       if (status !== 'invalid' && !hasBehavior) html += `<div class="${STATUS_CLASS[status]}" role="status">${esc(STATUS_TEXT[status])}</div>`;
       const rows = entries.map((e, i) => entryHTML(e, i, game.flat));
-      if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more ${unlisted === 1 ? 'socket' : 'sockets'} to wire</li>`);
+      if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more ${unlisted === 1 ? 'port' : 'ports'} to pipe</li>`);
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
       if (game.message) html += `<p class="refused">${rich(game.message)}</p>`;
       el.innerHTML = html;

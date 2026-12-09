@@ -12,7 +12,7 @@ const privacy = {
   summary: 'This playtest saves your boards, how levels go, and any feedback you send. Records use a random browser ID and are deleted after 90 days.',
   details: `<p>The developer reads playtest records to improve the game. Each record stores the server timestamp, event type, a random ID stored in your browser, the editor and campaign IDs, and the topic and level IDs if you have opened a level.</p>
   <ul>
-    <li>For solves: your board (its blocks, wires, names, and where each block sits and on which layer), its Lean export, time taken, and edit count.</li>
+    <li>For solves: your board (its blocks, pipes, names, and where each block sits and on which layer), its Lean export, time taken, and edit count.</li>
     <li>For problems with your board: your board, diagnostic messages, and its Lean export when one is available.</li>
     <li>Once per unsolved level visit, when you solve or leave it: whether you solved it, time spent, edit count, Problems categories and how often they appeared, and which remain if you leave unsolved. The summary counts Fit presses, zoom changes, undos, deletes, and Hint presses and what each did (highlighted, applied, or showed only the output or an input). It also includes final zoom and window size in CSS pixels. The zone resize, Tidy, level switch, open-board, and all-levels counters are always zero in this editor. The summary does not include a board or diagnostic text.</li>
     <li>For JavaScript errors: the error message.</li>

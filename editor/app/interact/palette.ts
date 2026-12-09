@@ -80,8 +80,8 @@ export function paletteItems(game: Game): Section[] {
   return sections;
 }
 
-export const FEEDING_LINE = 'Click or Enter places it under the pointer, wired to the selected input';
-const SIZED_FEEDING_LINE = 'A click places it, a drag sizes it, wired to the selected input';
+export const FEEDING_LINE = 'Click or Enter places it under the pointer, piped to the selected input';
+const SIZED_FEEDING_LINE = 'A click places it, a drag sizes it, piped to the selected input';
 
 export interface BoardDrop {
   over(e: { clientX: number; clientY: number }): boolean;

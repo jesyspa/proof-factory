@@ -34,16 +34,16 @@ export const hasBoxComment = (boxes = []) => boxes.some(({ comment }) => comment
 
 export function diagnosticCode(text) {
   if (text.startsWith('Expected ') && text.includes(', got ')) return 'type-mismatch';
-  if (text.startsWith('Inferred ') && text.includes(', but the wire carries ')) return 'inferred-mismatch';
+  if (text.startsWith('Inferred ') && text.includes(', but the pipe carries ')) return 'inferred-mismatch';
   if (text.includes(' is not visible in ') || (text.startsWith('Move ') && text.includes(' from '))) return 'scope';
-  if (text.startsWith('Wire a proof or value into the Match')) return 'match-wire-scrutinee';
+  if (text.startsWith('Pipe a proof or value into the Match')) return 'match-wire-scrutinee';
   if (text.startsWith('Source has an error: ')) return 'source-error';
-  if (text.startsWith('Wire the inputs that ')) return 'abstract-inputs-first';
+  if (text.startsWith('Pipe the inputs that ')) return 'abstract-inputs-first';
   if (text.startsWith('Cannot match on a value of type ')) return 'invalid-scrutinee';
   if (text.startsWith('Missing arm for ')) return 'missing-arm';
   if (text.startsWith('Match has no arms: ')) return 'match-no-arms';
   const fixed = {
-    'Wiring cycle': 'cycle', 'Socket already wired': 'socket-already-wired',
+    'Pipe cycle': 'cycle', 'Input already piped': 'socket-already-wired',
     'This input belongs to the function': 'blueprint-capped', 'This input belongs to the function': 'blueprint-capped', 'Missing block': 'missing-block',
     'Missing input': 'missing-input', 'Source block is gone': 'missing-source',
   };

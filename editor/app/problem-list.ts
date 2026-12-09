@@ -42,9 +42,9 @@ export type Entry =
 
 export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
-  unfinished: 'Still to wire',
-  invalid: 'Check the wiring',
-  layers: 'Your board has wires between layers',
+  unfinished: 'Still to pipe',
+  invalid: 'Check the pipes',
+  layers: 'Your board has pipes between layers',
   unproved: '✓ Your board checks, but does not prove the target',
   solved: '✓ Level solved',
 };
@@ -170,10 +170,10 @@ function scopeMessage(input: ProblemInput, nodes: ReadonlyMap<NodeId, Node>, roo
   const destArm = dest.map(id => nodes.get(id)).findLast(n => n?.kind === 'arm');
   const location = destArm?.kind === 'arm' && destArm !== to ? ` in ${armName(destArm.ctor)}` : '';
   const feeds = `cannot feed ${destination(input, to, socket)}${location}`;
-  if (arm?.kind === 'arm') return `A wire from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own case.`;
+  if (arm?.kind === 'arm') return `A pipe from ${armName(arm.ctor)} ${feeds}: what it carries exists only inside its own case.`;
   const word = zone.kind === 'lambda' ? lambdaWord(zone.blueprint) : 'zone';
   const name = zone.kind === 'lambda' ? word : `${blockName(zone, socket)} zone`;
-  return `A wire from inside a ${name} ${feeds}: what it carries exists only inside that ${word}. Only the ${word}’s own result leaves it.`;
+  return `A pipe from inside a ${name} ${feeds}: what it carries exists only inside that ${word}. Only the ${word}’s own result leaves it.`;
 }
 
 type Naming = Pick<ProblemInput, 'core' | 'machine' | 'containers' | 'zoneNames' | 'analysis' | 'inputs'>;
@@ -336,7 +336,7 @@ export function problemList(input: ProblemInput): ProblemList {
     };
     const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs a value to split'
       : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${partly(wants(analysis, info.expected!, type), type)}`
-      : `${capital(unnamed())} needs a wire`;
+      : `${capital(unnamed())} needs a pipe`;
     // Job inputs of the socket's type that enter on a higher layer, where
     // they are easy to miss. Not one an arm around the socket has split
     // apart, and none for the input Self recurses on.

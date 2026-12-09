@@ -216,9 +216,9 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
 
 // What to say about a stray part, naming a block as the board does.
 export function strayText(board: Machine, { wire, node }: Stray): string {
-  if (wire) return 'The hint’s solution does not use this wire.';
+  if (wire) return 'The hint’s solution does not use this pipe.';
   const n = board.nodes.find(n => n.id === node);
-  return n ? `The hint’s solution has no “${partLabel(n)}” here.` : 'The hint’s solution is wired differently from this board.';
+  return n ? `The hint’s solution has no “${partLabel(n)}” here.` : 'The hint’s solution is piped differently from this board.';
 }
 
 export const partLabel = (n: Node): string => n.kind === 'const' ? blockLabel(n.name) : n.kind === 'sort' ? (n.level === 0 ? 'Prop' : 'Type')
@@ -269,7 +269,7 @@ export type HintEdit = Exclude<HintStep, { kind: 'output' | 'socket' }>;
 // Apply one step to the caller's edit copy, returning a refusal or the placed block.
 export function applyJobHint(m: Machine, step: HintEdit): { error?: string; placed?: NodeId } {
   if (step.kind === 'wire') {
-    if (hasWireInto(m, step.to)) return { error: 'This input is already wired' };
+    if (hasWireInto(m, step.to)) return { error: 'This input is already piped' };
     const wire = addWire(m, step.from, step.to);
     return typeof wire === 'string' ? { error: wire } : {};
   }
@@ -286,7 +286,7 @@ export function applyJobHint(m: Machine, step: HintEdit): { error?: string; plac
   if (step.kind === 'blueprint') {
     const n = nodesOf(m).get(step.node);
     if (!n || n.locked || n.kind === 'machine' || n.kind === 'arm' || n.kind === 'sort' || n.kind === 'pi') return { error: 'This block cannot be made a blueprint' };
-    if (m.wires.some(w => w.to.node === n.id && step.sockets.some(p => samePort(p, w.to.port)))) return { error: 'This input is already wired' };
+    if (m.wires.some(w => w.to.node === n.id && step.sockets.some(p => samePort(p, w.to.port)))) return { error: 'This input is already piped' };
     n.blueprint ??= { abstract: [] };
     for (const socket of step.sockets) {
       if (isAbstracted(n, socket)) continue;
