@@ -18,14 +18,6 @@
       "leanNote": "Logic books call this step modus ponens. Lean writes a Build as the function followed by what it takes, with a space between."
     },
     {
-      "id": "chain",
-      "title": "Two ifs in a row",
-      "kind": "theorem",
-      "statement": "(p q r : Prop) (hp : p) (hpq : p → q) (hqr : q → r) : r",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "hqr (hpq hp)"
-    },
-    {
       "id": "use_true",
       "title": "Use a rule that asks for True",
       "kind": "theorem",
@@ -44,14 +36,6 @@
       "start": "And.intro hp _",
       "solution": "And.intro hp hq",
       "leanNote": "Lean calls the “both” block `And.intro`, and “first” and “second” are `And.left` and `And.right`."
-    },
-    {
-      "id": "inner_reason",
-      "title": "Take out a reason packed twice",
-      "kind": "theorem",
-      "statement": "(p q r : Prop) (h : (p ∧ q) ∧ r) : q",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "And.right (And.left h)"
     },
     {
       "id": "swap_and",
@@ -94,52 +78,14 @@
       "outro": "Swapping the sides of a choice takes the same wiring. A `p ∨ q` is a choice with a reason on each side."
     },
     {
-      "id": "or_regroup",
-      "title": "Regroup three reasons",
-      "kind": "theorem",
-      "intro": "A Match can also open an item that an arm of another Match hands on. `p ∨ (q ∨ r)` is usually written without the brackets, as `p ∨ q ∨ r`.",
-      "statement": "(p q r : Prop) (h : (p ∨ q) ∨ r) : p ∨ (q ∨ r)",
-      "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match h with\n  | Or.inl x =>\n    match x with\n    | Or.inl a => Or.inl a\n    | Or.inr b => Or.inr (Or.inl b)\n  | Or.inr c => Or.inr (Or.inr c)"
-    },
-    {
-      "id": "identity",
-      "title": "Make an if",
-      "kind": "theorem",
-      "statement": "(p : Prop) : p → p",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": "fun a => _",
-      "solution": "fun a => a",
-      "leanNote": "Read as logic, this says that every claim implies itself."
-    },
-    {
-      "id": "keep",
-      "title": "An if that ignores its input",
-      "kind": "theorem",
-      "intro": "Wires can run into a zone from outside it.",
-      "statement": "(p q : Prop) (hp : p) : q → p",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": "fun (_ : q) => _",
-      "solution": "fun (_ : q) => hp",
-      "leanNote": "Read as logic, this says that once `p` holds, every claim implies it."
-    },
-    {
       "id": "compose",
       "title": "Join two ifs",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun a => hqr (hpq a)",
-      "leanNote": "This says that implication is transitive: if `p` implies `q` and `q` implies `r`, then `p` implies `r`."
-    },
-    {
-      "id": "to_curried",
-      "title": "Turn a both-function into a two-step function",
-      "kind": "theorem",
-      "statement": "(p q r : Prop) (h : p ∧ q → r) : p → q → r",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "fun a (b : q) => h (And.intro a _)",
-      "solution": "fun a (b : q) => h (And.intro a b)"
+      "leanNote": "This says that implication is transitive: if `p` implies `q` and `q` implies `r`, then `p` implies `r`.",
+      "start": "fun a => hqr _"
     },
     {
       "id": "from_curried",
@@ -148,19 +94,9 @@
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => match x with\n  | And.intro a b => h a b",
-      "outro": "So either kind of function can be turned into the other, and `p ∧ q → r` and `p → q → r` say the same thing.",
-      "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry."
-    },
-    {
-      "id": "flip",
-      "title": "Swap the order of two steps",
-      "kind": "theorem",
-      "intro": "A function zone takes its inputs in the order its type lists them, so here the function comes first, then a reason for `q`, then one for `p`.",
-      "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "fun h b a => _",
-      "solution": "fun h b a => h a b",
-      "outro": "Nothing in your wiring depended on which claim was called `p` and which `q`, so the same build also turns `q → p → r` back into `p → q → r`."
+      "outro": "A function that takes its reasons one at a time becomes a function that takes them packed in one item, and either one gets `r` from the same `p` and `q`.",
+      "leanNote": "Turning a function that takes its inputs one at a time into one on pairs is called uncurrying, and the reverse is currying, after the logician Haskell Curry.",
+      "start": "fun x => match x with\n  | And.intro a b => _"
     },
     {
       "id": "not_elim",
@@ -193,6 +129,16 @@
       "solution": "fun hnp => hnp hp"
     },
     {
+      "id": "explosion",
+      "title": "Anything from False",
+      "kind": "theorem",
+      "statement": "(p : Prop) (h : False) : p",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "nomatch h",
+      "outro": "No block packs an item of type `False`, so an arm that would open one never runs, and an output of any type is filled.",
+      "leanNote": "Logic books call this the principle of explosion, or ex falso quodlibet."
+    },
+    {
       "id": "contradiction",
       "title": "Anything from a clash",
       "kind": "theorem",
@@ -218,8 +164,18 @@
       "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "let hnp := And.left h; let hnq := And.right h; fun hpq => match hpq with\n  | Or.inl hp => _\n  | Or.inr hq => _",
-      "solution": "let hnp := And.left h; let hnq := And.right h; fun hpq => match hpq with\n  | Or.inl hp => hnp hp\n  | Or.inr hq => hnq hq",
-      "leanNote": "These two jobs are two of the four directions of De Morgan's laws."
+      "solution": "let hnp := And.left h; let hnq := And.right h; fun hpq => match hpq with\n  | Or.inl hp => hnp hp\n  | Or.inr hq => hnq hq"
+    },
+    {
+      "id": "or_not_to_not_and",
+      "title": "Rule out both claims together",
+      "kind": "theorem",
+      "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "fun hpq => match h with\n  | Or.inl hnp => _\n  | Or.inr hnq => _",
+      "solution": "fun hpq => match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
+      "outro": "Whichever side of the or holds, the `p ∧ q` hands over the reason that side rules out.",
+      "leanNote": "This is the third of the four directions of De Morgan's laws that need no extra axiom; the fourth, `¬(p ∧ q) → ¬p ∨ ¬q`, needs the law of excluded middle."
     },
     {
       "id": "iff_make",
@@ -321,7 +277,7 @@
     },
     {
       "id": "make_if",
-      "before": "identity",
+      "before": "compose",
       "title": "Make an if",
       "beats": [
         {
@@ -338,7 +294,7 @@
     },
     {
       "id": "two_reasons",
-      "before": "to_curried",
+      "before": "from_curried",
       "title": "Two reasons, one at a time",
       "beats": [
         {
@@ -397,7 +353,7 @@
     },
     {
       "id": "false",
-      "before": "contradiction",
+      "before": "explosion",
       "title": "Nothing to open",
       "beats": [
         {

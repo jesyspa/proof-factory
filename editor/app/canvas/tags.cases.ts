@@ -287,7 +287,7 @@ test('a block widened by its types keeps its column', () => {
 
 test('a zone input a few pixels off the inlet it feeds stands over it', () => {
   const draft = deferredGame(shiftFixtures('draft/numbers.json', 'draft/products.json', 'draft/shift3.json'));
-  draft.open(2, draft.outline[2].levels.findIndex(level => level.id === 'to_curried'), true);
+  draft.open(2, draft.outline[2].levels.findIndex(level => level.id === 'from_curried'), true);
   draft.load(draft.shift.machine(draft.i, { solution: true }));
   draft.refineRoutes();
   const { wires } = draft.scene.full!;

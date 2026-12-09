@@ -18,6 +18,17 @@
       "outro": "The number goes on {canvasLevel:1} because it changes the claim, and so the type, of what the Build hands back: fed 3, the `∀ n, Q n` gives a reason for `Q 3`."
     },
     {
+      "id": "specialize_imp",
+      "title": "Prove Q for 3 from P for 3",
+      "kind": "theorem",
+      "intro": "After the number, the Build's next socket wants a reason for the claim that number makes.",
+      "statement": "(P Q : Nat → Prop) (h : ∀ n, P n → Q n) (hp : P 3) : Q 3",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
+      "noInfer": ["Build 0"],
+      "start": "h _ hp",
+      "solution": "h 3 hp"
+    },
+    {
       "id": "generalize",
       "title": "Prove Q for every value",
       "kind": "theorem",
@@ -65,6 +76,17 @@
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "highlights": ["Exists.intro"],
       "solution": "Exists.intro 0 (h 0)"
+    },
+    {
+      "id": "witness_both",
+      "title": "One value for both claims",
+      "kind": "theorem",
+      "statement": "(α : Type) (P Q : α → Prop) (a : α) (hp : P a) (hq : Q a) : ∃ x, P x ∧ Q x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Exists.intro 2"],
+      "start": "Exists.intro _ (And.intro hp hq)",
+      "solution": "Exists.intro a (And.intro hp hq)",
+      "outro": "The one value `a` is packed once, and both reasons are about it."
     },
     {
       "id": "match_exists",

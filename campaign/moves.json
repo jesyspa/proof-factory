@@ -44,7 +44,14 @@
   "draft/shift3.json": {
     "shift": "Reasons",
     "jobs": {
-      "excluded_middle": "draft/classical.json"
+      "excluded_middle": "draft/classical.json",
+      "chain": null,
+      "inner_reason": null,
+      "or_regroup": null,
+      "identity": null,
+      "keep": null,
+      "to_curried": null,
+      "flip": null
     },
     "scenes": {
       "either_way": "draft/classical.json"

@@ -219,27 +219,22 @@
       "track": "proofs",
       "levels": [
         { "id": "use_rule", "title": "Use an if" },
-        { "id": "chain", "title": "Two ifs in a row" },
         { "id": "use_true", "title": "Use a rule that asks for True" },
         { "id": "both", "title": "Pack two reasons" },
-        { "id": "inner_reason", "title": "Take out a reason packed twice" },
         { "id": "swap_and", "title": "Swap the reasons in a pair" },
         { "id": "either_left", "title": "Pack the left side of an or" },
         { "id": "cases", "title": "Reach r either way" },
         { "id": "or_swap", "title": "Swap the sides of an or" },
-        { "id": "or_regroup", "title": "Regroup three reasons" },
-        { "id": "identity", "title": "Make an if" },
-        { "id": "keep", "title": "An if that ignores its input" },
         { "id": "compose", "title": "Join two ifs" },
-        { "id": "to_curried", "title": "Turn a both-function into a two-step function" },
         { "id": "from_curried", "title": "Turn a two-step function into a both-function" },
-        { "id": "flip", "title": "Swap the order of two steps" },
         { "id": "not_elim", "title": "Reach False from not p" },
         { "id": "modus_tollens", "title": "Rule out the premise" },
         { "id": "double_negation", "title": "Prove not not p" },
+        { "id": "explosion", "title": "Anything from False" },
         { "id": "contradiction", "title": "Anything from a clash" },
         { "id": "not_or_to_and_not", "title": "Rule out each side of an or" },
         { "id": "and_not_to_not_or", "title": "Neither claim can hold" },
+        { "id": "or_not_to_not_and", "title": "Rule out both claims together" },
         { "id": "iff_make", "title": "Pack both ways" },
         { "id": "iff_use", "title": "Go back from q to p" }
       ],
@@ -249,10 +244,10 @@
         { "id": "open_and", "before": "swap_and", "title": "Opening an and" },
         { "id": "or", "before": "either_left", "title": "One reason or another" },
         { "id": "open_or", "before": "cases", "title": "Opening an or" },
-        { "id": "make_if", "before": "identity", "title": "Make an if" },
-        { "id": "two_reasons", "before": "to_curried", "title": "Two reasons, one at a time" },
+        { "id": "make_if", "before": "compose", "title": "Make an if" },
+        { "id": "two_reasons", "before": "from_curried", "title": "Two reasons, one at a time" },
         { "id": "not", "before": "not_elim", "title": "Saying no" },
-        { "id": "false", "before": "contradiction", "title": "Nothing to open" },
+        { "id": "false", "before": "explosion", "title": "Nothing to open" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
         { "id": "closing", "before": "end", "title": "Reasons are items" }
       ]
@@ -267,11 +262,13 @@
       "track": "proofs",
       "levels": [
         { "id": "pick_claim", "title": "Prove Q for 3" },
+        { "id": "specialize_imp", "title": "Prove Q for 3 from P for 3" },
         { "id": "generalize", "title": "Prove Q for every value" },
         { "id": "forall_and", "title": "Prove both for every value" },
         { "id": "forall_trans", "title": "Every P is a Q" },
         { "id": "witness", "title": "Show P holds somewhere" },
         { "id": "some_number", "title": "Find a number with Q" },
+        { "id": "witness_both", "title": "One value for both claims" },
         { "id": "match_exists", "title": "Keep the value for P" },
         { "id": "match_exists_build", "title": "Get Q from some value" },
         { "id": "not_exists", "title": "Show P holds nowhere" }
@@ -294,10 +291,12 @@
         { "id": "excluded_middle", "title": "Reach q whether p holds or not" },
         { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
         { "id": "de_morgan", "title": "At least one claim is false" },
-        { "id": "not_not_elim", "title": "Use a ¬¬p as a p" }
+        { "id": "not_not_elim", "title": "Use a ¬¬p as a p" },
+        { "id": "forall_em", "title": "Every number satisfies P, or not" }
       ],
       "scenes": [
-        { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" }
+        { "id": "either_way", "before": "excluded_middle", "title": "Split on a claim" },
+        { "id": "statements", "before": "forall_em", "title": "Build a statement" }
       ]
     },
     {
@@ -311,6 +310,7 @@
         { "id": "reflexive", "title": "Prove a equals itself" },
         { "id": "symmetric", "title": "Reverse an equality" },
         { "id": "substitute", "title": "Transfer P from a to b" },
+        { "id": "substitute_back", "title": "Transfer P from b to a" },
         { "id": "flip_rule", "title": "Turn a rule's equation round" },
         { "id": "chain_two", "title": "Join two equalities" },
         { "id": "equation_chain", "title": "Join equalities that face opposite ways" },

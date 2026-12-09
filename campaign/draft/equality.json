@@ -34,6 +34,15 @@
       "leanNote": "This is dependent pattern matching: the types in an arm change to fit the case it handles."
     },
     {
+      "id": "substitute_back",
+      "title": "Transfer P from b to a",
+      "kind": "theorem",
+      "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (hb : P b) : P a",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match h with\n  | Eq.refl _ => hb",
+      "outro": "This time the arm asks for `P a`, and the reason for `P b` proves it because its type changed to `P a` too. A Match changes the types of inputs as well as that of the output."
+    },
+    {
       "id": "flip_rule",
       "title": "Turn a rule's equation round",
       "intro": "The “flip” block turns a proof of `a = b` into a proof of `b = a`.",

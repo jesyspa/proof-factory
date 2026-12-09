@@ -51,6 +51,19 @@
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
       "outro": "Where `p` fails, the `¬¬p` turns the `¬p` into `False`, so only the arm with a `p` has work to do.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
+    },
+    {
+      "id": "forall_em",
+      "title": "Every number satisfies P, or not",
+      "kind": "theorem",
+      "intro": "“holds or not” works for any claim, so you don't have to decide which side holds.",
+      "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
+      "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
+      "start": "Classical.em _",
+      "noInfer": ["Classical.em 0", "Build 0"],
+      "highlights": ["pi"],
+      "solution": "Classical.em (∀ (n : Nat), P n)",
+      "outro": "The claim you built is itself a thing on the board, so it travels on {canvasLevel:1}. It mentions the type `Nat`, which travels on {canvasLevel:2}."
     }
   ],
   "scenes": [
@@ -71,6 +84,18 @@
             "statement": "(r s : Prop) : s",
             "term": "match Classical.em r with\n  | Or.inl a => _\n  | Or.inr b => _"
           }
+        }
+      ]
+    },
+    {
+      "id": "statements",
+      "before": "forall_em",
+      "title": "Build a statement",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "So far your function zones have built proofs. A Π zone builds the statement itself, such as `∀ n : Nat, n = n` here.",
+          "board": { "statement": ": Prop", "term": "∀ (n : Nat), n = n" }
         }
       ]
     }
