@@ -1,7 +1,7 @@
 {
   "id": "ListsAndTrees",
   "title": "Lists and trees",
-  "intro": "A list holds any number of things of one type, in order, and a tree holds them in branches.",
+  "intro": "A list holds any number of values of one type, in order, and a tree holds them in branches.",
   "needs": ["NaturalNumbersAndRecursion", "TypeOperators"],
   "types": [
     {
@@ -14,6 +14,7 @@
     {
       "id": "two_list",
       "title": "A list of two numbers",
+      "intro": "The “cons” on the board already puts `m` at the front. Its other input takes the rest of the list.",
       "kind": "def",
       "statement": "(m n : Nat) : List Nat",
       "allows": { "constants": ["List.nil", "List.cons"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -26,6 +27,7 @@
     {
       "id": "length",
       "title": "Count the values",
+      "intro": "Self still needs a list to count, and the “empty” case needs a number.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +38,7 @@
         { "α": "Nat", "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }
       ],
-      "outro": "No value reaches the output, so the same machine counts a list of any type."
+      "outro": "Your machine counts the values without looking at any of them, so it counts a list of any type."
     },
     {
       "id": "append",
@@ -70,17 +72,18 @@
     {
       "id": "reverse",
       "title": "Reverse a list",
+      "intro": "“join” is your level “Join two lists”. It puts all the values of its first list in front of its second.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
-      "intro": "“join” is your level “Join two lists”. It puts all the values of its first list in front of its second.",
       "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["append"],
       "start": "match xs with\n  | List.nil => _\n  | List.cons h t => _",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append α (reverse α t) (List.cons h List.nil)",
       "values": [
         { "α": "Nat", "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }
       ],
-      "outro": "The first value goes last, joined on as a list of its own, `[k]`, behind the rest in reverse."
+      "outro": "The first value has to go last. “join” takes two lists, so `h` goes in as a list of its own, `[h]`, behind the rest in reverse."
     },
     {
       "id": "single",
@@ -95,12 +98,13 @@
     {
       "id": "mirror",
       "title": "Mirror",
+      "intro": "A Match on a tree has a case for “leaf” and a case for “branch”. The “branch” case hands you the left tree `l`, the value `x` and the right tree `r`.",
       "kind": "def",
       "statement": "(α : Type) (t : Tree α) : Tree α",
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α _) x (mirror α _)",
       "solution": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α r) x (mirror α l)",
-      "outro": "Self may take either subtree, because both are smaller than the branch they came from.",
+      "outro": "Self may take either inner tree, because both are smaller than the tree they came from.",
       "leanNote": "Calling Self only on parts of the input is called structural recursion."
     },
     {
@@ -109,7 +113,8 @@
       "kind": "def",
       "statement": "(t : Tree Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match t with\n  | Tree.leaf => Nat.zero\n  | Tree.node l x r => total l + x + total r"
+      "solution": "match t with\n  | Tree.leaf => Nat.zero\n  | Tree.node l x r => total l + x + total r",
+      "outro": "Each “branch” adds its value to what Self finds in its two inner trees, and each “leaf” adds nothing."
     }
   ],
   "scenes": [
@@ -120,11 +125,11 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A list holds any number of things of one type, in order. A value of type `List Nat` holds numbers."
+          "text": "A pair holds exactly two values. A list holds any number of values of one type, in order: a `List Nat` holds numbers."
         },
         {
           "id": "b2",
-          "text": "An “cons” machine puts a value at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
+          "text": "A “cons” machine puts a value at the front of a list. Here the `List Nat` input holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
           "board": {
             "statement": "(n : Nat) (rest : List Nat) : List Nat",
             "term": "List.cons n rest",
@@ -146,7 +151,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every list is empty, or is a value added to the front of another list. So a Match on a list has a case for each.",
+          "text": "To use the values in a list, you have to open it. Every list is empty, or is a value added to the front of another list, so a Match on a list has a case for each.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => _"
@@ -154,7 +159,7 @@
         },
         {
           "id": "b2",
-          "text": "The “cons” case hands you the first value, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
+          "text": "The “cons” case hands you the first value, `h`, and the list of the others, `t`. The list with `h` in front of `t` is written `h :: t`.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => t",
@@ -168,10 +173,13 @@
       "id": "trees",
       "before": "single",
       "beats": [
-        { "id": "b1", "text": "A kind of value can be given by the machines that make one. A tree is such a kind." },
+        {
+          "id": "b1",
+          "text": "A list keeps its values in one line. A tree branches: it can hold a value with a smaller tree on each side."
+        },
         {
           "id": "b2",
-          "text": "A `Tree Nat` value holds numbers. The `leaf` machine makes an empty one.",
+          "text": "A `Tree Nat` holds numbers. The “leaf” machine makes a tree with no numbers in it.",
           "board": { "statement": ": Tree Nat", "term": "Tree.leaf" }
         },
         {

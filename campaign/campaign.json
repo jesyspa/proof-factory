@@ -208,7 +208,7 @@
         { "id": "three_steps", "title": "Three steps that can fail" },
         { "id": "add_maybe", "title": "Add two numbers that may be missing" },
         { "id": "for_each", "title": "Gather a list from each value" },
-        { "id": "all_pairs", "title": "Pair every x with every y" },
+        { "id": "all_pairs", "title": "Make every pair from two lists" },
         { "id": "tick", "title": "Read the count and add one" },
         { "id": "run_tick", "title": "Run tick from n" },
         { "id": "pass_count", "title": "Run one State after another" },
