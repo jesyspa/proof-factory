@@ -29,9 +29,10 @@ export const shownName = (name: string): string => isFloorConstant(name) ? name.
 export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 
 // The board's words for these constants, with the symbol of the connective
-// they belong to. A theorem's block shows its statement, a constant that Lean
-// users know by a short name (`refl`, `cons`, `map`) keeps that name, and the
-// rest say what they do. Match arms use their constructor's word. A
+// they belong to. A theorem is named by its statement, which its palette entry
+// shows; its block on the board has no title, because its output shows what it
+// proves. A constant that Lean users know by a short name (`refl`, `cons`,
+// `map`) keeps that name, and the rest say what they do. Match arms use their constructor's word. A
 // `Classical.em` block shows its proposition, as `q ∨ ¬q`, once one is known.
 // Names without a dot, other than `congrArg`, are jobs, whose finished machines
 // are blocks of later jobs.
@@ -49,7 +50,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
   ['Option.some', ['some']], ['Option.none', ['none']],
   ['List.cons', ['cons']], ['List.nil', ['empty']], ['List.append', ['join']],
-  ['Nat.zero', ['0']], ['Nat.le.refl', ['∀ n, n ≤ n', '≤']], ['Nat.le.step', ['∀ n m, n ≤ m → n ≤ m + 1', '≤']],
+  ['Nat.zero', ['0']], ['Nat.le.refl', ['refl', '≤']], ['Nat.le.step', ['step', '≤']],
   ['Bool.false', ['false']], ['Bool.true', ['true']], ['Unit.unit', ['unit']],
   ['Even.zero', ['0 is even']], ['Even.step', ['n + 2 is even']],
   ['Light.red', ['red']], ['Light.amber', ['amber']], ['Light.green', ['green']],

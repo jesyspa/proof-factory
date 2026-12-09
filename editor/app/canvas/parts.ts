@@ -101,6 +101,10 @@ function disjuncts(elab: BoardAnalysis, n: Node): (Term | undefined)[] {
   return type ? spine(elab.metas.whnf(type))[1].map(p => elab.metas.hasMeta(p) ? undefined : p) : [];
 }
 
+function isTheorem(core: Core, name: string): boolean {
+  try { const d = boardDeclaration(core, name); return d.kind === 'definition' && d.theorem; } catch { return false; }
+}
+
 // `q ∨ ¬q` for a `Classical.em` block whose input is `q`.
 function appliedLabel(elab: BoardAnalysis, n: Node): string | undefined {
   if (n.kind !== 'const' || n.name !== 'Classical.em') return;
@@ -349,11 +353,13 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
         q.showName = true;
       }
     }
+    // A theorem's block has no title: its output shows what it proves.
+    const theorem = n.kind === 'const' && !zoned && isTheorem(core, n.name);
     byId.set(n.id, {
-      id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : label,
+      id: n.id, node: n, shape: zone ? 'zone' : n.kind === 'match' ? 'match' : 'block', kind, title: n.kind === 'machine' ? machine.name : theorem ? '' : label,
       layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
       ...(n.kind === 'const' && !zoned && blockSymbol(n.name) ? { symbol: blockSymbol(n.name) } : {}),
-      ...(n.kind === 'const' && blockLabel(n.name) !== shownName(n.name) ? { lean: shownName(n.name) } : {}),
+      ...(n.kind === 'const' && !theorem && blockLabel(n.name) !== shownName(n.name) ? { lean: shownName(n.name) } : {}),
       blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked,
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });
