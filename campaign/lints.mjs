@@ -34,8 +34,13 @@ const banned = /** @type {const} */ ([
 // can be an English word, so only a code span of the name alone refers to its
 // block. A longer code span quotes an expression as wires write it.
 const isJobName = (/** @type {string} */ name) => !name.includes('.') && name !== 'congrArg';
-const names = [...boardWords.keys()];
+// A constant whose block shows its own name, as congrArg's does, may be named.
+const names = [...boardWords.keys()].filter((name) => isJobName(name) || boardWords.get(name) !== name);
 const leanConstant = new RegExp(String.raw`(?<![\w.'])(?:${names.filter((n) => !isJobName(n)).join('|').replaceAll('.', '\\.')})(?![\w']|\.\w)|(?<=\x60)(?:${names.filter(isJobName).join('|')})(?=\x60)`);
+
+const quoted = new Set(boardWords.values());
+/** Text without the machine names it quotes. @param {string | undefined} text */
+const unquoted = (text) => text?.replace(/“([^”]*)”/g, (all, name) => quoted.has(name) ? '' : all);
 
 /** @param {string} text */
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
@@ -50,8 +55,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   const found = [];
   /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
   const avoided = (at, text) => {
-    const quoted = new Set(boardWords.values());
-    const shown = names ? text?.replace(/“([^”]*)”/g, (all, name) => quoted.has(name) ? '' : all) : undefined;
+    const shown = names ? unquoted(text) : undefined;
     for (const [word, instead] of banned) {
       const hit = shown?.match(word);
       if (hit) found.push({ ...at, code: 'banned-word', term: hit[0], message: `“${hit[0]}” is not a word for the player: say “${instead}”` });
@@ -66,7 +70,8 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
   const plain = (at, text) => {
     named(at, text);
-    const word = vocabulary && text?.match(leanVocabulary);
+    // A machine's name in quotes may hold one, as in “excluded middle”.
+    const word = vocabulary && unquoted(text)?.match(leanVocabulary);
     if (word) found.push({ ...at, code: 'lean-vocabulary', term: word[0], message: `“${word[0]}” belongs in the Lean note` });
   };
   named({ field: 'title' }, chapter.title);

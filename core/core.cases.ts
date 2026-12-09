@@ -731,8 +731,8 @@ test('shows terms as the board writes them: quantifiers, dot projections, hidden
     constructor: { name: 'Pt.mk', type: arrow(nat, C('Pt')) } });
   assert.equal(show(succ(C('Pt.x', pt)), hooks), 'Nat.succ pt.x');
   assert.equal(show(refl(nat, zero), hooks), 'Eq.refl 0');
-  assert.equal(show(refl(nat, zero), { ...hooks, boardNames: true }), 'same 0');
-  assert.equal(show(app(C('succ_add'), n, zero), { boardNames: true }), '“move\u00a0+1\u00a0out” n 0');
+  assert.equal(show(refl(nat, zero), { ...hooks, boardNames: true }), 'refl 0');
+  assert.equal(show(app(C('succ_add'), n, zero), { boardNames: true }), '“m\u00a0+\u00a01\u00a0+\u00a0n\u00a0=\u00a0m\u00a0+\u00a0n\u00a0+\u00a01” n 0');
   assert.equal(show(refl(nat, zero)), 'Eq.refl Nat 0');
   // A definition's type inputs are left out where a later input tells them.
   const T = variable('T'), item = variable('item');

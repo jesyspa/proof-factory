@@ -1,7 +1,7 @@
 {
   "id": "ClassicalLogic",
   "title": "Classical logic",
-  "intro": "A proposition holds or it fails. The “holds or not” machine hands on one of the two without saying which, and a Match on it has a case for each.",
+  "intro": "A proposition holds or it fails. The “excluded middle” machine hands on one of the two without saying which, and a Match on it has a case for each.",
   "needs": ["Reasons", "Predicate"],
   "track": "proofs",
   "levels": [
@@ -13,8 +13,8 @@
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
-      "outro": "“holds or not” covers any proposition without saying which side holds, so a function for each side is enough to reach `q`.",
-      "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: something taken as true without proof."
+      "outro": "“excluded middle” covers any proposition without saying which side holds, so a function for each side is enough to reach `q`.",
+      "leanNote": "“excluded middle” is `Classical.em`, the law of excluded middle in Lean. It is an axiom: something taken as true without proof."
     },
     {
       "id": "by_contrapositive",
@@ -56,7 +56,7 @@
       "id": "forall_em",
       "title": "Every number satisfies P, or not",
       "kind": "theorem",
-      "intro": "“holds or not” works for any proposition, so you don't have to decide which side holds.",
+      "intro": "“excluded middle” works for any proposition, so you don't have to decide which side holds.",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
       "start": "Classical.em _",
@@ -74,7 +74,7 @@
       "beats": [
         {
           "id": "b2",
-          "text": "The “holds or not” machine hands on a value of type `r ∨ ¬r` for any proposition `r`, without saying which side holds.",
+          "text": "The “excluded middle” machine hands on a value of type `r ∨ ¬r` for any proposition `r`, without saying which side holds.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         },
         {

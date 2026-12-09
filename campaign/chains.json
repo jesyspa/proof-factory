@@ -116,13 +116,13 @@
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
-      "outro": "Your machine joins the Machines panel as “pass the count”. Each `State` counts on from where the one before it stopped.",
+      "outro": "Your machine joins the Machines panel as “state and then”. Each `State` counts on from where the one before it stopped.",
       "leanNote": "`State` with this operation is known as the state monad."
     },
     {
       "id": "count_twice",
       "title": "Two ticks",
-      "intro": "“pass the count” feeds its step only the value, and looks after the count itself. “state” can make a `State` that hands back any value and leaves the count as it was.",
+      "intro": "“state and then” feeds its step only the value, and looks after the count itself. “state” can make a `State` that hands back any value and leaves the count as it was.",
       "kind": "def",
       "statement": ": State (Nat × Nat)",
       "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -214,7 +214,7 @@
         },
         {
           "id": "b3",
-          "text": "“pass the count” runs its step on the value of a `State`, with the count handed along.",
+          "text": "“state and then” runs its step on the value of a `State`, with the count handed along.",
           "board": {
             "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
             "term": "pass_count _ _ first f"

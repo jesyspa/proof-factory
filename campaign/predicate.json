@@ -70,7 +70,7 @@
     {
       "id": "some_number",
       "title": "Find a number with Q",
-      "intro": "“example” takes whichever value you give it, as long as the proof is about that same value.",
+      "intro": "“witness” takes whichever value you give it, as long as the proof is about that same value.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : ∃ n, Q n",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
@@ -205,7 +205,7 @@
         },
         {
           "id": "b2",
-          "text": "The “example” machine puts a value, which goes in on {canvasLevel:1}, together with a proof about it.",
+          "text": "The “witness” machine puts a value, which goes in on {canvasLevel:1}, together with a proof about it.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (b : α) (hb : P b) : ∃ x, P x",
             "term": "Exists.intro b hb",

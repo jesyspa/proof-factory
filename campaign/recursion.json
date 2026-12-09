@@ -101,7 +101,7 @@
       "id": "is_even",
       "title": "Test whether a number is even",
       "kind": "def",
-      "intro": "“opposite” is the level “Flip a Bool”. Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even.",
+      "intro": "“not” is the level “Flip a Bool”. Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even.",
       "statement": "(n : Nat) : Bool",
       "allows": { "constants": ["Bool.true", "negate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],

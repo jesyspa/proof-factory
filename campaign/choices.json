@@ -127,7 +127,7 @@
       "title": "Make a value that holds no shape",
       "kind": "def",
       "statement": ": Unit ⊕ Shape",
-      "intro": "`Unit` is a type with a single value, which the “only value” machine makes. A value of type `Unit ⊕ Shape` holds a shape on the right, or that value on the left to say there is no shape.",
+      "intro": "`Unit` is a type with a single value, which the “unit” machine makes. A value of type `Unit ⊕ Shape` holds a shape on the right, or that value on the left to say there is no shape.",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit", "Shape.triangle", "Shape.square", "Shape.arrow"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Unit.unit"],
       "solution": "Sum.inl Unit.unit"

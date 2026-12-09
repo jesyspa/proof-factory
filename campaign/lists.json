@@ -51,7 +51,7 @@
         { "α": "Nat", "xs": "List.cons 1 (List.cons 2 List.nil)", "ys": "List.cons 3 List.nil" },
         { "α": "Nat", "xs": "List.nil", "ys": "List.cons 3 List.nil" }
       ],
-      "outro": "Self joins the rest of `xs` to `ys`, and “add front” puts the first value back on. `ys` goes in whole."
+      "outro": "Self joins the rest of `xs` to `ys`, and “cons” puts the first value back on. `ys` goes in whole."
     },
     {
       "id": "map",
@@ -124,7 +124,7 @@
         },
         {
           "id": "b2",
-          "text": "An “add front” machine puts a value at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
+          "text": "An “cons” machine puts a value at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
           "board": {
             "statement": "(n : Nat) (rest : List Nat) : List Nat",
             "term": "List.cons n rest",
@@ -154,7 +154,7 @@
         },
         {
           "id": "b2",
-          "text": "The “add front” case hands you the first value, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
+          "text": "The “cons” case hands you the first value, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => t",

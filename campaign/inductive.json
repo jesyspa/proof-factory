@@ -71,7 +71,7 @@
       "title": "Joining an empty list on the right",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Make blueprint turns a machine into a function whose inputs are its empty inputs; a wired input stays wired, and the function uses what it carries every time.\n\n“both sides” takes its function on {canvasLevel:1}, and only machines on that layer can feed it. A machine you pick and click onto an empty input is wired to it, on the input’s layer.",
+      "intro": "Make blueprint turns a machine into a function whose inputs are its empty inputs; a wired input stays wired, and the function uses what it carries every time.\n\n“congrArg” takes its function on {canvasLevel:1}, and only machines on that layer can feed it. A machine you pick and click onto an empty input is wired to it, on the input’s layer.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (append_nil α t)",
       "noInfer": ["congrArg 4", "List.cons 1"],
@@ -105,7 +105,7 @@
       "title": "Reversing twice restores the list",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "intro": "“last to first” is your proof that reversing a list with `x` joined on at its end puts `x` in front.",
+      "intro": "“reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
@@ -122,7 +122,7 @@
       "noInfer": ["Self 1"],
       "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
-      "outro": "Each subtree gets its own proof from Self, and each “both sides” machine uses one of them inside the branch.",
+      "outro": "Each subtree gets its own proof from Self, and each “congrArg” machine uses one of them inside the branch.",
       "leanNote": "This is induction on trees, with one induction hypothesis for every subtree."
     }
   ],

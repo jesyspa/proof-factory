@@ -28,30 +28,32 @@ export const shownName = (name: string): string => isFloorConstant(name) ? name.
 // A numeral is a constant named by its decimal digits; see Core.declaration.
 export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 
-// The board names these constants by what they do, with the symbol of the
-// connective they belong to. Match arms use their constructor's word. A
-// `Classical.em` block shows its proposition, as `q holds or not`, once one is known.
+// The board's words for these constants, with the symbol of the connective
+// they belong to. A theorem's block shows its statement, a constant that Lean
+// users know by a short name (`refl`, `cons`, `map`) keeps that name, and the
+// rest say what they do. Match arms use their constructor's word. A
+// `Classical.em` block shows its proposition, as `q ∨ ¬q`, once one is known.
 // Names without a dot, other than `congrArg`, are jobs, whose finished machines
 // are blocks of later jobs.
 const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([
   ['True.intro', ['trivial', '⊤']],
   ['And.intro', ['both', '∧']], ['And.left', ['first', '∧']], ['And.right', ['second', '∧']],
-  ['Or.inl', ['left', '∨']], ['Or.inr', ['right', '∨']], ['Classical.em', ['holds or not', '∨']],
+  ['Or.inl', ['left', '∨']], ['Or.inr', ['right', '∨']], ['Classical.em', ['excluded middle', '∨']],
   ['Iff.intro', ['both ways', '↔']], ['Iff.mp', ['forwards', '↔']], ['Iff.mpr', ['backwards', '↔']],
-  ['Exists.intro', ['example', '∃']],
-  ['Eq.refl', ['same', '=']], ['Eq.symm', ['flip', '=']], ['Eq.trans', ['chain', '=']], ['congrArg', ['both sides', '=']],
+  ['Exists.intro', ['witness', '∃']],
+  ['Eq.refl', ['refl', '=']], ['Eq.symm', ['symm', '=']], ['Eq.trans', ['trans', '=']], ['congrArg', ['congrArg', '=']],
   ['Nat.succ', ['+1']],
   ['Shape.triangle', ['triangle']], ['Shape.square', ['square']], ['Shape.arrow', ['arrow']], ['Shape.turn', ['turn']],
   ['Colour.red', ['red']], ['Colour.blue', ['blue']], ['Colour.yellow', ['yellow']], ['Part.paint', ['paint']], ['Part.stack', ['stack']],
   ['Prod.mk', ['pair', '×']], ['Prod.fst', ['first', '×']], ['Prod.snd', ['second', '×']],
   ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
   ['Option.some', ['some']], ['Option.none', ['none']],
-  ['List.cons', ['add front']], ['List.nil', ['empty']], ['List.append', ['join']],
-  ['Nat.zero', ['0']], ['Nat.le.refl', ['same', '≤']], ['Nat.le.step', ['one more', '≤']],
-  ['Bool.false', ['false']], ['Bool.true', ['true']], ['Unit.unit', ['only value']],
-  ['Even.zero', ['0 is even']], ['Even.step', ['two more']],
+  ['List.cons', ['cons']], ['List.nil', ['empty']], ['List.append', ['join']],
+  ['Nat.zero', ['0']], ['Nat.le.refl', ['n ≤ n', '≤']], ['Nat.le.step', ['n ≤ m + 1', '≤']],
+  ['Bool.false', ['false']], ['Bool.true', ['true']], ['Unit.unit', ['unit']],
+  ['Even.zero', ['0 is even']], ['Even.step', ['n + 2 is even']],
   ['Light.red', ['red']], ['Light.amber', ['amber']], ['Light.green', ['green']],
-  ['Vec.cons', ['add front']], ['Vec.nil', ['empty']],
+  ['Vec.cons', ['cons']], ['Vec.nil', ['empty']],
   ['Tree.leaf', ['leaf']], ['Tree.node', ['branch']],
   ['Point.mk', ['point']], ['Point.x', ['x']], ['Point.y', ['y']],
   ['Order.mk', ['order']], ['Order.colour', ['colour']], ['Order.shape', ['shape']], ['Order.count', ['count']],
@@ -59,16 +61,16 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['State.mk', ['state']], ['State.run', ['run']],
 
   ['match_and', ['swap', '∧']],
-  ['paint_with', ['paint with']], ['paint_any', ['paint any']], ['paint_maker', ['paint maker']], ['sum_pair', ['add pair']], ['paint_pair', ['paint pair']], ['revAcc', ['reverse onto']], ['revAcc_spec', ['check reverse onto']],
+  ['paint_with', ['paint with']], ['paint_any', ['paint any']], ['paint_maker', ['paint maker']], ['sum_pair', ['add pair']], ['paint_pair', ['paint pair']],
   ['two', ['two']], ['plusTwo', ['+2']], ['pred', ['−1']], ['add', ['add']], ['double', ['double']], ['mul', ['multiply']],
-  ['succ_congr', ['+1 both sides']], ['zero_add', ['0 + n = n']], ['succ_add', ['move +1 out']], ['add_comm', ['swap the sum']],
-  ['iterate', ['repeat']], ['negate', ['opposite']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']], ['try_pred', ['−1 if possible']], ['both_true', ['both true']],
-  ['nums', ['0, 1']], ['length', ['length']], ['append', ['join']], ['map', ['change each']], ['plus', ['add by counting']],
-  ['append_nil', ['join with empty']], ['append_assoc', ['regroup joins']], ['reverse', ['reverse']],
-  ['reverse_append', ['reverse a join']], ['reverse_append_singleton', ['last to first']],
-  ['next', ['next light']], ['single', ['one-value tree']], ['mirror', ['mirror']],
+  ['succ_congr', ['a + 1 = b + 1']], ['zero_add', ['0 + n = n']], ['succ_add', ['m + 1 + n = m + n + 1']], ['add_comm', ['m + n = n + m']],
+  ['iterate', ['repeat']], ['negate', ['not']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']], ['try_pred', ['−1 if possible']], ['both_true', ['both true']],
+  ['length', ['length']], ['append', ['join']], ['map', ['map']],
+  ['append_nil', ['join with empty']], ['reverse', ['reverse']],
+  ['reverse_append_singleton', ['reverse (join xs [x]) = cons x (reverse xs)']],
+  ['next', ['next light']], ['single', ['single']], ['mirror', ['mirror']],
   ['count_up', ['count up']], ['run_twice', ['step twice']], ['tick', ['tick']],
-  ['and_then', ['and then']], ['for_each', ['for each']], ['pass_count', ['pass the count']], ['run_tick', ['run tick']],
+  ['and_then', ['and then']], ['for_each', ['for each']], ['pass_count', ['state and then']], ['run_tick', ['run tick']],
   ['option_map', ['option map']], ['option_bind', ['option bind']], ['list_bind', ['list bind']], ['state_bind', ['state bind']],
 ]);
 export const boardWords: ReadonlyMap<string, string> = new Map([...words].map(([name, [word]]) => [name, word]));

@@ -101,15 +101,14 @@ function disjuncts(elab: BoardAnalysis, n: Node): (Term | undefined)[] {
   return type ? spine(elab.metas.whnf(type))[1].map(p => elab.metas.hasMeta(p) ? undefined : p) : [];
 }
 
-// `q holds or not` for a `Classical.em` block whose input is `q`.
+// `q ∨ ¬q` for a `Classical.em` block whose input is `q`.
 function appliedLabel(elab: BoardAnalysis, n: Node): string | undefined {
   if (n.kind !== 'const' || n.name !== 'Classical.em') return;
   // An empty input has no proposition, even where the board implies one.
   if (elab.sockets.get(n.id)?.some(s => s.missing)) return;
   const [p] = disjuncts(elab, n);
   if (!p) return;
-  // Printing the negation brackets the proposition as a part of a sentence.
-  return `${elab.metas.show(app(constant('Not'), p)).slice(1)} holds or not`;
+  return elab.metas.show(app(constant('Or'), p, app(constant('Not'), p)));
 }
 
 const rank = (s: Socket) => ({ fn: 0, scrutinee: 0, domain: 0, codomain: 1, arg: 2, index: 2, motive: 3 } as Record<string, number>)[s.kind] ?? 4;

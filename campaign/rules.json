@@ -31,7 +31,7 @@
       "allows": { "constants": ["Even.zero", "Even.step"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => Even.step _ (even_double k)",
-      "outro": "Self proves that `2 * k` is even, and “two more” turns that into a proof about the next double."
+      "outro": "Self proves that `2 * k` is even, and “n + 2 is even” turns that into a proof about the next double."
     },
     {
       "id": "even_add",
@@ -43,20 +43,20 @@
       "noInfer": ["Self 3"],
       "start": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => _",
       "solution": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => Even.step _ (even_add m k hm h')",
-      "outro": "Every “two more” inside the second proof ends up on top of the first.",
+      "outro": "Every “n + 2 is even” inside the second proof ends up on top of the first.",
       "leanNote": "Running Self on the smaller proof is induction on how `n` was shown even."
     },
     {
       "id": "even_half",
       "title": "Evens are doubles",
       "kind": "theorem",
-      "intro": "In the “two more” case `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
+      "intro": "In the “n + 2 is even” case `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Exists.intro", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
       "noInfer": ["Exists.intro 2"],
       "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (Nat.succ k) (congrArg (fun x => x + 2) hk)",
-      "outro": "Your proof finds the half of any even number by counting the “two more” machines that made it even."
+      "outro": "Your proof finds the half of any even number by counting the “n + 2 is even” machines that made it even."
     }
   ],
   "scenes": [
@@ -72,7 +72,7 @@
         },
         {
           "id": "b2",
-          "text": "The “two more” machine takes a proof that a number is even and makes one for the number two higher.",
+          "text": "The “n + 2 is even” machine takes a proof that a number is even and makes one for the number two higher.",
           "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
         }
       ]

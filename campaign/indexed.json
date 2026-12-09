@@ -31,7 +31,7 @@
       "highlights": ["Vec.cons"],
       "start": "Vec.cons _ x _",
       "solution": "Vec.cons Nat.zero x Vec.nil",
-      "outro": "“add front” has a number in its type, and its result is one more than that number. It adds a value to the row and `+ 1` to the length."
+      "outro": "“cons” has a number in its type, and its result is one more than that number. It adds a value to the row and `+ 1` to the length."
     },
     {
       "id": "first_item",
@@ -133,7 +133,7 @@
         },
         {
           "id": "b2",
-          "text": "“add front” makes a row one longer, and its type says so: from `Vec α n` it makes `Vec α (n + 1)`.",
+          "text": "“cons” makes a row one longer, and its type says so: from `Vec α n` it makes `Vec α (n + 1)`.",
           "board": {
             "statement": "(α : Type) (n : Nat) (x : α) (xs : Vec α n) : Vec α (n + 1)",
             "term": "Vec.cons n x xs"
