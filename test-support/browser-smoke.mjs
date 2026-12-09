@@ -110,6 +110,7 @@ async function play(page, origin) {
   assert.equal(await page.locator('.side pre:visible').count(), 0);
   await button('Lean').press('Enter');
   await page.locator('#lean-text:visible').waitFor();
+  await page.locator('#lean-note:visible').waitFor();
   assert.equal(await button('Copy').isEnabled(), true);
 
   await button('Send feedback').press('Enter');
@@ -120,11 +121,15 @@ async function play(page, origin) {
     button('Send').press('Enter'),
   ]);
   assert.ok(response.ok(), `Feedback response: ${response.status()}`);
+  // The form closes, and takes the focus, only once the page has read the response.
+  await page.locator('#feedback-dialog[open]').waitFor({ state: 'detached' });
 
-  await page.evaluate(() => window.__next.open(0, 3));
+  const unnoted = first.levels.findIndex(level => !level.leanNote);
+  await page.evaluate(i => window.__next.open(0, i), unnoted);
   await button('Lean').press('Enter');
-  // The panel redraws after it opens, so wait for this job's note.
-  await page.locator('#lean-note:visible').waitFor();
+  await page.locator('#lean-text:visible').waitFor();
+  // The panel redraws after it opens, dropping the last job's note.
+  await page.locator('#lean-note').waitFor({ state: 'hidden' });
 
   // The first shifts hide layers; a later job has the range.
   await openJob(page, 'symmetric');
