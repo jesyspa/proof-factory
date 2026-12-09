@@ -18,6 +18,17 @@ const lists = {
   map: 'Use the function on each item of the list, in the same order.',
   reverse: 'Return the items of the list in reverse order.',
 };
+const vecs = {
+  no_items: 'Return the row with no items.',
+  one_item: 'Return the row whose only item is the one given.',
+  first_item: 'Return the first item of the row.',
+  rest_items: 'Return the row without its first item.',
+  copies: 'Return a row holding the item the given number of times.',
+  count: 'Count the items in the row.',
+  map_all: 'Use the function on each item of the row, in the same order.',
+  join: 'Return the items of xs followed by the items of ys.',
+  pair_up: 'Pair the items of xs and ys, position by position.',
+};
 const optionMap = 'Use f on the value inside the option, leaving an empty option empty.';
 const optionBind = 'Return f applied to the item inside the option, or none if it is empty.';
 
@@ -140,6 +151,7 @@ const goals = {
     with_default: 'Return the number inside the option, or the default if it is empty.',
     safe_pred: 'Return the number one less, or an empty item at zero.',
   },
+  Indexed: vecs,
   Chains: {
     option_map: 'Use the function on the number inside the option, leaving an empty item empty.',
     step_twice: 'Use the function on the number and then on its result. An empty item stops it there.',

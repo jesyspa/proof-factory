@@ -1,0 +1,145 @@
+{
+  "id": "Indexed",
+  "title": "Data whose type records a value",
+  "intro": "The type of a row says how many items it holds. A `Vec α 3` holds three items of type `α`, and no other length fits it.",
+  "needs": ["Lists", "Naturals", "Rules"],
+  "types": [
+    {
+      "name": "Vec",
+      "signature": "(α : Type) : Nat → Type",
+      "constructors": { "nil": ": Vec α 0", "cons": "(n : Nat) (x : α) (xs : Vec α n) : Vec α (n + 1)" }
+    }
+  ],
+  "levels": [
+    {
+      "id": "no_items",
+      "title": "A row with no items",
+      "kind": "def",
+      "statement": "(α : Type) : Vec α 0",
+      "allows": { "constants": ["Vec.nil"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Vec.nil"],
+      "solution": "Vec.nil",
+      "outro": "The `0` in the type is the length. Only a row with no items fits it.",
+      "leanNote": "`Vec α n` is an indexed family: its constructors choose the index `n`."
+    },
+    {
+      "id": "one_item",
+      "title": "A row with one item",
+      "kind": "def",
+      "statement": "(α : Type) (x : α) : Vec α 1",
+      "allows": { "constants": ["Vec.nil", "Vec.cons", "Nat.zero"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Vec.cons"],
+      "start": "Vec.cons _ x _",
+      "solution": "Vec.cons Nat.zero x Vec.nil",
+      "outro": "“add front” has a number in its type, and its result is one more than that number. It adds an item to the row and `+ 1` to the length."
+    },
+    {
+      "id": "first_item",
+      "title": "The first item",
+      "kind": "def",
+      "statement": "(α : Type) (n : Nat) (v : Vec α (n + 1)) : α",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "showNames": ["v"],
+      "start": "match v with\n  | Vec.cons k x xs => _",
+      "solution": "match v with\n  | Vec.cons k x xs => x",
+      "outro": "A row of length `n + 1` always has an item in front, so the Match has no arm for an empty row."
+    },
+    {
+      "id": "rest_items",
+      "title": "All but the first item",
+      "kind": "def",
+      "statement": "(α : Type) (n : Nat) (v : Vec α (n + 1)) : Vec α n",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match v with\n  | Vec.cons k x xs => _",
+      "solution": "match v with\n  | Vec.cons k x xs => xs",
+      "outro": "Taking one item off the front takes one off the length in the type as well."
+    },
+    {
+      "id": "copies",
+      "title": "Copies of one item",
+      "kind": "def",
+      "statement": "(α : Type) (x : α) (n : Nat) : Vec α n",
+      "allows": { "constants": ["Vec.nil", "Vec.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Vec.cons k x (copies α x _)",
+      "noInfer": ["Self 2"],
+      "solution": "match n with\n  | Nat.zero => Vec.nil\n  | Nat.succ k => Vec.cons k x (copies α x k)",
+      "outro": "The Match on the number gives the type the shape it needs in each arm: `Vec α 0` for zero and `Vec α (k + 1)` for the next number."
+    },
+    {
+      "id": "count",
+      "title": "Count the items",
+      "kind": "def",
+      "statement": "(α : Type) (n : Nat) (v : Vec α n) : Nat",
+      "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match v with\n  | Vec.nil => _\n  | Vec.cons k x xs => Nat.succ (count α k _)",
+      "noInfer": ["Self 2"],
+      "solution": "match v with\n  | Vec.nil => Nat.zero\n  | Vec.cons k x xs => Nat.succ (count α k xs)",
+      "outro": "Counting goes through the whole row, though the type already holds the length."
+    },
+    {
+      "id": "count_is_index",
+      "title": "The count is the length in the type",
+      "kind": "theorem",
+      "statement": "(α : Type) (n : Nat) (v : Vec α n) : count α n v = n",
+      "allows": { "constants": ["Vec.nil", "Vec.cons", "Eq.refl", "congrArg", "Nat.succ", "count"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
+      "start": "match v with\n  | Vec.nil => Eq.refl _\n  | Vec.cons k x xs => congrArg _ (count_is_index α k xs)",
+      "noInfer": ["congrArg 4"],
+      "solution": "match v with\n  | Vec.nil => Eq.refl _\n  | Vec.cons k x xs => congrArg (fun r => Nat.succ r) (count_is_index α k xs)",
+      "outro": "Counting a row gives the number in its type, whichever row it is."
+    },
+    {
+      "id": "map_all",
+      "title": "Change every item",
+      "kind": "def",
+      "statement": "(α β : Type) (f : α → β) (n : Nat) (v : Vec α n) : Vec β n",
+      "allows": { "constants": ["Vec.nil", "Vec.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
+      "start": "match v with\n  | Vec.nil => _\n  | Vec.cons k x xs => Vec.cons k _ _",
+      "solution": "match v with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x xs => Vec.cons k (f x) (map_all α β f k xs)",
+      "outro": "The result has type `Vec β n`, so it has as many items as the row it came from."
+    },
+    {
+      "id": "join",
+      "title": "Join two rows",
+      "kind": "def",
+      "statement": "(α : Type) (m n : Nat) (xs : Vec α m) (ys : Vec α n) : Vec α (n + m)",
+      "allows": { "constants": ["Vec.nil", "Vec.cons", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "showNames": ["xs", "ys"],
+      "start": "match xs with\n  | Vec.nil => _\n  | Vec.cons k x t => _",
+      "solution": "match xs with\n  | Vec.nil => ys\n  | Vec.cons k x t => Vec.cons (n + k) x (join α k n t ys)",
+      "outro": "The lengths add: the joined row has `n + m` items."
+    },
+    {
+      "id": "pair_up",
+      "title": "Pair up two rows",
+      "kind": "def",
+      "statement": "(α β : Type) (n : Nat) (xs : Vec α n) (ys : Vec β n) : Vec (α × β) n",
+      "allows": { "constants": ["Vec.nil", "Vec.cons", "Prod.mk"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "showNames": ["xs", "ys"],
+      "start": "match xs with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x t => match ys with\n    | Vec.cons j y u => _",
+      "solution": "match xs with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x t =>\n    match ys with\n    | Vec.cons j y u => Vec.cons k (Prod.mk x y) (pair_up α β k t u)",
+      "outro": "Both rows have length `n`, so each has an item wherever the other does, and the Match on `ys` needs no empty arm."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "vec",
+      "before": "no_items",
+      "title": "Rows with a length",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A `List α` can be any length. A `Vec α n` has its length `n` written in its type.",
+          "board": { "statement": "(α : Type) : Vec α 0", "term": "Vec.nil" }
+        },
+        {
+          "id": "b2",
+          "text": "“add front” makes a row one longer, and its type says so: from `Vec α n` it makes `Vec α (n + 1)`.",
+          "board": {
+            "statement": "(α : Type) (n : Nat) (x : α) (xs : Vec α n) : Vec α (n + 1)",
+            "term": "Vec.cons n x xs"
+          }
+        }
+      ]
+    }
+  ]
+}

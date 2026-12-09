@@ -472,3 +472,13 @@ test('Lean rejects the mismatched proof in the exported candidate', () => {
   assert.equal(run.status, 1);
   assert.match(run.stdout, /type mismatch/i);
 });
+
+test('export blanks a field that a second indexed argument already fixes', () => {
+  const types = [{ name: 'Vec', signature: '(α : Type) : Nat → Type', constructors: {
+    nil: ': Vec α 0', cons: '(n : Nat) (x : α) (xs : Vec α n) : Vec α (n + 1)' } }];
+  const zip = level('zip', '(α β : Type) (n : Nat) (xs : Vec α n) (ys : Vec β n) : Vec (α × β) n',
+    'match xs with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x t =>\n    match ys with\n    | Vec.cons j y u => Vec.cons k (Prod.mk x y) (zip α β k t u)');
+  const a = machines([zip], { types });
+  exportsToLean(a);
+  assert.match(a.lean, /Vec\.cons _ y u/);
+});

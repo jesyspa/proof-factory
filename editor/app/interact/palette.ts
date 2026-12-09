@@ -35,7 +35,7 @@ const family = (name: string) => name === 'congrArg' ? 'Eq' : name.includes('.')
 const HEADINGS: Record<string, string> = {
   Nat: 'Numbers', Bool: 'Flags', Unit: 'Single value', Prod: 'Pairs', Sum: 'Choices', Option: 'Optional values', List: 'Lists',
   True: 'True', And: 'And', Or: 'Or', Iff: 'If and only if', Exists: 'There exists', Eq: 'Equality', Classical: 'Holds or not',
-  Even: 'Even numbers', Light: 'Lights', Tree: 'Trees', Point: 'Points', Counter: 'Counters', State: 'State',
+  Even: 'Even numbers', Vec: 'Rows', Light: 'Lights', Tree: 'Trees', Point: 'Points', Counter: 'Counters', State: 'State',
 };
 
 // A zone function is offered only where the reference solution needs a zone that

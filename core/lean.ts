@@ -671,6 +671,7 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
         const annotation = inferMotive ? '' : `(motive := ${motive(motiveTerm, left ? 1 : discriminants.length, scope, indent)}) `;
         const pad = ' '.repeat(indent);
         const lines = arms.map(({ ctor, fields, body }) => {
+          const blank = new Set<Var>();
           const entry = constructorOf(core, ctor);
           const params = entry.family.parameters;
           let armType: Term | undefined = constantMotive ? expected : undefined;
@@ -685,8 +686,25 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
               t = instantiate(binder, field);
             }
             const ctorTerm = app(constant(ctor), ...paramArgs, ...fields);
-            const values = [...spine(core.whnf(t))[1].slice(params), ctorTerm];
+            const ctorIndices = spine(core.whnf(t))[1].slice(params);
+            const values = [...ctorIndices, ctorTerm];
             armType = applyMotive(term.motive, values);
+            // Lean cannot name a field that a scrutinee's index already fixes
+            // (`j` against `k + 1` in `Vec.cons j y u : Vec β (k + 1)`): the
+            // pattern leaves it blank and the arm says what it equals.
+            const forced = new Map<Var, Term>();
+            const force = (known: Term, pattern: Term) => {
+              if (pattern.tag === 'var' && fields.includes(pattern)) {
+                if (!forced.has(pattern) && !occurs(pattern, known)) forced.set(pattern, known);
+              } else if (known.tag === 'app' && pattern.tag === 'app' && alphaEqual(known.fn, pattern.fn) &&
+                known.args.length === pattern.args.length) known.args.forEach((a, j) => force(a, pattern.args[j]));
+            };
+            indices.forEach((known, j) => { if (known.tag !== 'var') force(known, ctorIndices[j]); });
+            if (forced.size) {
+              body = substitute(body, forced);
+              armType = substitute(armType, forced);
+              for (const f of forced.keys()) blank.add(f);
+            }
             if (refine) {
               replaced = bind(refine, values);
               body = substitute(body, replaced);
@@ -723,7 +741,7 @@ function printer(core: Core, name: string, terms: readonly Term[], explicitInput
           for (const field of fields) branch = extend(branch, field, fresh(field.hint, branch));
           const text = render(body, branch, indent + 2, 0, armType);
           for (const [v, t] of outerTypes) typeOf.set(v, t);
-          pattern.push(...fields.map((field) => (printed.has(field) ? branch.get(field) : '_')));
+          pattern.push(...fields.map((field) => (printed.has(field) && !blank.has(field) ? branch.get(field) : '_')));
           return `${pad}| ${[...written.slice(1).map(() => '_'), pattern.join(' ')].join(', ')} => ${text}`;
         });
         const text = `match ${annotation}${rendered.join(', ')} with\n${lines.join('\n')}`;

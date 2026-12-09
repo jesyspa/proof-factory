@@ -16,7 +16,8 @@
     "draft/cases.json",
     "draft/shift6.json",
     "draft/shift9.json",
-    "draft/rules.json"
+    "draft/rules.json",
+    "draft/indexed.json"
   ],
   "outline": [
     {
@@ -401,6 +402,30 @@
       "scenes": [
         { "id": "even", "before": "even_four", "title": "Proofs that a number is even" },
         { "id": "which_way", "before": "even_add", "title": "How was it made?" }
+      ]
+    },
+    {
+      "id": "Indexed",
+      "title": "Data whose type records a value",
+      "needs": [
+        "Lists",
+        "Naturals",
+        "Rules"
+      ],
+      "levels": [
+        { "id": "no_items", "title": "A row with no items" },
+        { "id": "one_item", "title": "A row with one item" },
+        { "id": "first_item", "title": "The first item" },
+        { "id": "rest_items", "title": "All but the first item" },
+        { "id": "copies", "title": "Copies of one item" },
+        { "id": "count", "title": "Count the items" },
+        { "id": "count_is_index", "title": "The count is the length in the type" },
+        { "id": "map_all", "title": "Change every item" },
+        { "id": "join", "title": "Join two rows" },
+        { "id": "pair_up", "title": "Pair up two rows" }
+      ],
+      "scenes": [
+        { "id": "vec", "before": "no_items", "title": "Rows with a length" }
       ]
     }
   ]

@@ -119,6 +119,24 @@ const lists = {
   reverse: examples([[nat, nil(nat)], [nat, list(nat, three)], [nat, xs], [bool, flags]]),
 };
 
+/** @param {Term} a @param {Term} n @param {Term} x @param {Term} xs */
+const vcons = (a, n, x, xs) => call('Vec.cons', a, n, x, xs);
+/** @param {Term} a @param {Term[]} items */
+const vec = (a, ...items) => items.reduceRight((t, x, i) => vcons(a, num(items.length - 1 - i), x, t), call('Vec.nil', a));
+const vecs = {
+  no_items: examples([[nat], [bool]]),
+  one_item: examples([[nat, three], [bool, yes]]),
+  first_item: examples([[nat, two, vec(nat, one, zero, three)], [bool, zero, vec(bool, yes)]]),
+  rest_items: examples([[nat, two, vec(nat, one, zero, three)], [bool, zero, vec(bool, yes)]]),
+  copies: examples([[nat, three, zero], [nat, three, two], [bool, yes, three]]),
+  count: examples([[nat, zero, vec(nat)], [nat, two, vec(nat, three, one)], [bool, three, vec(bool, yes, no, no)]]),
+  map_all: examples([[nat, nat, inc, zero, vec(nat)], [nat, nat, twice, two, vec(nat, one, two)],
+    [nat, bool, isZero, three, vec(nat, zero, one, zero)]]),
+  join: examples([[nat, zero, zero, vec(nat), vec(nat)], [nat, one, zero, vec(nat, one), vec(nat)],
+    [nat, zero, two, vec(nat), vec(nat, one, two)], [nat, two, one, vec(nat, one, two), vec(nat, three)]]),
+  pair_up: examples([[nat, bool, zero, vec(nat), vec(bool)], [nat, bool, two, vec(nat, one, two), vec(bool, yes, no)]]),
+};
+
 const optionMaps = [
   [nat, nat, inc, none(nat)], [nat, nat, twice, some(nat, three)], [nat, bool, isZero, some(nat, zero)],
 ];
@@ -244,6 +262,7 @@ const suiteTable = {
     mirror: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
     total: examples([[leaf(nat)], [single(nat, two)], [tree]]),
   },
+  Indexed: vecs,
   workshop_numbers: naturals,
   workshop_lists: { ...lists, revAcc: examples(listPairs) },
   Data: {

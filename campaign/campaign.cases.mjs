@@ -46,8 +46,13 @@ const leanDeclaration = ({ kind, id, statement, solution }) =>
   `${kind} ${id} ${statement} :=\n${solution.split('\n').map((line) => `  ${line}`).join('\n')}\n`;
 const librarySource = (chapter) => (chapter.library ?? []).map(leanDeclaration);
 
+// Lean needs the scrutinee's index as a discriminant for these, which a solution cannot write.
+// The export test below covers them.
+const exportOnly = new Map([['Indexed', new Set(['first_item', 'rest_items', 'pair_up'])]]);
+
 function leanSource(chapter) {
-  const levels = [...librarySource(chapter), ...chapter.levels.map(leanDeclaration)];
+  const skipped = exportOnly.get(chapter.id);
+  const levels = [...librarySource(chapter), ...chapter.levels.filter(({ id }) => !skipped?.has(id)).map(leanDeclaration)];
   const types = (chapter.types ?? []).map(({ name, signature, constructors, fields }) => fields
     ? `structure ${name} ${signature} where\n${Object.entries(fields).map(([field, type]) => `  ${field} : ${type}\n`).join('')}`
     : `inductive ${name} ${signature} where\n${Object.entries(constructors).map(([ctor, text]) => `  | ${ctor} ${text}\n`).join('')}`);
@@ -57,7 +62,7 @@ function leanSource(chapter) {
 
 // The main campaign's topics are being filled in, so some have fewer than six jobs for now.
 test('campaign shifts have at most 26 levels, and the classic ones at least 6', () => {
-  assert.equal(chapters.length, 16);
+  assert.equal(chapters.length, 17);
   assert.equal(classicChapters.length, 9);
   for (const chapter of [...chapters, ...classicChapters]) {
     assert.ok(chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
@@ -154,6 +159,19 @@ for (const chapter of chapters.filter(({ id }) => id === 'Implication' || id ===
     leanAccepts(`set_option linter.unusedVariables false\nnamespace ${chapter.id}\n${source.join('\n')}\nend ${chapter.id}\n`);
   });
 }
+
+// The export prints the discriminants that Lean needs, so each job's board export must compile.
+nightlyTest('Indexed: Lean 4.33 accepts the board exports of the reference solutions', () => {
+  const chapter = chapters.find(({ id }) => id === 'Indexed');
+  const shift = shiftFor(chapter);
+  const source = (chapter.types ?? []).map(({ name }) => printInductive(shift.core, name));
+  for (const [i, level] of chapter.levels.entries()) {
+    const { lean } = shift.check(i, shift.machine(i, { solution: true })).machines.at(-1).verdict;
+    assert.ok(lean, level.id);
+    source.push(lean);
+  }
+  leanAccepts(`set_option linter.unusedVariables false\nnamespace ${chapter.id}\n${source.join('\n')}\nend ${chapter.id}\n`);
+});
 
 test('a starting block cannot name a later job', () => {
   const data = load('implication.json');
