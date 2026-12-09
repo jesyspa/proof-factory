@@ -136,9 +136,11 @@ const goals = {
     double: numbers.double,
   },
 
-  Chains: {
+  Operators: {
     with_default: 'Return the number inside the option, or the default if it is empty.',
     safe_pred: 'Return the number one less, or an empty item at zero.',
+  },
+  Chains: {
     option_map: 'Use the function on the number inside the option, leaving an empty item empty.',
     step_twice: 'Use the function on the number and then on its result. An empty item stops it there.',
     and_then: 'Use the function on the value inside, or return none if it is empty.',

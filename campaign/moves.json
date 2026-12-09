@@ -30,5 +30,15 @@
       "counting": "draft/recursion.json",
       "self": "draft/recursion.json"
     }
+  },
+  "draft/shift11.json": {
+    "shift": "Chains",
+    "jobs": {
+      "with_default": "draft/operators.json",
+      "safe_pred": "draft/operators.json"
+    },
+    "scenes": {
+      "maybe": "draft/operators.json"
+    }
   }
 }

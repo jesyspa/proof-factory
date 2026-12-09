@@ -1,34 +1,12 @@
 {
   "id": "Chains",
-  "title": "Empty items and steps in a row",
-  "intro": "Items that may be empty, and steps that can fail, give many results or keep a count, run one after another.",
+  "title": "Steps in a row",
+  "intro": "Steps that can fail, steps that give many results and steps that keep a count each run one after another.",
   "layers": false,
   "types": [
     { "name": "State", "signature": "(α : Type) : Type", "fields": { "run": "Nat → α × Nat" } }
   ],
   "levels": [
-    {
-      "id": "with_default",
-      "title": "Supply a fallback for a missing number",
-      "kind": "def",
-      "statement": "(o : Option Nat) (d : Nat) : Nat",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match o with\n  | Option.none => _\n  | Option.some a => a",
-      "solution": "match o with\n  | Option.none => d\n  | Option.some a => a",
-      "values": [{ "o": "Option.none", "d": "5" }, { "o": "Option.some 3", "d": "5" }]
-    },
-    {
-      "id": "safe_pred",
-      "title": "Step back only when possible",
-      "kind": "def",
-      "statement": "(n : Nat) : Option Nat",
-      "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Option.none", "Option.some"],
-      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
-      "solution": "match n with\n  | Nat.zero => Option.none\n  | Nat.succ k => Option.some k",
-      "values": [{ "n": "3" }, { "n": "0" }],
-      "outro": "Stepping back from 1 gives the number `0`, but stepping back from `0` gives an empty item, so you can tell the two apart."
-    },
     {
       "id": "option_map",
       "title": "Use a function on what may be there",
@@ -154,30 +132,6 @@
     }
   ],
   "scenes": [
-    {
-      "id": "maybe",
-      "before": "with_default",
-      "beats": [
-        {
-          "id": "b1",
-          "text": "An item of type `Option Nat` holds one number or nothing, as a `Unit ⊕ Nat` does, but with blocks of its own. A “some” block packs a number into it.",
-          "board": { "statement": ": Option Nat", "term": "Option.some 3", "values": {} }
-        },
-        {
-          "id": "b2",
-          "text": "A “none” block makes an empty item.",
-          "board": { "statement": ": Option Nat", "term": "Option.none", "values": {} }
-        },
-        {
-          "id": "b3",
-          "text": "A Match on such an item has two arms. The “some” arm hands you the number, and the “none” arm has nothing to hand you.",
-          "board": {
-            "statement": "(o : Option Nat) : Nat",
-            "term": "match o with\n  | Option.none => _\n  | Option.some a => _"
-          }
-        }
-      ]
-    },
     {
       "id": "opening",
       "before": "and_then",

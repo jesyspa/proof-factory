@@ -274,9 +274,11 @@ const suiteTable = {
   },
   Records: records,
 
-  Chains: {
+  Operators: {
     with_default: examples([[none(nat), three], [some(nat, two), three]]),
     safe_pred: examples([[zero], [one], [four]]),
+  },
+  Chains: {
     option_map: examples(optionMaps.filter(([a, b]) => a === nat && b === nat).map(([, , f, o]) => [f, o])),
     step_twice: examples([[wrap, two], [tryPred, zero], [tryPred, one], [tryPred, three]]),
     and_then: examples(bindOptions),

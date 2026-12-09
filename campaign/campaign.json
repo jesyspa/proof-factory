@@ -6,6 +6,7 @@
     "draft/shift2.json",
     "draft/recursion.json",
     "draft/shift4.json",
+    "draft/operators.json",
     "draft/shift8.json",
     "draft/shift11.json",
     "draft/shift3.json",
@@ -122,6 +123,17 @@
       ]
     },
     {
+      "id": "Operators",
+      "title": "Items that may be empty",
+      "levels": [
+        { "id": "with_default", "title": "Supply a fallback for a missing number" },
+        { "id": "safe_pred", "title": "Step back only when possible" }
+      ],
+      "scenes": [
+        { "id": "maybe", "before": "with_default" }
+      ]
+    },
+    {
       "id": "Lists",
       "title": "Lists and trees",
       "levels": [
@@ -142,10 +154,8 @@
     },
     {
       "id": "Chains",
-      "title": "Empty items and steps in a row",
+      "title": "Steps in a row",
       "levels": [
-        { "id": "with_default", "title": "Supply a fallback for a missing number" },
-        { "id": "safe_pred", "title": "Step back only when possible" },
         { "id": "option_map", "title": "Use a function on what may be there" },
         { "id": "step_twice", "title": "Use a step that can fail, twice" },
         { "id": "and_then", "title": "Run a step on what may be there" },
@@ -159,7 +169,6 @@
         { "id": "count_twice", "title": "Two ticks" }
       ],
       "scenes": [
-        { "id": "maybe", "before": "with_default" },
         { "id": "opening", "before": "and_then", "title": "A step that can fail" },
         { "id": "many", "before": "all_pairs", "title": "Once for each item" },
         { "id": "state", "before": "tick", "title": "A count passed along" },
