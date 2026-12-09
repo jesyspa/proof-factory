@@ -14,6 +14,47 @@ Campaigns teach logic and programming through factory machines. They are plain J
 - `jobs.mjs::ChapterJobs`, extended by `editor/level.ts::Shift`, builds terms, implementations and rules for a job and its prerequisites on demand. `validate()` builds every job and checks its starting blocks in tests. `completes` checks that the definition's type is convertible to the reference solution's and a `def` passes its behavioral cases.
 - `BOTS_RUN_SLOW=1 ./test.sh campaign/campaign.cases.mjs` checks every job against its allowed features and runs Lean 4.33 on each shift.
 
+## Principles for levels and scenes
+
+### Teaching
+
+- Motivate each idea: the level that introduces it sets a task in which the idea is what the player needs.
+- Show a concrete case first, then let the player complete a half-built one, then let them build their own.
+- Start gently. An early level's board is partly built and partly connected, so the player fills in what is missing. An idea that is hard to grasp waits until the player is at ease with what it builds on, and gets extra care.
+- Tell the player why. Text connects each statement to the task, and the first level that relies on a sign, a control or a mechanic explains it.
+- A zone or blueprint appears where the player can see what it does for them.
+- Scenes introduce ideas that need more than a pointer: they state the rules, and they show things as they look in the game.
+
+### The board
+
+- Every port carries its type label. Types become something the player wires in the Polymorphism topic.
+- A label states its type exactly: a port labelled α carries values of type α.
+- A type and a value of that type look clearly different, and each thing on the board has a label of its own.
+- A level shows the layers the player works on; a higher layer appears when the level needs it.
+- A port shows a name when the player needs it to tell inputs apart, and the first level with such a name points it out.
+- Example values appear in introductory levels, in a form the player has met. An input whose type is a type input shows its type alone.
+- Lean on the board stays light, in the notation the player knows; a player who wants more can see a block's Lean signature.
+
+### Words and text
+
+- Each word the game uses has one plain meaning, and the game defines the words it needs. "Machine" is used narrowly.
+- The campaign is made of topics, and a topic of levels.
+- Level text says what the player can do and what to achieve, and every sentence helps the player.
+- Text reads as written by a person for a person: plain, specific and connected.
+
+### Levels
+
+- A level's board suits what the player does on it: room for what they place, input and output aligned for a direct connection, and wires that run straight.
+- Pre-placed material stays where the level puts it.
+- A level is a small JSON file, checked with the test suites.
+- When a player's function is wrong, the game names the test it failed.
+
+### Topics
+
+- The campaign is a graph of topics. Each topic declares the topics it needs, and the player chooses among the open ones.
+- Functions teaches that ports give values of various types, that a machine has fixed types and transforms the values fed into it, and that a zone organises part of a board or becomes a blueprint to use as a machine elsewhere. Its examples use values of several types.
+- Polymorphism is motivated by reusing the same functions in different contexts.
+
 ## Shift dependencies
 
 A shift may declare `needs`, a list of the ids of the shifts it builds on; `[]` is a shift that builds on none. A shift without `needs` builds on every shift before it in `chapters`, as every shift did before `needs` existed. The manifest's `outline` copies `needs`, so run `node campaign/outline.mjs` after changing it.
