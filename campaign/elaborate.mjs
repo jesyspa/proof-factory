@@ -91,7 +91,8 @@ function elaborator({ signature, ctorFields, ctorFamily, selfName }) {
           inner.set(name, v);
           return { v, domain };
         });
-        return binders.reduceRight((body, { v, domain }) => lam(v, domain, body), term(ast.body, inner));
+        const body = term(ast.body, inner);
+        return binders.reduceRight((b, { v, domain }) => lam(v, domain, b), ast.body.tag === 'fun' && body.tag === 'lam' ? { ...body, nested: true } : body);
       }
       case 'match': {
         const scrutinee = term(ast.scrutinee, scope);

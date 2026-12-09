@@ -151,6 +151,7 @@ Choose jobs, set up their boards and write intros, outros and captions by [desig
 Write `start` in the same language as `solution`, using `_` to leave a socket unwired. A string connects the term to the job’s result. `{ "detached": "…" }` imports the parts and their wires but leaves that last connection for the player. A start cannot already solve the job. The palette controls what the player can add, not what the job can supply.
 
 - `"start": "fun x => _"` connects a blueprint whose inner result is unwired.
+- `"start": "fun c => fun g => _"` is a function zone whose result is another function zone, drawn nested. `fun c g => _` is one function zone with two inputs. Write a `solution` or scene board the same way as the start it continues. A `fun` that is the whole body of another `fun` opens its own zone; any other source of terms, such as the prelude, reads as the two-input form.
 - `"start": { "detached": "fun (_ : q) => _" }` leaves both the inner result and the job’s result unwired, but supplies the blueprint parameter’s type.
 - `"start": "match n with | Nat.zero => _ | Nat.succ k => Nat.succ (add _ k)"` in the job `add` supplies a Match with two arms, a constant and a recursive Self. The `Nat.zero` arm’s result and Self’s first argument are unwired.
 

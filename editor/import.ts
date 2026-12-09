@@ -139,13 +139,13 @@ export function importMachine(def: LevelTerms, { arity, constantName = (name) =>
     });
   }
 
-  // Consecutive Π or λ binders share one zone; a Π stops at an unused binder,
+  // Consecutive Π or λ binders share one zone, but a λ marked `nested` opens its own; a Π stops at an unused binder,
   // which is an arrow. A λ applied to arguments takes them in the gaps of its
   // first ports and abstracts the rest; extra arguments go to a Build.
   function binderZone(term: Pi | Lam, outer: NodeId, args: readonly Term[]): Source {
     const binders: { v: Var; type: Term }[] = [];
     let t: Term = term;
-    for (; t.tag === term.tag && (t.tag === 'lam' || occurs(t.v, t.body)); t = t.body) binders.push({ v: t.v, type: t.domain });
+    for (; t.tag === term.tag && (t.tag === 'lam' ? t === term || !t.nested : occurs(t.v, t.body)); t = t.body) binders.push({ v: t.v, type: t.domain });
     const ports: ZonePort[] = binders.map(({ v }) => ({ id: id('d'), name: portName(v.hint) }));
     // A gap infers its type from the incoming wire. Keep written annotations
     // by leaving the λ abstract and applying it through Build instead.

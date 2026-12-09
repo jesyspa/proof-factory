@@ -73,3 +73,26 @@ test('a board no term can say is written as wired starting blocks that give the 
     assert.equal(shape(opened(saved, id, written, deferredGame)), shape(game), name);
   }
 });
+
+test('a function zone in a function zone is nested on the board, and a two-input zone is not', () => {
+  const curry = parseChapter({ id: 'curry', title: 'Curry', intro: 'Curry.', levels: [
+    job('flat', '(p q r : Prop) (h : p ∧ q → r) : p → q → r', 'fun hp hq => h (And.intro hp hq)'),
+    job('nest', '(p q r : Prop) (h : p ∧ q → r) : p → q → r', 'fun hp => fun hq => h (And.intro hp hq)'),
+  ].map((l) => ({ ...l, allows: { ...allows, constants: ['And.intro'] } })) }, 'curry');
+  const zones = (id: string, start: string) => opened(curry, id, { start }, deferredGame).machine.nodes.filter((n) => n.kind === 'lambda');
+  const [two] = zones('flat', 'fun hp hq => _');
+  assert.deepEqual(zones('flat', 'fun hp hq => _').map((z) => z.kind === 'lambda' && z.ports.length), [2]);
+  assert.ok(two.kind === 'lambda' && two.blueprint);
+  const nested = zones('nest', 'fun hp => fun hq => _');
+  assert.deepEqual(nested.map((z) => z.kind === 'lambda' && z.ports.map((p) => p.name)), [['hp'], ['hq']]);
+  assert.equal(nested[1].zone, nested[0].id);
+  // A player's nested zones are written back as nested, and open as they were built.
+  const game = opened(curry, 'nest', { start: 'fun hp => _' }, deferredGame);
+  const outer = game.machine.nodes.find((n) => n.kind === 'lambda')!;
+  assert.equal(game.place({ kind: 'lambda', blueprint: true }, outer.id, { x: 0, y: 0 }), undefined);
+  const inner = game.machine.nodes.find((n) => n.kind === 'lambda' && n.id !== outer.id)!;
+  game.wire({ node: inner.id, port: { kind: 'out' } }, { node: outer.id, port: { kind: 'result' } });
+  const written = startOf(curry, 'nest', game) as Start;
+  assert.match(JSON.stringify(written), /fun hp => fun \w+ => _/);
+  assert.equal(shape(opened(curry, 'nest', written, deferredGame)), shape(game));
+});

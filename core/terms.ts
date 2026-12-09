@@ -4,7 +4,9 @@ export interface Var { readonly tag: 'var'; readonly hint: string; readonly born
 export interface Const { readonly tag: 'const'; readonly name: string }
 export interface Pi { readonly tag: 'pi'; readonly v: Var; readonly domain: Term; readonly body: Term }
 // `shared` marks a reference solution's `let`, a λ applied to the shared value.
-export interface Lam { readonly tag: 'lam'; readonly v: Var; readonly domain: Term; readonly body: Term; readonly shared?: boolean }
+// `nested` marks a λ written as the whole body of another (`fun c => fun g => b`
+// against `fun c g => b`): the board draws it as a zone of its own.
+export interface Lam { readonly tag: 'lam'; readonly v: Var; readonly domain: Term; readonly body: Term; readonly shared?: boolean; readonly nested?: boolean }
 export interface App { readonly tag: 'app'; readonly fn: Term; readonly args: readonly Term[] }
 export interface Arm { readonly ctor: string; readonly fields: readonly Var[]; readonly body: Term }
 export interface Match {
