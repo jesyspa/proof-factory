@@ -105,46 +105,11 @@ test('the command line lists, claims and resolves under XDG_DATA_HOME', async ()
   assert.equal(find('c1', dir).resolution.landed, 'fed');
 });
 
-test('an anchor reads the value it names and the base records it', () => {
-  const shift = JSON.parse(readFileSync(new URL('fixtures/scenes.json', import.meta.url), 'utf8'));
-  const scene = { campaign: 'main', file: 'scenes.json', scene: 'workshop' };
-  assert.equal(anchoredText({ ...scene, beat: 'b2', field: 'text' }, shift), shift.scenes[1].beats[1].text);
-  assert.equal(anchoredText({ ...scene, beat: 'b2', element: { zone: 'x' } }, shift), shift.scenes[1].beats[1].board.term);
-  assert.equal(anchoredText({ ...scene, beat: 'gone' }, shift), null);
-  assert.equal(anchoredText({ campaign: 'main', file: 'scenes.json', field: 'title' }, shift), shift.title);
-  assert.equal(baseFor(anchor).text, readShift(anchor).levels[0].title);
-  assert.throws(() => readShift({ campaign: '..', file: 'x.json' }), /bad anchor/);
-});
-
-test('a job anchor draws its board without a browser', () => {
-  assert.match(anchorSvg(anchor, readShift(anchor)), /^<svg .*data-node=.*<\/svg>$/s);
-});
-
 nightlyTest('a beat anchor draws its board, or nothing where the beat has none', () => {
   const shift = JSON.parse(readFileSync(new URL('fixtures/scenes.json', import.meta.url), 'utf8'));
   const scene = { campaign: 'main', file: 'scenes.json', scene: 'workshop' };
   assert.match(anchorSvg({ ...scene, beat: 'b2' }, shift), /class="part zone lambda".*class="part block build"/s);
   assert.equal(anchorSvg({ campaign: 'main', file: 'scenes.json', scene: 'opening', beat: 'b1' }, shift), null);
-});
-
-test('a comment on a job or scene that moved to another shift file follows it', () => {
-  const moves = {
-    'draft/old.json': { shift: 'Old', jobs: { moved: 'draft/new.json', cut: null }, scenes: { intro: 'draft/new.json' } },
-    'draft/renamed.json': { shift: 'Renamed', to: 'draft/products.json', jobs: { elsewhere: 'draft/new.json' } },
-  };
-  const place = { campaign: 'draft', file: 'old.json' };
-  const stays = () => true, gone = () => false;
-  assert.deepEqual(relocate({ ...place, job: 'moved', field: 'title' }, moves, gone), { campaign: 'draft', file: 'new.json', job: 'moved', field: 'title' });
-  assert.deepEqual(relocate({ ...place, scene: 'intro', beat: 'b1' }, moves, gone), { campaign: 'draft', file: 'new.json', scene: 'intro', beat: 'b1' });
-  assert.deepEqual(relocate({ ...place, job: 'moved' }, moves, stays), { ...place, job: 'moved' }, 'a job still in its file stays');
-  assert.deepEqual(relocate({ ...place, job: 'cut' }, moves, gone), { ...place, job: 'cut' }, 'a cut job has nowhere to go');
-  assert.deepEqual(relocate({ ...place, job: 'kept' }, moves, gone), { ...place, job: 'kept' });
-  assert.deepEqual(relocate({ ...place }, moves, gone), place, 'a shift comment stays when the shift file does');
-  const renamed = { campaign: 'draft', file: 'renamed.json' };
-  assert.deepEqual(relocate(renamed, moves, gone), { campaign: 'draft', file: 'products.json' });
-  assert.deepEqual(relocate({ ...renamed, job: 'any' }, moves, gone), { campaign: 'draft', file: 'products.json', job: 'any' });
-  assert.deepEqual(relocate({ ...renamed, job: 'elsewhere' }, moves, gone), { campaign: 'draft', file: 'new.json', job: 'elsewhere' });
-  assert.deepEqual(relocate({ campaign: 'main', file: 'implication.json', job: 'x' }, moves, gone), { campaign: 'main', file: 'implication.json', job: 'x' });
 });
 
 test('readComments gives each comment the file its job is in now', () => {

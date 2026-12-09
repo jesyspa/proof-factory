@@ -2,7 +2,7 @@
 export const archivedCampaigns = ['cub-fp-2026', 'draft'];
 
 // The `campaign` field of a record keeps each campaign's records apart.
-export const recordedCampaigns = ['main', 'classic', ...archivedCampaigns];
+export const recordedCampaigns = ['main', ...archivedCampaigns];
 
 export const attemptCounters = [
   'zoneResizes', 'tidyPresses', 'fitFloorPresses', 'zoomChanges', 'canvasLevelSwitches',

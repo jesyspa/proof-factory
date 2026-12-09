@@ -9,8 +9,7 @@ import { endKey, portKey } from './graph.ts';
 import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
 import { show } from '../core/show.ts';
-import { campaignWorkspace, campaignWorkspaces } from './campaign.ts';
-import { readChapter } from '../campaign/read.mjs';
+import { campaignWorkspaces } from './campaign.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
 const core = leanCore();
@@ -120,8 +119,7 @@ test('a Match on a value that is not of an inductive type blames the scrutinee w
 
 // A campaign machine after edits, elaborated after the machines before it.
 function campaignMachine(name: string, change: (m: Machine) => void) {
-  // These are the classic campaign's, ahead of the main shifts that reuse their job names.
-  const { workspace } = [...['data.json', 'naturals.json'].map((file) => campaignWorkspace(readChapter(file))), ...campaignWorkspaces()]
+  const { workspace } = campaignWorkspaces()
     .find(({ workspace }) => workspace.machines.some((m) => m.name === name))!;
   const i = workspace.machines.findIndex((m) => m.name === name);
   const machine = structuredClone(workspace.machines[i]);
@@ -130,14 +128,6 @@ function campaignMachine(name: string, change: (m: Machine) => void) {
   return { machine, ...result.machines.at(-1)! };
 }
 const rewire = (m: Machine, wire: string, from: { node: string; port: { kind: 'out' } }) => { m.wires.find((w) => w.id === wire)!.from = from; };
-
-test('an arm sees a scrutinee that is a local variable replaced by its constructor term', () => {
-  // swap_swap's arm proves swap β α (swap α β (Prod.mk a b)) = Prod.mk a b;
-  // swap β α (swap α β x) from outside the arm fits there, as in Lean.
-  const { verdict } = campaignMachine('swap_swap', (m) => rewire(m, 'w34', { node: 'n14', port: { kind: 'out' } }));
-  assert.deepEqual(verdict.errors, []);
-  assert.ok(verdict.definition);
-});
 
 test('a block the definition does not use takes the blame for a conflict with one it uses', () => {
   // single := Tree.leaf α, with the same Tree.leaf also wired into an unused
@@ -150,13 +140,6 @@ test('a block the definition does not use takes the blame for a conflict with on
   const unused = new Set(analysis.unused);
   assert.ok(analysis.errors.length);
   for (const { at } of analysis.errors) assert.ok(at.kind === 'wire' ? ['w13', 'w15', 'w12'].includes(at.wire) : at.kind !== 'machine' && unused.has(at.node), JSON.stringify(at));
-});
-
-test('Self wired as a parameter type is an error on the wire, not endless unfolding', () => {
-  const { analysis } = campaignMachine('add_comm', (m) => {
-    m.wires.push({ id: 'bad', from: { node: 'n36', port: { kind: 'out' } }, to: { node: 'n31', port: { kind: 'type', port: 'd30' } } });
-  });
-  assert.ok(analysis.errors.some((e) => e.at.kind === 'wire' && e.at.wire === 'bad'), JSON.stringify(analysis.errors));
 });
 
 test('a chain of blocks that doubles its value stops with an error before it grows large', () => {

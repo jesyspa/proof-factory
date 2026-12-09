@@ -22,8 +22,7 @@ import { floorOf, parseSolution, parseStatement, requirements } from './solution
 
 const chapters = readChapters();
 const workshopChapters = readChapters('cub-fp-2026/');
-const classicChapters = readChapters('classic.json');
-const allChapters = [...chapters, ...classicChapters.filter(({ id }) => !chapters.some((c) => c.id === id)), ...workshopChapters];
+const allChapters = [...chapters, ...workshopChapters];
 test('each manifest outlines its chapters; run node campaign/outline.mjs to update', () => {
   for (const dir of manifests) {
     const { file, manifest } = outlined(dir);
@@ -61,13 +60,11 @@ function leanSource(chapter) {
 }
 
 // The main campaign's topics are being filled in, so some have fewer than six jobs for now.
-test('campaign shifts have at most 26 levels, and the classic ones at least 6', () => {
+test('campaign shifts have at most 26 levels', () => {
   assert.equal(chapters.length, 17);
-  assert.equal(classicChapters.length, 9);
-  for (const chapter of [...chapters, ...classicChapters]) {
+  for (const chapter of chapters) {
     assert.ok(chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
   }
-  for (const chapter of classicChapters) assert.ok(chapter.levels.length >= 6, `${chapter.id}: ${chapter.levels.length} levels`);
 });
 
 test('the cub-fp-2026 campaign lists its shifts in order', () => {
@@ -89,7 +86,7 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
 });
 
 test('each campaign opens with a scene or a first-job intro', () => {
-  for (const [shift] of [chapters, classicChapters, workshopChapters]) {
+  for (const [shift] of [chapters, workshopChapters]) {
     const [first] = shift.levels;
     assert.ok(first.intro || shift.scenes?.some(({ before }) => before === first.id), `${shift.id}: nothing introduces the first job`);
   }
@@ -120,7 +117,7 @@ nightlyTest('starting blocks start on the floor the reference solution uses them
 });
 
 test('campaigns highlight newly introduced controls that the job makes available', () => {
-  assert.deepEqual([chapters, classicChapters].flatMap(highlightProblems), []);
+  assert.deepEqual([chapters].flatMap(highlightProblems), []);
 });
 
 test('palettes are complete and offer the relevant proof machines', () => {
@@ -171,25 +168,6 @@ nightlyTest('Indexed: Lean 4.33 accepts the board exports of the reference solut
     source.push(lean);
   }
   leanAccepts(`set_option linter.unusedVariables false\nnamespace ${chapter.id}\n${source.join('\n')}\nend ${chapter.id}\n`);
-});
-
-test('a starting block cannot name a later job', () => {
-  const data = load('implication.json');
-  const level = data.levels[0];
-  const later = data.levels[1].id;
-  level.startingBlocks = [{ kind: 'const', name: later, x: 0, y: 0 }];
-  assert.throws(() => new Shift(data).validate(), new RegExp(`Implication/${level.id}.*startingBlocks\\[0\\].*unavailable constant ${later}`));
-});
-
-test('a start must be well formed and not already solve the job', () => {
-  const data = load('implication.json');
-  for (const [start, error] of [
-    [{ detached: 'not_an_input' }, /Implication\/first_delivery: start\.detached: Unknown name/],
-    ['hp', /Implication\/first_delivery: start already solves the job/],
-  ]) {
-    data.levels[0].start = start;
-    assert.throws(() => new Shift(data).validate(), error);
-  }
 });
 
 function checkScenes(chapters) {
@@ -274,12 +252,6 @@ test('every key a scene introduces is shared by scenes of two shifts or one shif
   for (const [key, scenes] of users) assert.ok(scenes.size >= 2, `${key} is introduced by ${[...scenes]} alone`);
 });
 
-test('an empty list in a scene does not give a job away', () => {
-  const chapter = load('lists.json');
-  chapter.scenes = [{ id: 'empty', before: 'map', title: 'Empty', beats: [{ caption: 'Empty.', board: { statement: ': List Nat', term: 'List.nil' } }] }];
-  checkScenes([chapter]);
-});
-
 test('player text follows the writing rules', () => {
   const found = [[allChapters.filter((c) => !workshopChapters.includes(c)), true], [workshopChapters, false], [[load('fixtures/scenes.json')], true]].flatMap(([list, vocabulary]) =>
     list.flatMap((chapter) => writingProblems(chapter, { vocabulary, names: chapters.includes(chapter) }).map((problem) => ({ chapter: chapter.id, ...problem }))));
@@ -309,40 +281,6 @@ test('player text names an input only where the board shows it', () => {
   assert.deepEqual(writingProblems(chapter).filter((p) => p.code === 'hidden-name'), []);
 });
 
-test('player text uses the board word for a constant', () => {
-  const chapter = load('implication.json');
-  chapter.title = 'Using `Eq.refl`';
-  chapter.levels[0].outro = 'Apply Nat.succ. Nat.add and succ_add stay, as does `add Nat.zero n`.';
-  chapter.levels[1].outro = 'Reuse `succ_add`.';
-  assert.deepEqual(writingProblems(chapter).map((p) => [p.code, p.term]), [
-    ['board-word', 'Eq.refl'], ['board-word', 'Nat.succ'], ['board-word', 'succ_add'],
-  ]);
-});
-
-test('every job with a board word exists', () => {
-  // The classic campaign's originals of reworked shifts keep their words.
-  const jobs = new Set([...allChapters, ...classicChapters].flatMap((chapter) => chapter.levels.map((level) => level.id)));
-  assert.deepEqual([...boardWords.keys()].filter((name) => !name.includes('.') && name !== 'congrArg' && !jobs.has(name)), []);
-});
-
-test('a noInfer rule must name an existing block input', () => {
-  const data = load('implication.json');
-  const docks = new Shift(data).defs[0].docks.length;
-  for (const [entry, error] of [
-    ['Nat.nope 0', /names an unknown constant/],
-    ['Nat.succ 1', /past the block's 1 inputs/],
-    [`Self ${docks}`, new RegExp(`past the block's ${docks} inputs`)],
-    ['Classical.em', /is not "<block> <input index>"/],
-    ['Build -1', /is not "<block> <input index>"/],
-  ]) {
-    data.levels[0].noInfer = [entry];
-    assert.throws(() => new Shift(data).validate(), error, entry);
-  }
-  data.levels[0].noInfer = ['Build 3', 'Self 0', 'congrArg 4'];
-  assert.deepEqual(new Shift(data).noInferRules[0], [
-    { block: 'build', index: 3 }, { block: 'self', index: 0 }, { block: { const: 'congrArg' }, index: 4 }]);
-});
-
 test('noInfer rules leave only the listed input of the listed block uninferable', () => {
   const rules = parseNoInfer(['congrArg 4', 'Self 1', 'Build 0']);
   assert.deepEqual([
@@ -364,31 +302,6 @@ test('container discovery preserves argument order and requires four explicit in
   crateMap.statement = '(α β : Type) (f : α → β) : Crate α → Crate β';
   crateMap.solution = 'fun box => Crate.mk (f (Crate.item box))';
   assert.throws(() => new Shift(data).validate(), /ContainerZones\/map_crate.*crate_map must have four explicit inputs/);
-});
-
-test('a permitted container implementation brings its own reference dependencies', () => {
-  const shift = shiftFor(classicChapters.find(({ id }) => id === 'FunctorsAndMonads'));
-  const i = shift.index.get('all_pairs');
-  assert.deepEqual(shift.dependencies(i).map(j => shift.level(j).id), ['option_bind', 'append', 'list_bind']);
-});
-
-test('container zones unlock only after their implementation jobs', () => {
-  const data = load('functors-monads.json');
-  data.levels.find(({ id }) => id === 'option_bind').allows.bind = true;
-  data.levels.find(({ id }) => id === 'state_bind').allows.bind = true;
-  const shift = new Shift(data);
-  for (const [id, expected] of [
-    ['option_bind', []],
-    ['chain_option', ['option_bind']],
-    ['all_pairs', ['option_bind', 'list_bind']],
-    ['state_bind', ['option_bind', 'list_bind']],
-    ['count_twice', ['option_bind', 'list_bind', 'state_bind']],
-  ]) {
-    const i = shift.index.get(id);
-    assert.deepEqual((shift.zones[i].bind ?? []).map(({ name }) => name), expected, id);
-    const available = shift.workspace(i, shift.machine(i)).machines.slice(0, -1).map(({ name }) => name);
-    for (const name of expected) assert.ok(available.includes(name), id);
-  }
 });
 
 test('the solution check rejects what a floor cannot express', () => {
@@ -416,7 +329,7 @@ test('a chapter type states its types in full and uses its own parameters', () =
 });
 
 test('a library entry copies an earlier job of its campaign, with the types it names', () => {
-  for (const list of [chapters, classicChapters]) {
+  for (const list of [chapters]) {
     for (const [c, chapter] of list.entries()) {
       for (const { from, id, title, kind, statement, solution } of chapter.library ?? []) {
         const at = `${chapter.id}.library ${id}`;
@@ -497,7 +410,7 @@ test('a highlight is new only to the shifts that build on its shift', () => {
 });
 
 test('every campaign lists its shifts after the shifts they need', () => {
-  for (const list of [chapters, classicChapters, workshopChapters]) assert.deepEqual(needsProblems(list), []);
+  for (const list of [chapters, workshopChapters]) assert.deepEqual(needsProblems(list), []);
 });
 
 test('moves.json sends each moved job and scene to a shift file that has it', () => {

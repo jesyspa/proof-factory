@@ -20,7 +20,6 @@ interface Selection { draft: Draft; row: Row | null }
 // A shift is listed under the first campaign that has it.
 const campaigns = [
   { dir: '', manifest: 'campaign.json', title: 'Main campaign' },
-  { dir: '', manifest: 'classic.json', title: 'Classic campaign only' },
   { dir: 'cub-fp-2026/', manifest: 'cub-fp-2026/campaign.json', title: 'cub-fp-2026' },
 ];
 // A shift's file is fetched when it is first opened.

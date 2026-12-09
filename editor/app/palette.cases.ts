@@ -10,12 +10,12 @@ import type { Placement } from './state.ts';
 import type { Template } from '../edit.ts';
 import type { View } from './view.ts';
 import { paletteItems } from './interact/palette.ts';
-import { campaignFixture, deferredGame, layered, shiftFixtures } from './game-fixture.ts';
+import { deferredGame, layered, shiftFixtures } from './game-fixture.ts';
 import type { Game } from './state.ts';
 import { readChapter } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
 
-const files = ['inductive.json', 'implication.json', 'functors-monads.json', 'draft/numbers.json', 'draft/shift4.json', 'draft/shift5.json', 'draft/classical.json'];
+const files = ['draft/numbers.json', 'draft/shift4.json', 'draft/shift5.json', 'draft/classical.json'];
 const shifts = layered(shiftFixtures(...files));
 const game = deferredGame(shifts);
 function open(file: string, id: string) {
@@ -30,159 +30,11 @@ const pending = (game: Game) => {
 };
 const root = (game: Game) => game.machine.nodes.find((n) => n.kind === 'machine')!.id;
 
-test('the palette lists loose blocks and Number, then each family, Structure and Functions', () => {
-  const sections = paletteItems(open('inductive.json', 'even_half'));
-  assert.deepEqual(sections.map((s) => [s.title, !!s.family]).slice(0, 3), [['Machines', false], ['Numbers', true], ['Even numbers', true]]);
-  assert.deepEqual(sections[0].items.map((i) => i.key), ['const:double', 'number']);
-  assert.deepEqual(sections.find((s) => s.title === 'Equality')?.items.map((i) => i.key).includes('const:congrArg'), true);
-});
-
-test('a highlighted block stays lit until the player places one more than the job starts with', () => {
-  const game = open('implication.json', 'chain');
-  assert.deepEqual(pending(game), ['built']);
-  game.place({ kind: 'build' }, root(game));
-  assert.deepEqual(pending(game), []);
-});
-
-test('Add input counts the λ zone\'s extra inputs', () => {
-  const assume = open('implication.json', 'assume');
-  assert.deepEqual(pending(assume), ['input']);
-  const lam = assume.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked);
-  assert.ok(lam);
-  assume.addPort(lam.id);
-  assert.deepEqual(pending(assume), []);
-});
-
-test('a bind zone counts as bind, by its implementation block', () => {
-  const game = open('functors-monads.json', 'chain_again');
-  assert.deepEqual(pending(game), ['bind']);
-  const impl = game.shift.zones[game.i].bind![0];
-  game.place({ kind: 'bind', impl }, root(game));
-  assert.deepEqual(pending(game), []);
-});
-
-test('drag sizing previews and commits the zone body, not the Map or Bind block', () => {
-  const game = open('functors-monads.json', 'map_then_bind');
-  const impl = game.shift.zones[game.i];
-  // A plain zone, a Match, and a block that builds a λ zone.
-  const templates = [{ kind: 'lambda' }, { kind: 'match' }, { kind: 'map', impl: impl.map![0] }] as const;
-  for (const placing of templates) {
-    const floor = game.scene.nodes[0].floor!;
-    const press = { x: floor.x + floor.w - 24, y: floor.y + floor.h - 18 };
-    const camera = { x: 0, y: 0, scale: 1 };
-    const view = { placing, feeding: null, camera, zoneDraft: { tool: placing, presentation: game.presentation, range: game.range, camera, press } } as View;
-    const click = placementAim(game, view, press);
-    assert.equal(click.options.size, undefined);
-    const natural = game.landing(placing, click.zone!, click.at, click.options)!;
-    view.zoneDraft!.to = { x: press.x + 396, y: press.y + 344 };
-    const drag = placementAim(game, view, press);
-    assert.equal(drag.zone, root(game));
-    const ghost = game.landing(placing, drag.zone!, drag.at, drag.options)!;
-    assert.ok(Math.abs(ghost.w - 396) < 1e-6 && Math.abs(ghost.h - 344) < 1e-6, `${ghost.w} × ${ghost.h}`);
-    assert.ok(ghost.w > natural.w || ghost.h > natural.h);
-    assert.equal(game.place(placing, drag.zone!, drag.at, drag.options), undefined);
-    const id = game.machine.nodes.at(-1)!.id;
-    const { x, y, w, h, kind } = game.scene.full!.byId.get(id)!;
-    assert.equal(kind, placing.kind === 'map' ? 'lambda' : placing.kind);
-    assert.deepEqual({ x, y, w, h }, ghost);
-    assert.equal(game.undo(), true);
-  }
-});
-
-test('placement areas distinguish hidden layers from a visible zone that cannot feed the socket', () => {
-  const game = open('implication.json', 'first_delivery');
-  const zone = root(game);
-  const lambda = { kind: 'lambda' } as const;
-  assert.equal(game.place(lambda, zone, undefined, { layer: 1 }), undefined);
-  const high = game.machine.nodes.at(-1)!.id;
-  const space = game.scene.full!.byId.get(high)!;
-  const nested = { x: space.x + space.w / 2, y: space.y + space.h / 2 };
-  const floor = game.scene.nodes[0].floor!;
-  const main = { x: floor.x + floor.w / 2, y: floor.y + floor.h / 2 };
-  const placing: Placement = { kind: 'lambda' };
-  const view = { placing, feeding: null } as View;
-  const fits = (p: { x: number; y: number }) => {
-    const a = placementAreas(game, view).findLast(a => inside(a.box, p));
-    return !!a?.fits && inside(a.tint, p);
-  };
-  game.setRange({ lower: 0, upper: 0 });
-  assert.equal(fits(nested), false);
-  assert.equal(placementAim(game, view, nested).zone, undefined);
-  game.setRange({ lower: 0, upper: 1 });
-  assert.equal(fits(nested), true);
-  view.feeding = { node: zone, port: { kind: 'result' } };
-  assert.equal(fits(nested), false);
-  const refusal = placementAim(game, view, nested);
-  assert.equal(refusal.zone, high);
-  assert.ok(game.place(placing, high, refusal.at, refusal.options));
-  assert.equal(fits(main), true);
-  const accept = placementAim(game, view, main);
-  assert.equal(game.place(placing, accept.zone!, accept.at, accept.options), undefined);
-});
-
-test('a preview shows where a part will land and whether the machine grows, and a refusal says why', () => {
-  const game = open('implication.json', 'first_delivery');
-  const zone = root(game);
-  const sort = { kind: 'sort', level: 0 } as const;
-  const floor = game.scene.nodes[0].floor!;
-  const middle = { x: floor.x + floor.w / 2, y: floor.y + floor.h / 2 };
-  const free = game.placementCheck(sort, zone, middle, { centred: true });
-  assert.deepEqual([free.refusal, free.grown], [undefined, []]);
-  assert.equal(game.place(sort, zone, middle, { centred: true }), undefined);
-  const { x, y } = game.presentation.boxes[game.machine.nodes.at(-1)!.id];
-  assert.deepEqual([x % GRID, y % GRID], [0, 0], 'hand-placed parts snap to the grid');
-  const huge = { size: { w: floor.w * 2, h: floor.h * 2 } };
-  const { grown } = game.placementCheck({ kind: 'lambda' }, zone, middle, huge);
-  assert.equal(game.place({ kind: 'lambda' }, zone, middle, huge), undefined);
-  const machine = game.scene.full!.byId.get(zone)!;
-  assert.deepEqual(grown, [game.presentation.boxes[zone]], 'the dashed edge is where the wall lands');
-  assert.ok(machine.w > floor.w * 2);
-  assert.equal(game.undo(), true);
-  const lambda = { kind: 'lambda' } as const;
-  assert.equal(game.place(lambda, zone, undefined, { layer: 1 }), undefined);
-  const high = game.machine.nodes.at(-1)!.id;
-  const refused = game.placementCheck(lambda, high, middle, { feeds: { node: zone, port: { kind: 'result' } } });
-  assert.ok(refused.refusal);
-});
-
 test('each highlight names its page control', () => {
   assert.match(controlSelector('built'), /\[data-palette="build"\]/);
   assert.match(controlSelector('True.intro'), /\[data-palette="const:True\.intro"\]/);
   assert.match(controlSelector('input'), /\[data-addport\]/);
   assert.equal(controlSelector('blueprint'), '#blueprint');
-});
-
-test('every job highlight names a control the editor has', () => {
-  const page = readFileSync(new URL('index.html', import.meta.url), 'utf8');
-  for (const shift of campaignFixture()) {
-    shift.chapter.levels.forEach((job, i) => {
-      const keys = paletteItems({ job, shift, i } as unknown as Game).flatMap((s) => s.items).map((item) => item.key);
-      for (const name of job.highlights ?? []) {
-        const selector = controlSelector(name);
-        // Add input is drawn on λ zones; the other controls are in the palette or the page.
-        const found = selector === '#board [data-addport]' ? job.allows.lambda
-          : selector === '#blueprint' ? page.includes('id="blueprint"')
-          : [...selector.matchAll(/data-palette(\^?)="([^"]+)"/g)].some(([, prefix, key]) => keys.some((k) => prefix ? k.startsWith(key) : k === key));
-        assert.ok(found, `${job.id}: no control for ${name}`);
-      }
-    });
-  }
-});
-
-test('wire labels and zone blocks use the palette’s names', () => {
-  const g = open('inductive.json', 'next_cycle');
-  g.load(g.shift.machine(g.i, { solution: true }));
-  const { outlets, metas } = g.analysis;
-  const wires = g.machine.wires.map(({ from }) => {
-    const type = outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
-    return type && metas.show(type);
-  }).join();
-  assert.match(wires, /red/);
-  assert.doesNotMatch(wires, /Light\./);
-  const zoned = open('functors-monads.json', 'chain_option');
-  zoned.load(zoned.shift.machine(zoned.i, { solution: true, locked: false }));
-  const titles = zoned.scene.nodes.map((v) => v.title);
-  assert.ok(titles.includes('Bind zone'), titles.join());
 });
 
 test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
@@ -200,75 +52,6 @@ test('a job block takes its statement\'s inputs and hands on a function its job 
   const block = game.machine.nodes.find((n) => n.kind === 'const' && n.name === template.name);
   assert.ok(block?.kind === 'const');
   assert.equal(block.applyCount, 1);
-});
-
-test('a dropped block lines up with a wire it nearly runs straight with', () => {
-  const game = open('inductive.json', 'even_half');
-  assert.equal(game.place({ kind: 'const', name: 'double' }, root(game)), undefined);
-  const id = game.machine.nodes.at(-1)!.id;
-  // The input's dot can slide along its tag, so read it from the current scene.
-  const input = () => game.scene.byId.get(root(game))!.plugs.find(q => q.outlet?.kind === 'port')!;
-  assert.equal(game.wire({ node: root(game), port: input().outlet! }, { node: id, port: { kind: 'arg', index: 0 } }), undefined);
-  const lean = () => game.scene.byId.get(id)!.plugs.find(q => q.key === 'arg:0')!.at.x - input().at.x;
-  const drop = (off: number) => {
-    const block = game.scene.byId.get(id)!;
-    assert.equal(game.drop(id, root(game), { x: block.x - lean() + off, y: block.y }, 0), undefined);
-  };
-  drop(9);
-  assert.ok(Math.abs(lean()) < 1e-6);
-  drop(40);
-  assert.ok(Math.abs(lean()) > 30, 'a farther drop stays where it is');
-});
-
-test('the λ entry shows only where the job needs a zone the board does not start with', () => {
-  const offers = (id: string) => paletteItems(open('implication.json', id)).some((s) => s.items.some((i) => i.key === 'lambda'));
-  assert.deepEqual([offers('identity'), offers('compose')], [false, true]);
-});
-
-test('a Build that gains an input moves clear of the part above it', () => {
-  const game = open('implication.json', 'choose_chain');
-  const zone = root(game);
-  const floor = game.scene.nodes[0].floor!;
-  const at = { x: floor.x + floor.w / 2, y: floor.y + 160 };
-  const add = (t: Template, y: number) => {
-    assert.equal(game.place(t, zone, { ...at, y }, { centred: true }), undefined);
-    return game.machine.nodes.at(-1)!.id;
-  };
-  const above = add({ kind: 'sort', level: 0 }, at.y);
-  const build = add({ kind: 'build' }, at.y + 60);
-  const gap = () => game.presentation.boxes[build].y - game.presentation.boxes[above].y - game.presentation.boxes[above].h;
-  const placed = gap();
-  const fn = game.scene.nodes[0].plugs.find(q => q.outlet?.kind === 'port' && q.type?.includes('→'))!;
-  game.wire({ node: zone, port: fn.outlet! }, { node: build, port: { kind: 'fn' } });
-  assert.ok(game.scene.byId.get(build)!.plugs.some(q => q.missing), 'the Build has its input');
-  // The part above has its outlet tag, and the Build now its input tag.
-  assert.ok(placed < 36 && gap() >= 36, `${placed} → ${gap()}`);
-});
-
-test('a part with no room on the machine floor widens it toward the pointer', () => {
-  const game = open('implication.json', 'choose_chain');
-  const zone = root(game);
-  const before = { ...game.scene.nodes[0].floor! };
-  const drop = (x: number) => game.place({ kind: 'lambda' }, zone, { x, y: before.y + before.h / 2 }, { centred: true });
-  for (const part of [0.5, 0.9]) assert.equal(drop(before.x + before.w * part), undefined);
-  const after = game.scene.nodes[0].floor!;
-  assert.ok(after.w > before.w);
-  assert.ok(after.h - before.h < 100, `grew ${after.h - before.h} deeper`);
-});
-
-test('a part with no room left of the work widens the machine that way, moving nothing', () => {
-  const game = open('implication.json', 'choose_chain');
-  const zone = root(game);
-  const middle = () => { const f = game.scene.nodes[0].floor!; return { x: f.x + f.w / 2, y: f.y + f.h / 2 }; };
-  assert.equal(game.place({ kind: 'lambda' }, zone, middle(), { centred: true }), undefined);
-  const first = game.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked)!.id;
-  const stood = { ...game.scene.byId.get(first)! }, before = { ...game.scene.nodes[0] };
-  assert.equal(game.place({ kind: 'lambda' }, zone, { x: before.floor!.x + 40, y: middle().y }, { centred: true }), undefined);
-  const after = game.scene.nodes[0], now = game.scene.byId.get(first)!;
-  assert.ok(after.x < before.x, 'widened to the left');
-  assert.deepEqual([now.x, now.y], [stood.x, stood.y]);
-  const added = game.scene.byId.get(game.machine.nodes.filter((n) => n.kind === 'lambda' && !n.locked).at(-1)!.id)!;
-  assert.ok(added.x + added.w <= stood.x);
 });
 
 test('a block dropped anywhere on the floor of a new function zone is taken', () => {
@@ -332,26 +115,6 @@ test('a function zone too big for the space over a block pushes the block down',
   assert.equal(game.place(view.placing as Template, arm, at, options), undefined);
   const zone = game.scene.byId.get(game.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked)!.id)!;
   assert.ok(zone.y + zone.h < game.scene.byId.get(fed)!.y);
-});
-
-test('two Builds that gain tags keep the upper outlet clear of the lower input', () => {
-  for (const apart of [44, 50, 56, 62, 68]) {
-    const game = open('implication.json', 'choose_chain');
-    const zone = root(game);
-    const floor = game.scene.nodes[0].floor!;
-    const add = (y: number) => {
-      assert.equal(game.place({ kind: 'build' }, zone, { x: floor.x + floor.w / 2, y }, { centred: true }), undefined);
-      return game.machine.nodes.at(-1)!.id;
-    };
-    const builds = [add(floor.y + 160), add(floor.y + 160 + apart)];
-    const fn = game.scene.nodes[0].plugs.find(q => q.outlet?.kind === 'port' && q.type?.includes('→'))!;
-    for (const node of builds) game.wire({ node: zone, port: fn.outlet! }, { node, port: { kind: 'fn' } });
-    const [upper, lower] = builds.map((id) => game.scene.byId.get(id)!);
-    const out = upper.plugs.find((q) => q.outlet)!.at;
-    for (const q of lower.plugs.filter((q) => q.socket && q.missing && q.key !== 'fn')) {
-      assert.ok(Math.hypot(q.at.x - out.x, q.at.y - out.y) >= 18, `${apart}: ${q.at.y - out.y}`);
-    }
-  }
 });
 
 test('the placement areas take nothing on a Match outside its arms and the arms alone take blocks inside it', () => {

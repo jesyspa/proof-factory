@@ -22,7 +22,7 @@ node build-browser.mjs
 node author-server.mjs   # --port 8010, --data-dir ~/.local/share/proving-with-pipes/local-playtest
 ```
 
-It serves the game at <http://127.0.0.1:8010/editor/> and the campaign editor at <http://127.0.0.1:8010/author/>, both from this working tree. `/` and `/next/app/` redirect to the game with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. The local server lets the player open any topic and level without solving earlier ones: it adds `<meta name="proving-with-pipes-free-play">` to the game page, which `playtest-server.mjs` never does. The map still marks topics complete, in progress, open or locked from the saved progress. Add `?campaign=classic` to play the earlier [campaign](campaign/README.md).
+It serves the game at <http://127.0.0.1:8010/editor/> and the campaign editor at <http://127.0.0.1:8010/author/>, both from this working tree. `/` and `/next/app/` redirect to the game with the query string intact. The browser build writes modules and their assets to `editor/app/dist/`. The local server lets the player open any topic and level without solving earlier ones: it adds `<meta name="proving-with-pipes-free-play">` to the game page, which `playtest-server.mjs` never does. The map still marks topics complete, in progress, open or locked from the saved progress.
 
 The game always offers Send feedback. Feedback and other playtest events are recorded as the [playtest server](#hosting-a-playtest) records them, in `--data-dir` (default `local-playtest` beside the authoring directory, `~/.local/share/proving-with-pipes/local-playtest`); import them into the campaign editor with `node campaign/import-feedback.mjs <events.jsonl>`.
 
@@ -32,7 +32,7 @@ On first load, the editor imports solved marks from the earlier editor's progres
 
 Open the campaign editor at <http://127.0.0.1:8010/author/>. Its pages and boards take their light or dark colours as the game does, when they load. The server listens on 127.0.0.1 only and saves topic files through `PUT /author/api/file/campaign/<name>.json`. A save is written only if the topic passes what the tests check of a topic: it parses and builds, its scenes elaborate, every reference solution type-checks and completes its level, and the writing and palette rules in `campaign/lints.mjs` hold. A save from a page loaded before the file last changed is refused. Saving also refreshes the manifest outlines, and changes the working tree and nothing else.
 
-The level screen lists the topics of the main campaign in play order, then those only the classic or student campaign has. Drag a level or scene to move it within its topic. The bar compares the working tree with `origin/main` as of the last fetch.
+The level screen lists the topics of the main campaign in play order, then those only the student campaign has. Drag a level or scene to move it within its topic. The bar compares the working tree with `origin/main` as of the last fetch.
 
 Levels and scenes are added, deleted and renamed from their forms. Renaming a level also rewrites the scene anchors, palettes and terms that name it, and comments move with it at the next save. Players' progress is stored by level id, so a renamed level reads as unsolved. A level named in `campaign/behavior.mjs` or `behavior-goals.mjs` can only be renamed or deleted in code. A save that removes something with comments on it asks before discarding them.
 

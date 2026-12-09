@@ -45,13 +45,12 @@ function main() {
     ], { primary: true, escape: false });
     return;
   }
-  // `?campaign=classic` opens the earlier campaign, kept for reference.
   // `?sandbox` opens an empty board with every block; `?menu` shows the main menu to a returning player.
   const params = new URLSearchParams(location.search);
   const sandbox = !authoring && params.has('sandbox');
-  const campaignId = sandbox ? 'sandbox' : params.get('campaign') === 'classic' ? 'classic' : 'main';
+  const campaignId = sandbox ? 'sandbox' : 'main';
   const files = (authoring?.files ?? (sandbox ? new CampaignFiles('sandbox', '/campaign/sandbox/')
-    : new CampaignFiles(campaignId, '/campaign/', campaignId === 'classic' ? 'classic.json' : 'campaign.json'))) as CampaignFiles;
+    : new CampaignFiles(campaignId, '/campaign/', 'campaign.json'))) as CampaignFiles;
   // Keep openings and edits responsive: route what fits in a frame, then finish the wires between frames.
   const game = new Game(files, authoring ? null : localStorage, campaignId, 12);
   game.freePlay = !authoring && !!document.querySelector('meta[name="proving-with-pipes-free-play"]');

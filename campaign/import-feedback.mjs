@@ -27,10 +27,9 @@ function textOf({ text, rating, annotations }) {
   return typed && `Shift rated ${clean(rating)}: ${typed}`;
 }
 
-// Where a record's campaign is looked up now. `main` records may be about a shift
-// that only the classic campaign still has, and the draft became the main one.
+// Where a record's campaign is looked up now; the draft became the main one.
 /** @type {Record<string, string[]>} */
-const manifestsOf = { main: ['', 'classic.json'], draft: [''], classic: ['classic.json'], 'cub-fp-2026': ['cub-fp-2026/'] };
+const manifestsOf = { main: [''], draft: [''], 'cub-fp-2026': ['cub-fp-2026/'] };
 
 // A rating is about its shift; other feedback is about the job it was sent from.
 // A record names the shift and job as they were when it was sent, so the main
