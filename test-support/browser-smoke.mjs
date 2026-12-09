@@ -76,6 +76,29 @@ async function play(page, origin) {
   assert.ok(await mid(intro.locator('> div')), 'The level intro is not centred');
   await shot(page, 'level');
   const board = page.locator('#board');
+  // Dragging empty board pans it, with the intro up.
+  const camera = () => page.evaluate(() => JSON.stringify(window.__next.view.camera));
+  const camBefore = await camera();
+  await page.mouse.move(vw.width / 2, vw.height - 120);
+  await page.mouse.down();
+  await page.mouse.move(vw.width / 2 + 40, vw.height - 100, { steps: 4 });
+  await page.mouse.up();
+  assert.notEqual(await camera(), camBefore, 'Dragging did not pan the board');
+  // Dragging the campaign map scrolls it.
+  await button('Menu').press('Enter');
+  await button('Campaign overview').press('Enter');
+  const mapScroll = page.locator('#map-scroll');
+  await mapScroll.waitFor();
+  const grabbed = await mapScroll.evaluate(el => { el.scrollLeft = 0; return el.scrollWidth > el.clientWidth; });
+  if (grabbed) {
+    const box = await mapScroll.boundingBox();
+    await page.mouse.move(box.x + 200, box.y + box.height - 30);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 100, box.y + box.height - 30, { steps: 4 });
+    await page.mouse.up();
+    assert.ok(await mapScroll.evaluate(el => el.scrollLeft) > 0, 'Dragging did not pan the campaign map');
+  }
+  await button('Back to the level').press('Enter');
   const proof = await center(board.getByRole('button', { name: 'Outlet, parameter x' }).locator('circle'));
   const goal = await center(board.locator('[data-socket$="|result"] circle'));
   await page.mouse.move(...proof);

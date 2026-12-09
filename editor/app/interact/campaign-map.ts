@@ -28,6 +28,24 @@ export function setupMap(game: Game, stars: () => boolean, hooks: MapHooks) {
   dialog.querySelector<HTMLButtonElement>('#map-menu')!.onclick = () => hooks.menu();
   dialog.querySelector<HTMLButtonElement>('#map-close')!.onclick = () => dialog.close();
 
+  // Dragging the floor plan pans it; a drag that began on a node does not choose it.
+  const scroller = dialog.querySelector<HTMLElement>('#map-scroll')!;
+  scroller.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.pointerType !== 'mouse') return;
+    let x = e.clientX, y = e.clientY, moved = false;
+    const move = (m: PointerEvent) => {
+      if (!moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) <= 4) return;
+      moved = true;
+      scroller.scrollLeft -= m.clientX - x; scroller.scrollTop -= m.clientY - y;
+      x = m.clientX; y = m.clientY;
+    };
+    const end = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      if (moved) addEventListener('click', (c) => c.stopPropagation(), { capture: true, once: true });
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+
   let view: MapView = {};
   let fresh = new Set<number>();
 
