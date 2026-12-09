@@ -41,7 +41,7 @@
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match box with\n  | Option.none => Option.none\n  | Option.some x => _",
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
-      "outro": "Your machine joins the Machines panel as “and then”. It takes an option and a step to run on what the option holds.",
+      "outro": "Your board is now a block, “and then”, in the Blocks panel. It takes an option and a step to run on what the option holds.",
       "leanNote": "This is `bind` for options, which Lean calls `Option.bind`. A type with `bind`, and `pure` to hand back a plain value, is called a monad."
     },
     {
@@ -77,7 +77,7 @@
       "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.append _ (for_each α β t f)",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.append (f h) (for_each α β t f)",
-      "outro": "Your machine joins the Machines panel as “for each”. Its step can give several values for one, or none.",
+      "outro": "Your board is now a block, “for each”, in the Blocks panel. Its step can give several values for one, or none.",
       "leanNote": "This is `bind` for lists, which Lean calls `List.flatMap`."
     },
     {
@@ -124,7 +124,7 @@
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
-      "outro": "Your machine joins the Machines panel as “state and then”. Each `State` counts on from where the one before it stopped.",
+      "outro": "Your board is now a block, “state and then”, in the Blocks panel. Each `State` counts on from where the one before it stopped.",
       "leanNote": "`State` with this operation is known as the state monad."
     },
     {
@@ -137,7 +137,7 @@
       "highlights": ["State.mk"],
       "start": "pass_count _ _ tick (fun before => pass_count _ _ tick (fun after => _))",
       "solution": "pass_count _ _ tick (fun before =>\n  pass_count _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Run from 0, your machine hands back the readings 0 and 1 and leaves the count at 2.",
+      "outro": "Run from 0, your function hands back the readings 0 and 1 and leaves the count at 2.",
       "leanNote": "Handing back a value and leaving the state alone is `pure` for the state monad."
     }
   ],
@@ -213,7 +213,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Each of your three machines runs a step on what came before. “and then” takes an option and a step, and runs the step only if the option holds a value.",
+          "text": "Each of your three blocks runs a step on what came before. “and then” takes an option and a step, and runs the step only if the option holds a value.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
             "term": "and_then _ _ box f"

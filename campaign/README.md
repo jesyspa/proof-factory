@@ -1,6 +1,6 @@
 # Campaign
 
-Campaigns teach logic and programming through factory machines. They are plain JSON and do not depend on the editor.
+Campaigns teach logic and programming through factories of wired blocks. They are plain JSON and do not depend on the editor.
 
 - `campaign.json` names the main campaign and lists its shift files in order. Its `outline` gives, per shift, the shift's `id` and `title` each job's `id`, `title` and `star`, and each scene's `id`, `before` and `title`: what the menus show without loading a shift. Run `node campaign/outline.mjs` after changing any of these; `campaign.cases.mjs` fails while an outline is stale. An optional `"stars": true` shows the jobs' ★ marks; the main campaign leaves it off. An optional `"hint": false` hides the job Hint button, for a campaign played with a person present who gives the hints; Hint is on by default. The main campaign's shift files sit in this directory, named after their topic ids. `sandbox/` is the one-job campaign behind the main menu's Sandbox, opened at `/editor/?sandbox`: an empty board with every prelude block, whose job is never reported solved.
 - Each shift file has an `id`, a `title`, an `intro`, optionally [`needs`](#shift-dependencies) and [`track`](#the-campaign-map), its own `types`, `zones` and [`scenes`](#scenes), and its `levels`.
@@ -49,7 +49,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 ### Words and text
 
-- Each word the game uses has one plain meaning, and the game defines the words it needs. "Machine" is used narrowly.
+- Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and wires; the "board" is where a level's blocks go.
 - The campaign is made of topics, and a topic of levels.
 - Level text says what the player can do and what to achieve, and every sentence helps the player.
 - Text reads as written by a person for a person: plain, specific and connected, with every phrase meaning something in plain English.
@@ -67,7 +67,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 ### Topics
 
 - The campaign is a graph of topics. Each topic declares the topics it needs, and the player chooses among the open ones.
-- Functions teaches that ports give values of various types, that a machine has fixed types and transforms the values fed into it, and that a zone organizes part of a board or becomes a blueprint to use as a machine elsewhere. Its examples use values of several types.
+- Functions teaches that ports give values of various types, that a block has fixed types and transforms the values fed into it, and that a zone organizes part of a board or becomes a blueprint to use as a block elsewhere. Its examples use values of several types.
 - Polymorphism is motivated by reusing the same functions in different contexts.
 
 ## Shift dependencies

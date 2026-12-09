@@ -37,12 +37,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "In a `Unit ⊕ Nat` you have to remember which side means there is no number. An `Option Nat` holds one number or nothing and has machines that say which: “some” puts a number into it.",
+          "text": "In a `Unit ⊕ Nat` you have to remember which side means there is no number. An `Option Nat` holds one number or nothing and has blocks that say which: “some” puts a number into it.",
           "board": { "statement": ": Option Nat", "term": "Option.some 3", "play": "run", "values": {} }
         },
         {
           "id": "b2",
-          "text": "A “none” machine makes an empty option, one that holds nothing.",
+          "text": "A “none” block makes an empty option, one that holds nothing.",
           "board": { "statement": ": Option Nat", "term": "Option.none", "play": "run", "values": {} }
         },
         {

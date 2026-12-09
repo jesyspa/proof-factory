@@ -1,7 +1,7 @@
 {
   "id": "InductionOnListsAndTrees",
   "title": "Induction on lists and trees",
-  "intro": "A few examples can’t show what your list and tree machines do every time. Here you prove it, for every list and every tree.",
+  "intro": "A few examples can’t show what your list and tree functions do every time. Here you prove it, for every list and every tree.",
   "needs": ["ListsAndTrees", "InductionOnNumbers"],
   "track": "proofs",
   "types": [
@@ -71,7 +71,7 @@
       "title": "Joining an empty list on the right",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Self proves the proposition about `t`, and “congrArg” needs a function on {canvasLevel:1} that puts `h` in front of both sides. Pick a “cons” machine, click it onto that empty input to wire it there on the input’s layer, and wire `h` to its first input. Make blueprint turns it into a function of its empty input, while `h` stays wired in.",
+      "intro": "Self proves the proposition about `t`, and “congrArg” needs a function on {canvasLevel:1} that puts `h` in front of both sides. Pick a “cons” block, click it onto that empty input to wire it there on the input’s layer, and wire `h` to its first input. Make blueprint turns it into a function of its empty input, while `h` stays wired in.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (append_nil α t)",
       "noInfer": ["congrArg 4", "List.cons 1"],
@@ -125,7 +125,7 @@
       "noInfer": ["Self 1"],
       "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
-      "outro": "Each subtree gets its own proof from Self, and each “congrArg” machine uses one of them inside the branch.",
+      "outro": "Each subtree gets its own proof from Self, and each “congrArg” block uses one of them inside the branch.",
       "leanNote": "This is induction on trees, with one induction hypothesis for every subtree."
     }
   ],

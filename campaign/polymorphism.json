@@ -1,7 +1,7 @@
 {
   "id": "Polymorphism",
   "title": "Polymorphism",
-  "intro": "Swapping a pair is the same work whatever the pair holds. Here a machine takes types as inputs, so you make it once and use it on many types, wiring them on {canvasLevel:1}, the layer above the values.",
+  "intro": "Swapping a pair is the same work whatever the pair holds. Here a function takes types as inputs, so you make it once and use it on many types, wiring them on {canvasLevel:1}, the layer above the values.",
   "needs": ["Functions", "Products", "Sums"],
   "levels": [
     {
@@ -13,13 +13,13 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "x",
       "values": [{ "α": "Nat", "x": "3" }, { "α": "Bool", "x": "Bool.true" }],
-      "outro": "One machine handles numbers, Bools and every other type, because it never looks inside the value. The wire from `α` only tells the board what type the value has.",
+      "outro": "One function handles numbers, Bools and every other type, because it never looks inside the value. The wire from `α` only tells the board what type the value has.",
       "leanNote": "In Lean, `α : Type` says that the input `α` is a type. A definition with a type input like this is called polymorphic."
     },
     {
       "id": "swap",
       "title": "Swap a pair of any two types",
-      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` machine makes `α × β` for the pair and another makes `β × α` for the output.\n\nThe label in a Match’s corner shows its result type, the type its cases deliver, and reads `?` with a blank mark until the Match’s output is wired.",
+      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` block makes `α × β` for the pair and another makes `β × α` for the output.\n\nThe label in a Match’s corner shows its result type, the type its cases deliver, and reads `?` with a blank mark until the Match’s output is wired.",
       "kind": "def",
       "statement": "(α β : Type) (x : α × β) : β × α",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -29,12 +29,12 @@
         { "α": "Nat", "β": "Bool", "x": "Prod.mk 3 Bool.true" },
         { "α": "Nat", "β": "Nat", "x": "Prod.mk 3 5" }
       ],
-      "outro": "Your machine joins the Machines panel as “swap”. It has two inputs on {canvasLevel:1}, one for each type, because it has to know what the pair holds."
+      "outro": "Your board is now a block, “swap”, in the Blocks panel. It has two inputs on {canvasLevel:1}, one for each type, because it has to know what the pair holds."
     },
     {
       "id": "swap_numbers",
       "title": "Swap a number and a Bool",
-      "intro": "Use “swap” on this pair by wiring both of its types. A machine placed from the Machines panel while an empty input on {canvasLevel:1} is selected comes already wired to that input.",
+      "intro": "Use “swap” on this pair by wiring both of its types. A block placed from the Blocks panel while an empty input on {canvasLevel:1} is selected comes already wired to that input.",
       "kind": "def",
       "highlights": ["Bool"],
       "statement": "(x : Nat × Bool) : Bool × Nat",
@@ -55,18 +55,18 @@
       "noInfer": ["swap 0", "swap 1"],
       "solution": "swap δ γ x",
       "values": [{ "γ": "Nat", "δ": "Bool", "x": "Prod.mk Bool.true 3" }],
-      "outro": "The type wires say what each machine is handed, and the board checks them against the values that arrive. Here the wires come from the inputs `γ` and `δ`, so your machine works whatever types they bring."
+      "outro": "The type wires say what each block is handed, and the board checks them against the values that arrive. Here the wires come from the inputs `γ` and `δ`, so your function works whatever types they bring."
     },
     {
       "id": "mirror",
       "title": "Swap the sides of a sum of any two types",
-      "intro": "Move what the sum holds to the other side. On {canvasLevel:1} a `Sum` machine makes `α ⊕ β` from two types, as `Prod` makes `α × β`.",
+      "intro": "Move what the sum holds to the other side. On {canvasLevel:1} a `Sum` block makes `α ⊕ β` from two types, as `Prod` makes `α × β`.",
       "kind": "def",
       "statement": "(α β : Type) (x : α ⊕ β) : β ⊕ α",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl b",
       "values": [{ "α": "Bool", "β": "Nat", "x": "Sum.inl Bool.true" }, { "α": "Bool", "β": "Nat", "x": "Sum.inr 5" }],
-      "outro": "As with pairs, your machine never looks inside the values it moves, so it works for any two types."
+      "outro": "As with pairs, your function never looks inside the values it moves, so it works for any two types."
     },
     {
       "id": "twice",
@@ -76,14 +76,14 @@
       "statement": "(α : Type) (f : α → α) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "values": [{ "α": "Nat", "f": "fun k => k + 1", "x": "3" }],
-      "outro": "Your machine joins the Machines panel as “twice”. Besides a function and a value, it takes a type on {canvasLevel:1}.",
+      "outro": "Your board is now a block, “twice”, in the Blocks panel. Besides a function and a value, it takes a type on {canvasLevel:1}.",
       "showNames": ["f", "x"],
       "solution": "f (f x)"
     },
     {
       "id": "twice_both",
       "title": "Use “twice” on a number and on a Bool",
-      "intro": "Pair `f` used twice on `n` with `g` used twice on `b`. The type wired to a “twice” machine on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
+      "intro": "Pair `f` used twice on `n` with `g` used twice on `b`. The type wired to a “twice” block on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
       "kind": "def",
       "highlights": ["twice"],
       "statement": "(f : Nat → Nat) (g : Bool → Bool) (n : Nat) (b : Bool) : Nat × Bool",
@@ -123,7 +123,7 @@
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match x with\n  | Prod.mk a b => f a b",
       "values": [{ "α": "Nat", "β": "Nat", "γ": "Nat", "f": "fun a b => a + b", "x": "Prod.mk 1 3" }],
-      "outro": "One machine now does this for every function of two inputs and every pair that fits it."
+      "outro": "One function now does this for every function of two inputs and every pair that fits it."
     }
   ],
   "scenes": [
@@ -134,16 +134,16 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every value so far has had a type, such as `Nat` or `Bool`, and each machine you made worked on fixed types. One that swaps a number and a Bool cannot swap two numbers, though the work is the same."
+          "text": "Every value so far has had a type, such as `Nat` or `Bool`, and each function you made worked on fixed types. One that swaps a number and a Bool cannot swap two numbers, though the work is the same."
         },
         {
           "id": "b2",
-          "text": "Types are made on {canvasLevel:1}, the layer above the values, where one `Nat` machine gives the input `n` its type and another gives the output its type. A pink `Type` label marks a place where a type comes out or goes in.",
+          "text": "Types are made on {canvasLevel:1}, the layer above the values, where one `Nat` block gives the input `n` its type and another gives the output its type. A pink `Type` label marks a place where a type comes out or goes in.",
           "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         },
         {
           "id": "b3",
-          "text": "A bigger type is made from smaller ones. The `Prod` machine takes `Nat` and `Bool` and makes `Nat × Bool`, the type of `x`.",
+          "text": "A bigger type is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the type of `x`.",
           "board": {
             "upper": true,
             "statement": "(x : Nat × Bool) : Nat",
@@ -169,7 +169,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Your “swap” machine was made without knowing any type, so each use has to say what the pair holds. Here `Bool` and `Nat` on {canvasLevel:1} say it, in that order, so it hands back a `Nat × Bool`.",
+          "text": "Your “swap” block was made without knowing any type, so each use has to say what the pair holds. Here `Bool` and `Nat` on {canvasLevel:1} say it, in that order, so it hands back a `Nat × Bool`.",
           "board": { "upper": true, "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x" }
         },
         {

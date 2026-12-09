@@ -401,7 +401,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   function wired(n: Node, s: Socket, w: Wire): Val | undefined {
     const from = nodes.get(w.from.node);
     const at: At = { kind: 'wire', wire: w.id };
-    if (!from) { fail(at, 'Source machine is gone'); brokenWires.add(w.id); return undefined; }
+    if (!from) { fail(at, 'Source block is gone'); brokenWires.add(w.id); return undefined; }
     const path = zonesBetween(nodes, socketScope(n, s), outletScope(nodes, from, w.from.port));
     if (!path) {
       errors.push({ at, message: 'A wire cannot leave its zone: what it carries exists only inside it', code: 'wire-scope' });

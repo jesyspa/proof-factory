@@ -38,14 +38,14 @@ export function setupPlaytest(campaign, snapshot, viewSnapshot, options = {}) {
   dialog.id = 'privacy-dialog';
   dialog.setAttribute('aria-labelledby', 'privacy-title');
   dialog.innerHTML = `<h2 id="privacy-title">Privacy</h2>
-    ${privacy?.details ?? `<p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, the campaign ID, and the topic and level IDs when in a level. Solves, machine problems, and general feedback can include the machine as built, including any names you typed.</p>
+    ${privacy?.details ?? `<p>The developer reads playtest records to improve the game. Records store the server timestamp, event type, a random ID stored in your browser, the campaign ID, and the topic and level IDs when in a level. Solves, board problems, and general feedback can include the board as built, including any names you typed.</p>
     <ul>
       <li>For level solves: the To Lean program, time taken, and number of edits.</li>
-      <li>For machine problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
-      <li>Once per level visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit Machine presses, zoom changes, floor switches (the ground floor is 0), All Levels toggles, undos and deletes, Hint presses and what each did (showed a step, previewed it, applied it, or showed only the output), and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or machine.</li>
+      <li>For board problems: diagnostic messages and, when a complete program can be exported, its To Lean text. The developer compares these programs and solves against Lean.</li>
+      <li>Once per level visit, when you solve it or leave it unsolved: time spent, edit count, and the Problems categories still listed if unsolved. The summary includes counts of zone resizes, Tidy and Fit presses, zoom changes, floor switches (the ground floor is 0), All Levels toggles, undos and deletes, Hint presses and what each did (showed a step, previewed it, applied it, or showed only the output), and how often each category appeared in Problems. It also includes final zoom and browser window size in CSS pixels. It contains no message text or board.</li>
       <li>For JavaScript errors: the error message.</li>
       <li>For general feedback: your text, any contact details you enter, and any screenshot you send. The screenshot includes the numbered boxes and is saved separately. The record stores its generated filename, each box’s position and size, and any box comments. Contact details are only used to reply.</li>
-      <li>For optional topic feedback: your rating and any text you send, without a machine or screenshot.</li>
+      <li>For optional topic feedback: your rating and any text you send, without a board or screenshot.</li>
     </ul>`}
     <p>Playtest records and their screenshots older than 90 days are deleted automatically.</p>
     <p>The app does not store IP addresses, browser or device identifiers other than the random ID, cookies or accounts. The playtest server uses IP addresses only in memory for rate limiting and keeps no access logs.</p>

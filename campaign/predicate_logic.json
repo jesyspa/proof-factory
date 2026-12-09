@@ -8,7 +8,7 @@
     {
       "id": "pick_claim",
       "title": "Prove Q for 3",
-      "intro": "The output wants a proof of `Q 3`. The Build takes its number at `n`, on {canvasLevel:1}, where a Number machine can supply it.",
+      "intro": "The output wants a proof of `Q 3`. The Build takes its number at `n`, on {canvasLevel:1}, where a Number block can supply it.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
@@ -206,7 +206,7 @@
         },
         {
           "id": "b2",
-          "text": "The “witness” machine puts a value, which goes in on {canvasLevel:1}, together with a proof about it.",
+          "text": "The “witness” block puts a value, which goes in on {canvasLevel:1}, together with a proof about it.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (b : α) (hb : P b) : ∃ x, P x",
             "term": "Exists.intro b hb",

@@ -234,7 +234,7 @@ test('the main campaign’s text avoids the words the game replaced', () => {
   };
   const banned = (...terms) => terms.map((term) => `banned-word ${term}`);
   assert.deepEqual(said('Add one to each item.'), banned('item'));
-  assert.deepEqual(said('A solved job is a block on its socket.'), banned('job', 'block', 'socket'));
+  assert.deepEqual(said('A solved job is a block on its socket.'), banned('job', 'socket'));
   assert.deepEqual(said('Your build uses a Build, “flag as number” and a function zone.'), banned('build', 'function zone'));
   assert.deepEqual(said('Use in place on an arm of a Π zone.'), banned('arm', 'Π zone', 'Use in place'));
 });

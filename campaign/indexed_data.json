@@ -20,7 +20,7 @@
       "allows": { "constants": ["Vec.nil"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Vec.nil"],
       "solution": "Vec.nil",
-      "outro": "The “empty” machine makes a row as it made a list, and the type of the row records its length, `0`.",
+      "outro": "The “empty” block makes a row as it made a list, and the type of the row records its length, `0`.",
       "leanNote": "`Vec α n` is an indexed family: its constructors choose the index `n`."
     },
     {
@@ -85,7 +85,7 @@
     {
       "id": "count_is_index",
       "title": "The count is the length in the type",
-      "intro": "“count” is the machine you made in the level before. Prove that what it counts is always `n`, the length in the row’s type.",
+      "intro": "“count” is the block you made in the level before. Prove that what it counts is always `n`, the length in the row’s type.",
       "kind": "theorem",
       "statement": "(α : Type) (n : Nat) (v : Vec α n) : count α n v = n",
       "allows": { "constants": ["Vec.nil", "Vec.cons", "Eq.refl", "congrArg", "Nat.succ", "count"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -138,7 +138,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A `List α` can be any length, so a machine can’t count on it having a first value. A row, `Vec α n`, has its length `n` written in its type.",
+          "text": "A `List α` can be any length, so a function can’t count on it having a first value. A row, `Vec α n`, has its length `n` written in its type.",
           "board": { "statement": "(α : Type) : Vec α 0", "term": "Vec.nil" }
         },
         {

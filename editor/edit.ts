@@ -104,7 +104,7 @@ export const isLocked = (n: Node | undefined) => !!n && 'locked' in n && !!n.loc
 
 export function nodeDeleteRefusal(m: Machine, id: NodeId): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n) return 'No such machine';
+  if (!n) return 'No such block';
   if (n.kind === 'machine') return 'The level cannot be removed';
   if (n.kind === 'arm') return 'Delete the Match to remove its cases';
   const gone = subtree(m, id);
@@ -125,10 +125,10 @@ export function removeNode(m: Machine, id: NodeId): string | undefined {
 // a wire that no longer reaches its source in scope shows as an error.
 export function moveNode(m: Machine, id: NodeId, zone: NodeId): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n || !('zone' in n)) return 'This machine cannot be moved';
+  if (!n || !('zone' in n)) return 'This block cannot be moved';
   if (isLocked(n)) return 'The target is fixed';
   if (n.zone === zone) return undefined;
-  if (subtree(m, id).has(zone)) return 'A machine cannot go inside itself';
+  if (subtree(m, id).has(zone)) return 'A block cannot go inside itself';
   n.zone = zone;
   return undefined;
 }
@@ -155,7 +155,7 @@ export function uncapped(m: Machine, to: End<Socket>): Machine {
 export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | string {
   const open = uncapped(m, to), nodes = nodeMap(open);
   const target = nodes.get(to.node), source = nodes.get(from.node);
-  if (!target || !source) return 'No such machine';
+  if (!target || !source) return 'No such block';
   if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the target';
   if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The target is fixed';
   if (isAbstracted(target, to.port)) return 'This input belongs to the function';
@@ -182,11 +182,11 @@ function hasSocket(n: Node, s: Socket) {
 
 function endpointFault(nodes: ReadonlyMap<NodeId, Node>, { from, to }: Wire): string | undefined {
   const source = nodes.get(from.node), target = nodes.get(to.node);
-  if (!source || !target) return 'No such machine';
+  if (!source || !target) return 'No such block';
   if (!outlets(source).some(p => samePort(p, from.port))) return 'No such output';
   if (isAbstracted(target, to.port)) return 'This input belongs to the function';
   if (!hasSocket(target, to.port)) return 'No such input';
-  if (from.node === to.node && from.port.kind === 'out') return 'A machine cannot feed itself';
+  if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
 }
 
 // Follow the inputs a value needs, one outlet at a time. In particular, a
@@ -260,7 +260,7 @@ function cap(m: Machine, n: Extract<Node, { blueprint?: unknown }>, socket: Sock
 
 export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n || !canBlueprint(n)) return 'This machine cannot be made a blueprint';
+  if (!n || !canBlueprint(n)) return 'This block cannot be made a blueprint';
   if (isLocked(n)) return 'The target is fixed';
   if (n.blueprint) {
     if (n.kind === 'lambda') {
@@ -287,7 +287,7 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
   const values = fed.filter((s) => !s.expected || analysis.metas.whnf(s.expected).tag !== 'sort');
   const taken = (values.length ? values : fed).map((s) => s.socket);
   const cut = (w: Wire) => w.to.node === id && taken.some((s) => samePort(w.to.port, s));
-  const refused = !taken.length ? 'This machine has no input a blueprint could take'
+  const refused = !taken.length ? 'This block has no input a blueprint could take'
     : m.wires.some((w) => w.locked && cut(w)) ? 'This wire is part of the target' : undefined;
   if (refused) { delete n.blueprint; return refused; }
   m.wires = m.wires.filter((w) => !cut(w));

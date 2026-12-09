@@ -1,7 +1,7 @@
 {
   "id": "ClassicalLogic",
   "title": "Classical logic",
-  "intro": "A proposition holds or it fails, even when you can’t tell which. The “excluded middle” machine hands on a proof of one of the two, and a Match on it has a case for each.",
+  "intro": "A proposition holds or it fails, even when you can’t tell which. The “excluded middle” block hands on a proof of one of the two, and a Match on it has a case for each.",
   "needs": ["PropositionalLogic", "PredicateLogic"],
   "track": "proofs",
   "levels": [
@@ -60,7 +60,7 @@
       "id": "forall_em",
       "title": "Every number satisfies P, or not",
       "kind": "theorem",
-      "intro": "“excluded middle” takes any proposition, even one nobody can settle, so all you have to make is `∀ n, P n`. “Zone for a function type” in the Machines panel places a zone marked `Π`, which makes such a proposition. Give the number that arrives inside the type `Nat`, and make `P n` from that number.",
+      "intro": "“excluded middle” takes any proposition, even one nobody can settle, so all you have to make is `∀ n, P n`. “Zone for a function type” in the Blocks panel places a zone marked `Π`, which makes such a proposition. Give the number that arrives inside the type `Nat`, and make `P n` from that number.",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
       "start": "Classical.em _",
@@ -78,7 +78,7 @@
       "beats": [
         {
           "id": "b2",
-          "text": "The “excluded middle” machine hands on a value of type `r ∨ ¬r` for any proposition `r`, without saying which side holds. Once it has its proposition, the machine reads `r ∨ ¬r`.",
+          "text": "The “excluded middle” block hands on a value of type `r ∨ ¬r` for any proposition `r`, without saying which side holds. Once it has its proposition, the block reads `r ∨ ¬r`.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         },
         {

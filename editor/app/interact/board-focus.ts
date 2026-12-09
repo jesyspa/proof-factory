@@ -65,7 +65,7 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGEleme
       const node = game.scene.byId.get(plug?.node ?? cap?.split('|')[0] ?? el.getAttribute('data-node')!);
       if (!node) continue;
       // The whole build is titled by the job's id, which a player never sees.
-      const title = node.kind === 'machine' ? 'your machine' : node.title;
+      const title = node.kind === 'machine' ? 'the board' : node.title;
       const out = node.plugs.find(q => q.outlet?.kind === 'out');
       let label = title, formula = out?.type;
       if (cap) {

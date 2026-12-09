@@ -22,7 +22,7 @@
       "highlights": ["Even.zero", "Even.step"],
       "solution": "Even.step _ (Even.step _ Even.zero)",
       "leanNote": "`Even` is an inductive predicate, indexed by the number it is about.",
-      "outro": "Two “n + 2 is even” machines take `0` to `4`. No number of them gives `Even 3`, because counting up by two from 0 never reaches 3."
+      "outro": "Two “n + 2 is even” blocks take `0` to `4`. No number of them gives `Even 3`, because counting up by two from 0 never reaches 3."
     },
     {
       "id": "even_double",
@@ -58,7 +58,7 @@
       "noInfer": ["Exists.intro 2"],
       "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (Nat.succ k) (congrArg (fun x => x + 2) hk)",
-      "outro": "Your proof finds the half of any even number by counting the “n + 2 is even” machines that made it even."
+      "outro": "Your proof finds the half of any even number by counting the “n + 2 is even” blocks that made it even."
     }
   ],
   "scenes": [
@@ -69,12 +69,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `Even 0` is a proof that `0` is even. The “0 is even” machine makes one from nothing.",
+          "text": "A value of type `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
           "board": { "statement": ": Even 0", "term": "Even.zero" }
         },
         {
           "id": "b2",
-          "text": "The “n + 2 is even” machine takes a proof that a number is even and makes one for the number two higher.",
+          "text": "The “n + 2 is even” block takes a proof that a number is even and makes one for the number two higher.",
           "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
         }
       ]
@@ -86,7 +86,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match on an `Even n` proof has a case for each machine that can make one.",
+          "text": "A Match on an `Even n` proof has a case for each block that can make one.",
           "board": {
             "statement": "(n : Nat) (h : Even n) : Even (n + 2)",
             "term": "match h with | Even.zero => _ | Even.step k h' => _"

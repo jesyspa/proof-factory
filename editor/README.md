@@ -35,7 +35,7 @@ Follow [Running the editor](../README.md#running-the-editor) to build and serve 
 | `state.ts`, `board.ts`, `history.ts` | `Game` checks the machine, derives every block's and port's layer (`Game.layers`) and asks the canvas for a scene. The mechanics never read the scene. Each edit copies the board, including the presentation (boxes, floors, islands, chosen layers), as one undo step. Progress and boards are in `localStorage` under `proving-with-pipes-next:`; boards from before the fixed-geometry canvas keep their machine and layers and are arranged afresh. |
 | `layers.ts` | The layer rules. The presentation stores each block's layer. `assignLayers` takes those, derives the rest (the statement's blocks stand on the layer of what they feed), sets socket layers relative to their block from `Elaboration.mentions`, and puts an input on the highest layer it is used on. `wireFault` says why a wire cannot join two layers: an edit that adds one is refused (in `layerRefusal`'s words for a wire from a block), and one that a later edit causes is a Problem and keeps the level unsolved. |
 | `canvas/` | The board. `parts.ts` reads each node's name, plugs, types and state from the machine. `geometry.ts` holds the layer regions, the arrangement of a fresh board, and `settle`, the least change after an edit. `scene.ts` places plugs and routes wires; `render.ts` draws the SVG, using `theme.ts` for colors and `signature.ts` for constant signature insets. |
-| `camera.ts` | Zoom around the pointer, pan, and keep a grown machine in view. Opening a level, Fit (`canvas/framing.ts`) and growth zoom out as far as showing the whole machine takes. |
+| `camera.ts` | Zoom around the pointer, pan, and keep a grown board in view. Opening a level, Fit (`canvas/framing.ts`) and growth zoom out as far as showing the whole board takes. |
 | `problem-list.ts` | The Problems panel's content: a status line, the sockets still to wire named by block, layer and type (only the first step: sockets inference cannot fill, then those other sockets' types depend on, then plumbing), the level inputs on a higher layer that can feed them, and the checker's other errors, each with the block, socket or wire it sits on and that one's layer. |
 | `interact/`, `lean-panel.ts`, `main.ts` | Campaign dialogs, the level palette, board input, Problems navigation and the Lean export. Level prose uses `campaign/text.mjs` for Lean examples and layer names. |
 | `job-hint.ts`, `app/interact/hint.ts` | Find the next edit on the current board. The first Hint press points to the edit; the second applies it as one undoable change. Off the reference solution, Hint edits nothing: it rings an open socket something fits, or names the block or wire that solution lacks. |
@@ -53,7 +53,7 @@ Drag between an outlet and a socket, or click the two ends in turn; a wire into 
 | Tab, Enter or Space | Focus a block, port or grip, then select, wire or grow it; focus on a port shows the full formula |
 | Arrow keys on a resize grip | Grow or shrink the part on one axis |
 | Left or Right on a Match divider | Resize the two neighboring arms |
-| `−`, `=`, `F`, wheel | Zoom out, zoom in, or fit the machine |
+| `−`, `=`, `F`, wheel | Zoom out, zoom in, or fit the board |
 | PageUp, PageDown | Raise or lower the selected block a layer. The buttons appear when the level has editable work above the floor. |
 | `B`, `I`, `F2`, Delete | Make blueprint, Add input, rename an input, or delete the selection, where allowed |
 | Escape, right click | Cancel a placement, wire, resize or selection |
@@ -79,7 +79,7 @@ Follow these when changing how the board looks or responds to the player.
 - Values flow from top to bottom: a block's inputs are on top and its output below. A blueprint's output is on its right, and a build takes its function from the left. A wire enters its block through a port and runs around other blocks and wires.
 - Ports are the most important part of the board. Draw every port the same way, as an industrial opening in a wall seen from a clear angle.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
-- Zooming out removes detail smoothly: at a middle zoom a machine shows its input and output types, and further out only its output.
+- Zooming out removes detail smoothly: at a middle zoom a block shows its input and output types, and further out only its output.
 - A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards.
 - Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
 

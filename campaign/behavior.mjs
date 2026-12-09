@@ -538,7 +538,7 @@ function caseInput(c, reference, hooks, named) {
 
 export const behaviorCopy = {
   goal: 'Target', examples: 'Examples',
-  untested: 'Machine checks, but no counterexample is available.',
+  untested: 'Your board checks, but no counterexample is available.',
   expected: 'expected', for: 'for',
   stuck: ' (does not reduce)', build: 'your build', none: '(no inputs)',
 };

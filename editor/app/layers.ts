@@ -170,9 +170,9 @@ export function shiftLayers(machine: Machine, layers: Layers, chosen: ChosenLaye
   const moved = machine.nodes.filter(inside);
   for (const id of ids) {
     const n = nodes.get(id);
-    if (!n || !('zone' in n)) return 'This machine has no layer of its own';
+    if (!n || !('zone' in n)) return 'This block has no layer of its own';
     if (n.locked) return 'The target is fixed';
-    if (layerOf(layers, id) + delta < layerOf(layers, n.zone)) return 'This machine cannot go lower';
+    if (layerOf(layers, id) + delta < layerOf(layers, n.zone)) return 'This block cannot go lower';
   }
   if (moved.some((n) => layerOf(layers, n.id) + delta > MAX_LAYER)) return `Layer ${MAX_LAYER} is the highest`;
   for (const n of moved) if (choosesLayer(n)) chosen[n.id] = layerOf(layers, n.id) + delta;

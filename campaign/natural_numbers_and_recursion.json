@@ -1,7 +1,7 @@
 {
   "id": "NaturalNumbersAndRecursion",
   "title": "Natural numbers and recursion",
-  "intro": "Every number is 0 or one more than a smaller number. A Match opens a number into those two cases, and a Self machine runs your machine again on the smaller one.",
+  "intro": "Every number is 0 or one more than a smaller number. A Match opens a number into those two cases, and a Self block runs your whole board again on the smaller one.",
   "needs": ["Sums"],
   "layers": false,
   "library": [
@@ -24,7 +24,7 @@
       "highlights": ["Nat.zero"],
       "solution": "Nat.succ (Nat.succ Nat.zero)",
       "values": [{}],
-      "outro": "Two “+1” machines after “0” make 2. Every number is made this way, with as many “+1” machines as the number says."
+      "outro": "Two “+1” blocks after “0” make 2. Every number is made this way, with as many “+1” blocks as the number says."
     },
     {
       "id": "is_zero",
@@ -61,7 +61,7 @@
     {
       "id": "try_pred_twice",
       "title": "Count two back, or say there is none",
-      "intro": "The “−1 if possible” machine is the level before. A Match can open the value a machine sends out, as well as an input.",
+      "intro": "The “−1 if possible” block comes from the level before. A Match can open the value a block sends out, as well as an input.",
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["try_pred", "Sum.inl", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -88,7 +88,7 @@
       "id": "add",
       "title": "Add by counting",
       "kind": "def",
-      "intro": "Add `n` to `m` without a “+” machine, by counting `n` down to 0. Self takes `m` and then `n`, as your machine does.",
+      "intro": "Add `n` to `m` without a “+” block, by counting `n` down to 0. Self takes `m` and then `n`, as your board does.",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
@@ -103,7 +103,7 @@
       "id": "is_even",
       "title": "Test whether a number is even",
       "kind": "def",
-      "intro": "Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even. “not” is your machine from “Flip a Bool”.",
+      "intro": "Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even. “not” is your block from “Flip a Bool”.",
       "statement": "(n : Nat) : Bool",
       "allows": { "constants": ["Bool.true", "negate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
@@ -135,7 +135,7 @@
       "showNames": ["n", "x"],
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "With 2 on `n` your machine uses the function twice, as you did in “Turn twice”. Any other number on `n` gives that many uses."
+      "outro": "With 2 on `n` your function uses the function it is given twice, as you did in “Turn twice”. Any other number on `n` gives that many uses."
     }
   ],
   "scenes": [
@@ -151,12 +151,12 @@
         },
         {
           "id": "b1",
-          "text": "The “+1” machine makes 3 into 4.",
+          "text": "The “+1” block makes 3 into 4.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "play": "run", "values": { "n": "3" } }
         },
         {
           "id": "b2",
-          "text": "The “0” machine takes nothing and sends out 0. Every other number is 0 followed by some “+1” machines.",
+          "text": "The “0” block takes nothing and sends out 0. Every other number is 0 followed by some “+1” blocks.",
           "board": { "statement": ": Nat", "term": "Nat.zero", "play": "run", "values": {} }
         }
       ]
@@ -193,7 +193,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "The “+1” case hands on a smaller number, and your machine could work on that number too. A Self machine is your machine, run again on whatever you feed it.",
+          "text": "The “+1” case hands on a smaller number, and your board could work on that number too. A Self block is your whole board, run again on whatever you feed it.",
           "board": {
             "statement": "(n : Nat) (b : Bool) : Bool",
             "values": { "n": "3", "b": "Bool.true" },
@@ -202,7 +202,7 @@
         },
         {
           "id": "b2",
-          "text": "Self takes the same inputs as your machine, in the same order. With 3, the “+1” case feeds Self 2 and the same Bool, so your machine runs again on 2.",
+          "text": "Self takes the same inputs as your board, in the same order. With 3, the “+1” case feeds Self 2 and the same Bool, so your board runs again on 2.",
           "board": {
             "statement": "(n : Nat) (b : Bool) : Bool",
             "values": { "n": "3", "b": "Bool.true" },

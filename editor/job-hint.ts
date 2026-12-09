@@ -285,7 +285,7 @@ export function applyJobHint(m: Machine, step: HintEdit): { error?: string; plac
   }
   if (step.kind === 'blueprint') {
     const n = nodesOf(m).get(step.node);
-    if (!n || n.locked || n.kind === 'machine' || n.kind === 'arm' || n.kind === 'sort' || n.kind === 'pi') return { error: 'This machine cannot be made a blueprint' };
+    if (!n || n.locked || n.kind === 'machine' || n.kind === 'arm' || n.kind === 'sort' || n.kind === 'pi') return { error: 'This block cannot be made a blueprint' };
     if (m.wires.some(w => w.to.node === n.id && step.sockets.some(p => samePort(p, w.to.port)))) return { error: 'This input is already wired' };
     n.blueprint ??= { abstract: [] };
     for (const socket of step.sockets) {

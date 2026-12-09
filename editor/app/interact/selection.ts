@@ -240,7 +240,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
         const start = from.port.kind === 'port' ? source.plugs.find(r => r.outlet && r.key === portKey(from.port))?.label ?? source.title : source.title;
         const end = sink.plugs.find(r => r.socket && r.key === portKey(to.port))?.label || portKey(to.port);
         title.textContent = `${start} → ${sink.kind === 'machine' ? 'Output' : sink.title} · ${end}`;
-      } else title.textContent = row?.label ?? (v?.kind === 'machine' ? 'Your machine' : v?.blueprint && v.kind !== 'lambda' ? `${v.title} blueprint` : v?.title ?? 'Selection');
+      } else title.textContent = row?.label ?? (v?.kind === 'machine' ? 'Your board' : v?.blueprint && v.kind !== 'lambda' ? `${v.title} blueprint` : v?.title ?? 'Selection');
       host.hidden = false;
       if (focused?.hidden || focused?.disabled) svg.focus({ preventScroll: true });
     },

@@ -72,7 +72,7 @@ export function paletteItems(game: Game): Section[] {
     }
   }
   const sections: Section[] = [
-    { title: 'Machines', items: blocks },
+    { title: 'Blocks', items: blocks },
     ...[...groups].filter(([name]) => name).map(([name, names]): Section => ({ title: HEADINGS[name!] ?? name!, family: true, items: names.map(constant) })),
     { title: 'Structure', items: structure },
     { title: 'Functions', items: functions },
@@ -222,9 +222,9 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
         + (i.key === 'number' ? `<label class="num"><span>Value</span><input id="number" type="number" min="0" value="${esc(el.querySelector<HTMLInputElement>('#number')?.value ?? '0')}" aria-label="Number value"></label>` : '');
     };
     // The panel's own heading names the blocks that belong to no family.
-    el.innerHTML = (sections.length ? '<h2>Machines</h2>' : '') + sections.map((s) => s.family
+    el.innerHTML = (sections.length ? '<h2>Blocks</h2>' : '') + sections.map((s) => s.family
       ? `<details open><summary>${esc(s.title)}</summary>${s.items.map(button).join('')}</details>`
-      : `${s.title === 'Machines' ? '' : `<h3>${esc(s.title)}</h3>`}${s.items.map(button).join('')}`).join('');
+      : `${s.title === 'Blocks' ? '' : `<h3>${esc(s.title)}</h3>`}${s.items.map(button).join('')}`).join('');
   }
   function renderBar() {
     const rank = (key: string) => { const i = TOOLS_FIRST.indexOf(key); return i < 0 ? TOOLS_FIRST.length : i; };
@@ -283,7 +283,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       carry.hidden = !view.placing || !at || (layer === 0 && !ctx.game.hasLayerWork);
       carryLayer.textContent = `Layer ${Math.max(0, layer)}`;
       raise.hidden = lower.hidden = true;
-      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build machine' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
+      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build block' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
     },
   };
 }

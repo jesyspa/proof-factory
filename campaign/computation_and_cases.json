@@ -1,7 +1,7 @@
 {
   "id": "ComputationAndCases",
   "title": "Computation and cases",
-  "intro": "Some equations hold because both sides give the same result once the machines have run. Others need a proof for each Bool.",
+  "intro": "Some equations hold because both sides give the same result once the blocks have run. Others need a proof for each Bool.",
   "needs": ["Functions", "Products", "Sums", "NaturalNumbersAndRecursion", "Equality"],
   "track": "proofs",
   "library": [
@@ -47,7 +47,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A proposition can say that two numbers are equal, even when machines still have to work one of them out."
+          "text": "A proposition can say that two numbers are equal, even when blocks still have to work one of them out."
         },
         {
           "id": "b2",
@@ -56,7 +56,7 @@
         },
         {
           "id": "b3",
-          "text": "A “refl” machine proves that a value equals itself. Both sides are run before they are compared, so “refl” proves this too.",
+          "text": "A “refl” block proves that a value equals itself. Both sides are run before they are compared, so “refl” proves this too.",
           "board": { "statement": ": 1 + 2 = 3", "term": "Eq.refl 3" }
         }
       ]

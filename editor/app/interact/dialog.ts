@@ -74,13 +74,13 @@ export const aboutText = `<p>Hi, I'm Kameliya Golova. I teach a functional progr
 // Every control, with how the mouse and the keyboard reach it.
 const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Wire', 'Drag port to port, or click both', 'Enter on each port'],
-  ['Place machine', 'Click it, then your machine; or drag it in', '1–9, 0 or P for list, then Enter (places under the pointer)'],
+  ['Place block', 'Click it, then the board; or drag it in', '1–9, 0 or P for list, then Enter (places under the pointer)'],
   ['Keep placing', 'Shift-click', 'Shift+Enter'],
   ['Size zone or Match', 'Drag while placing; drag an edge later', 'Arrows on corner'],
   ['Cancel', 'Right-click', 'Esc'],
-  ['Set hotkey slot', 'Drag a machine onto the bar', ''],
+  ['Set hotkey slot', 'Drag a block onto the bar', ''],
   ['Clear hotkey slot', 'Drag it off the bar', ''],
-  ['Move machine', 'Drag', ''],
+  ['Move block', 'Drag', ''],
   ['Delete', 'Hover or select, then Delete', 'Del'],
   ['Edit input', 'Double-click its output', 'F2'],
   ['Add input', '+ on the zone', 'I'],
@@ -92,7 +92,7 @@ const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Hint', 'Show hint', ''],
   ['Pan', 'Drag empty space', ''],
   ['Zoom', 'Wheel', '+, −'],
-  ['Fit your machine', '', 'F'],
+  ['Fit the board', '', 'F'],
   ['Undo, redo', 'Undo, Redo', 'Ctrl+Z, Ctrl+Y'],
   ['Light or dark', 'Menu', 'T'],
 ];

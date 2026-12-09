@@ -38,7 +38,7 @@
         { "α": "Nat", "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }
       ],
-      "outro": "Your machine counts the values without looking at any of them, so it counts a list of any type."
+      "outro": "Your function counts the values without looking at any of them, so it counts a list of any type."
     },
     {
       "id": "append",
@@ -129,7 +129,7 @@
         },
         {
           "id": "b2",
-          "text": "A “cons” machine puts a value at the front of a list. Here the `List Nat` input holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
+          "text": "A “cons” block puts a value at the front of a list. Here the `List Nat` input holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
           "board": {
             "statement": "(n : Nat) (rest : List Nat) : List Nat",
             "term": "List.cons n rest",
@@ -139,7 +139,7 @@
         },
         {
           "id": "b3",
-          "text": "An “empty” machine makes the list with nothing in it, written `[]`. Any list can be made by adding values to the front of that one.",
+          "text": "An “empty” block makes the list with nothing in it, written `[]`. Any list can be made by adding values to the front of that one.",
           "board": { "statement": ": List Nat", "term": "List.nil" }
         }
       ]
@@ -179,12 +179,12 @@
         },
         {
           "id": "b2",
-          "text": "A `Tree Nat` holds numbers. The “leaf” machine makes a tree with no numbers in it.",
+          "text": "A `Tree Nat` holds numbers. The “leaf” block makes a tree with no numbers in it.",
           "board": { "statement": ": Tree Nat", "term": "Tree.leaf" }
         },
         {
           "id": "b3",
-          "text": "The “branch” machine puts a left tree, a value and a right tree together into one tree. Those inner trees can be branches too.",
+          "text": "The “branch” block puts a left tree, a value and a right tree together into one tree. Those inner trees can be branches too.",
           "board": { "statement": "(t : Tree Nat) (n : Nat) : Tree Nat", "term": "Tree.node t n t" }
         }
       ],

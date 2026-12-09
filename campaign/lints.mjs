@@ -23,8 +23,8 @@ const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicia
 // Words the main campaign's text avoids, with the word the game uses instead. A
 // machine's name in quotes may hold one, as in “flag as number”.
 const banned = /** @type {const} */ ([
-  [/\bitems?\b/i, 'value or connection'], [/\bshifts?\b/i, 'topic'], [/\bjobs?\b/i, 'level'], [/\bblocks?\b/i, 'machine'],
-  [/\bbuilds?\b/, 'your machine'], [/\bflags?\b/i, 'Bool'], [/\bchoices?\b/i, 'a value of a sum type'], [/\breasons?\b/i, 'proof'],
+  [/\bitems?\b/i, 'value or connection'], [/\bshifts?\b/i, 'topic'], [/\bjobs?\b/i, 'level'],
+  [/\bbuilds?\b/, 'your board'], [/\bflags?\b/i, 'Bool'], [/\bchoices?\b/i, 'a value of a sum type'], [/\breasons?\b/i, 'proof'],
   [/\bclaims?\b/i, 'proposition'], [/\bcompartments?\b/i, 'field'], [/\bpack(?:s|ed|ing)?\b/i, 'make or put together'], [/\btags?\b/i, 'label'],
   [/\bsockets?\b/i, 'input'], [/\boutlets?\b/i, 'output'], [/\barms?\b/i, 'case'], [/\bstatements?\b/i, 'target'], [/\bsorts?\b/i, 'Type or Prop'],
   [/Π zone/i, 'a plain description'], [/use in place/i, 'Turn back into a zone'], [/function zones?/i, 'blueprint'],
@@ -132,7 +132,7 @@ export function paletteShapeProblems({ id, kind, statement, solution, allows }) 
   ];
   const offered = allows.constants.filter((name) => /^(And|Or)\./.test(name)).sort();
   if (offered.join() !== expected.join()) {
-    found.push({ job: id, field: 'allows.constants', message: `the And and Or machines should be ${expected.join(', ') || 'absent'}` });
+    found.push({ job: id, field: 'allows.constants', message: `the And and Or blocks should be ${expected.join(', ') || 'absent'}` });
   }
   return found;
 }

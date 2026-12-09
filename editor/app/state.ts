@@ -648,7 +648,7 @@ export class Game {
       const refused = wired ? this.checkEdit((m, p) => {
         const made = this.addPlacement(m, p, t, zone, layer, feeds);
         if ('error' in made) return made.error;
-      }) : this.placementZone(this.machine, zone) ? undefined : 'Machines go inside your machine';
+      }) : this.placementZone(this.machine, zone) ? undefined : 'Blocks go on the board';
       return typeof refused !== 'string';
     });
   }
@@ -692,7 +692,7 @@ export class Game {
   private addPlacement(m: Machine, p: Presentation, t: Placement, zone: NodeId, layer?: number | null,
     feeds?: End<Socket>): PlacementEdit {
     const target = this.placementZone(m, zone);
-    if (!target) return { error: 'Machines go inside your machine' };
+    if (!target) return { error: 'Blocks go on the board' };
     if (t.kind === 'build-from') {
       const { from } = t;
       if (!this.canApplyFunction(from)) return { error: 'This output does not carry a function' };
@@ -947,7 +947,7 @@ export class Game {
     if (verdict.lean) return { text: this.result.lean, ok: true };
     if (this.result.draftLean) return { text: this.result.draftLean, ok: false };
     const faults = [...new Set(errors.filter(e => !isGapError(e)).map(e => e.message))];
-    const notes = faults.length ? ['-- This machine has errors:', ...faults.flatMap(text => text.split('\n').map(line => `-- ${line}`))] : ['-- Machine unfinished'];
+    const notes = faults.length ? ['-- This board has errors:', ...faults.flatMap(text => text.split('\n').map(line => `-- ${line}`))] : ['-- Board unfinished'];
     if (this.result.rejectedLean) notes.push('', this.result.rejectedLean);
     return { text: notes.join('\n'), ok: false };
   }

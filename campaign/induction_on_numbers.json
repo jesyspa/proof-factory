@@ -1,7 +1,7 @@
 {
   "id": "InductionOnNumbers",
   "title": "Induction on numbers",
-  "intro": "The propositions in this topic are equations between numbers, to be proved for every number at once. Where running the machines is not enough, a proof can use Self on a smaller number.",
+  "intro": "The propositions in this topic are equations between numbers, to be proved for every number at once. Where running the blocks is not enough, a proof can use Self on a smaller number.",
   "needs": ["NaturalNumbersAndRecursion", "ComputationAndCases"],
   "track": "proofs",
   "library": [
@@ -28,7 +28,7 @@
     {
       "id": "succ_congr",
       "title": "Add one to both sides",
-      "intro": "“congrArg” needs a function to use on both sides. The “+1” machine on {canvasLevel:1} makes a number, not a function. Selecting it brings up Make blueprint, which turns it into a function that takes the number left empty.",
+      "intro": "“congrArg” needs a function to use on both sides. The “+1” block on {canvasLevel:1} makes a number, not a function. Selecting it brings up Make blueprint, which turns it into a function that takes the number left empty.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Your machine joins the Machines panel as “∀ a b, a = b → a + 1 = b + 1”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
+      "outro": "Your board is now a block in the Blocks panel, “∀ a b, a = b → a + 1 = b + 1”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
     },
     {
       "id": "zero_add",

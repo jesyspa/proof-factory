@@ -33,7 +33,7 @@
       "values": [{ "o": "Order.mk Color.red Shape.arrow 3" }, { "o": "Order.mk Color.blue Shape.triangle 1" }],
       "start": "Part.paint (Order.color o) _",
       "solution": "Part.paint (Order.color o) (Order.shape o)",
-      "leanNote": "Lean calls a type like `Order` a structure. The machines that read a field are projections, and `o.color` is short for `Order.color o`."
+      "leanNote": "Lean calls a type like `Order` a structure. The blocks that read a field are projections, and `o.color` is short for `Order.color o`."
     },
     {
       "id": "turned_order",
@@ -100,7 +100,7 @@
       "id": "paint_pair",
       "title": "Paint the shape in a pair",
       "kind": "def",
-      "intro": "Paint the shape in the pair with the color in the pair. Place a Match from the Machines panel and wire the pair to it.",
+      "intro": "Paint the shape in the pair with the color in the pair. Place a Match from the Blocks panel and wire the pair to it.",
       "statement": "(x : Color × Shape) : Part",
       "allows": { "constants": ["Part.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match"],
@@ -135,7 +135,7 @@
       "id": "curry",
       "title": "Turn a function on pairs into a two-input function",
       "kind": "def",
-      "intro": "Make a function that takes a color and then a shape, and gets its part from the function on the input. The example on that input, “paint pair”, is your machine from “Paint the shape in a pair”.",
+      "intro": "Make a function that takes a color and then a shape, and gets its part from the function on the input. The example on that input, “paint pair”, is your block from “Paint the shape in a pair”.",
       "statement": "(f : Color × Shape → Part) : Color → Shape → Part",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": { "detached": "fun c => f (Prod.mk c _)" },
@@ -158,7 +158,7 @@
         },
         {
           "id": "b2",
-          "text": "The “order” machine puts the three fields together into one `Order`.",
+          "text": "The “order” block puts the three fields together into one `Order`.",
           "board": {
             "statement": "(c : Color) (s : Shape) (n : Nat) : Order",
             "term": "Order.mk c s n",
@@ -168,7 +168,7 @@
         },
         {
           "id": "b3",
-          "text": "Each field has a machine that reads it. “count” sends out the number an order holds.",
+          "text": "Each field has a block that reads it. “count” sends out the number an order holds.",
           "board": {
             "statement": "(q : Order) : Nat",
             "term": "Order.count q",
@@ -185,7 +185,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An output takes one value, so a color and a shape cannot both go into it side by side. A “pair” machine puts them into one value of type `Color × Shape`, a product type, with a first value and a second.",
+          "text": "An output takes one value, so a color and a shape cannot both go into it side by side. A “pair” block puts them into one value of type `Color × Shape`, a product type, with a first value and a second.",
           "board": {
             "statement": ": Color × Shape",
             "term": "Prod.mk Color.red Shape.arrow",

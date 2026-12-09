@@ -1,7 +1,7 @@
 {
   "id": "PropositionalLogic",
   "title": "Propositional logic",
-  "intro": "The values in this topic are proofs that propositions hold, and your machines turn proofs into other proofs.",
+  "intro": "The values in this topic are proofs that propositions hold, and your blocks turn proofs into other proofs.",
   "needs": ["Functions", "Products", "Sums"],
   "track": "proofs",
   "layers": false,
@@ -21,7 +21,7 @@
       "id": "use_true",
       "title": "Use a rule that asks for True",
       "kind": "theorem",
-      "intro": "`True`, written `⊤`, is the proposition that always holds, and the “trivial” machine makes a proof of it from nothing. The `True → p` input asks for such a proof before it gives a `p`.",
+      "intro": "`True`, written `⊤`, is the proposition that always holds, and the “trivial” block makes a proof of it from nothing. The `True → p` input asks for such a proof before it gives a `p`.",
       "statement": "(p : Prop) (h : True → p) : p",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "highlights": ["True.intro"],
@@ -35,7 +35,7 @@
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "And.intro hp _",
       "solution": "And.intro hp hq",
-      "leanNote": "Lean calls the “both” machine `And.intro`, and “first” and “second” are `And.left` and `And.right`."
+      "leanNote": "Lean calls the “both” block `And.intro`, and “first” and “second” are `And.left` and `And.right`."
     },
     {
       "id": "swap_and",
@@ -56,7 +56,7 @@
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Or.inl _",
       "solution": "Or.inl hp",
-      "outro": "Nothing wired into “left” says what `q` is, so the machine takes it from the output it feeds.",
+      "outro": "Nothing wired into “left” says what `q` is, so the block takes it from the output it feeds.",
       "leanNote": "Lean calls “left” and “right” `Or.inl` and `Or.inr`, and writes `p ∨ q` for “p or q”."
     },
     {
@@ -137,7 +137,7 @@
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "nomatch h",
-      "outro": "No machine makes a value of type `False`, so a Match on one never has to run. That is why a Match with no cases fills an output of any type.",
+      "outro": "No block makes a value of type `False`, so a Match on one never has to run. That is why a Match with no cases fills an output of any type.",
       "leanNote": "Logic books call this the principle of explosion, or ex falso quodlibet."
     },
     {
@@ -229,7 +229,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `p ∧ q` reads “p and q”. The “both” machine puts a proof of each into it, as “pair” put a color and a shape together.",
+          "text": "A value of type `p ∧ q` reads “p and q”. The “both” block puts a proof of each into it, as “pair” put a color and a shape together.",
           "board": { "statement": "(p q : Prop) (a : p) (b : q) : p ∧ q", "term": "And.intro a b", "play": "run" }
         },
         {
@@ -378,7 +378,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” machine puts it together from two functions, one in each direction.",
+          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block puts it together from two functions, one in each direction.",
           "board": {
             "statement": "(p q : Prop) (f : p → q) (g : q → p) : p ↔ q",
             "term": "Iff.intro f g",
@@ -399,7 +399,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Proofs are made and opened as pairs and sums are: with machines of their own, and the same Match. This machine swaps two proofs as an earlier one swapped the two values in a pair.",
+          "text": "Proofs are made and opened as pairs and sums are: with blocks of their own, and the same Match. This board swaps two proofs as an earlier one swapped the two values in a pair.",
           "board": {
             "statement": "(p q : Prop) (x : p ∧ q) : q ∧ p",
             "term": "match x with\n  | And.intro a b => And.intro b a"

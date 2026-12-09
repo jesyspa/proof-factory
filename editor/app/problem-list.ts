@@ -44,8 +44,8 @@ export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved'
 export const STATUS_TEXT: Record<Status, string> = {
   unfinished: 'Still to wire',
   invalid: 'Check the wiring',
-  layers: 'Your machine has wires between layers',
-  unproved: '✓ Your machine checks, but does not prove the target',
+  layers: 'Your board has wires between layers',
+  unproved: '✓ Your board checks, but does not prove the target',
   solved: '✓ Level solved',
 };
 

@@ -200,7 +200,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const where = `<p class="menu-where"><span>${esc(shiftLabel(game.c))}</span><strong>${esc(label(game.c, game.i))}${game.solved ? ' ✓' : ''}</strong></p>`;
     dialog.show('Menu', (started && !hooks.sandbox ? where : '') + themeChoice(), [
       ...(job ? [['Next level', () => advance(job)] as [string, () => void]] : []),
-      [hooks.sandbox ? 'Clear board…' : 'Restart level…', () => dialog.show(hooks.sandbox ? 'Clear the board?' : 'Restart this level?', prose(hooks.sandbox ? 'Every machine and wire on this board will be removed.' : 'The wires and machines on this board will be reset.'),
+      [hooks.sandbox ? 'Clear board…' : 'Restart level…', () => dialog.show(hooks.sandbox ? 'Clear the board?' : 'Restart this level?', prose(hooks.sandbox ? 'Every block and wire on this board will be removed.' : 'The wires and blocks on this board will be reset.'),
         [['Cancel', menu], ['Restart', () => open(game.c, game.i, true)]], { escape: menu })],
       ...(hooks.sandbox ? [] : [['Campaign overview', () => levels()] as [string, () => void]]),
       ['Main menu', hooks.sandbox ? hooks.openMainMenu : welcome],

@@ -48,7 +48,7 @@
     {
       "id": "flip_rule",
       "title": "Turn a rule's equation around",
-      "intro": "The rule gives `f x = x` for any `x`, which is the wrong way around for the output. The “symm” machine turns a proof of `a = b` into a proof of `b = a`, as you did in “Reverse an equality”.",
+      "intro": "The rule gives `f x = x` for any `x`, which is the wrong way around for the output. The “symm” block turns a proof of `a = b` into a proof of `b = a`, as you did in “Reverse an equality”.",
       "kind": "theorem",
       "statement": "(α : Type) (f : α → α) (h : ∀ x, f x = x) (a : α) : a = f a",
       "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -58,7 +58,7 @@
     {
       "id": "chain_two",
       "title": "Join two equalities",
-      "intro": "The “trans” machine joins two equalities that meet in the middle: the first ends at the value the second starts from.",
+      "intro": "The “trans” block joins two equalities that meet in the middle: the first ends at the value the second starts from.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
       "allows": { "constants": ["Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -77,7 +77,7 @@
     {
       "id": "congruence",
       "title": "Prove equal outputs",
-      "intro": "The “congrArg” machine uses one function on both sides of an equality, because equal inputs give equal results. The function goes in on {canvasLevel:1}, since it shows up in the type the machine makes.",
+      "intro": "The “congrArg” block uses one function on both sides of an equality, because equal inputs give equal results. The function goes in on {canvasLevel:1}, since it shows up in the type the block makes.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
       "allows": { "constants": ["congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -110,7 +110,7 @@
         },
         {
           "id": "b2",
-          "text": "The “refl” machine proves that any value equals itself.",
+          "text": "The “refl” block proves that any value equals itself.",
           "board": {
             "statement": "(α : Type) (f : α → α) (b : α) : f b = f b",
             "term": "Eq.refl (f b)",

@@ -127,7 +127,7 @@
       "title": "Make a value that holds no shape",
       "kind": "def",
       "statement": ": Unit ⊕ Shape",
-      "intro": "Make a `Unit ⊕ Shape` that says there is no shape: put the value of `Unit`, from the “unit” machine, on the left.",
+      "intro": "Make a `Unit ⊕ Shape` that says there is no shape: put the value of `Unit`, from the “unit” block, on the left.",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit", "Shape.triangle", "Shape.square", "Shape.arrow"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Unit.unit"],
       "solution": "Sum.inl Unit.unit"
@@ -179,7 +179,7 @@
         },
         {
           "id": "b1",
-          "text": "The “true” machine makes `true`, and the “false” machine makes `false`. There is no other `Bool`.",
+          "text": "The “true” block makes `true`, and the “false” block makes `false`. There is no other `Bool`.",
           "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
         },
         {
@@ -210,12 +210,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A sum holds one of two things: a value of type `Shape ⊕ Color` holds a shape or a color, never both. The “left” machine puts a shape into it.",
+          "text": "A sum holds one of two things: a value of type `Shape ⊕ Color` holds a shape or a color, never both. The “left” block puts a shape into it.",
           "board": { "statement": ": Shape ⊕ Color", "term": "Sum.inl Shape.triangle", "play": "run", "values": {} }
         },
         {
           "id": "b2",
-          "text": "The “right” machine puts a color into it.",
+          "text": "The “right” block puts a color into it.",
           "board": { "statement": ": Shape ⊕ Color", "term": "Sum.inr Color.yellow", "play": "run", "values": {} }
         },
         {
@@ -242,7 +242,7 @@
         },
         {
           "id": "b2",
-          "text": "`Unit` is a type with exactly one value, which the “unit” machine makes. That value carries no information, so it can stand for “nothing”.",
+          "text": "`Unit` is a type with exactly one value, which the “unit” block makes. That value carries no information, so it can stand for “nothing”.",
           "board": { "statement": ": Unit", "term": "Unit.unit", "play": "run", "values": {} }
         },
         {
