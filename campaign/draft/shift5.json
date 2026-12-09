@@ -197,7 +197,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`∃ x, P x` reads “there is an x with P x”. Such an item holds one value and a proof about it.",
+          "text": "`∃ x, P x` reads “there is an x with P x”. A proof of it holds one value and a proof about that value.",
           "board": { "statement": "(α : Type) (P : α → Prop) (h : ∃ x, P x) : ∃ x, P x", "term": "h", "focus": ["h"] }
         },
         {

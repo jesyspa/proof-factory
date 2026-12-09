@@ -27,7 +27,7 @@ Checks that used to rely on the order of `chapters` use the closure of `needs` (
 A shift is one topic: one subject, taught completely, whose jobs build on each other and whose jobs belong to no other topic.
 
 - A shift's jobs, intros, outros, scenes and highlights rely only on its needs-closure. "Earlier" in a rule or a lint means "in the needs-closure", never "earlier in `chapters`". Text must not name a shift's own subject, or a constant, type or block, that only a shift outside the closure introduces: a proof shift that needs no polymorphism does not say "of any type".
-- A data topic goes: make an item of the type, take one apart, then functions that do both. A proof topic goes: prove a claim of the new kind, use one, then combine it with what earlier topics taught.
+- A data topic goes: make a value of the type, take one apart, then functions that do both. A proof topic goes: prove a claim of the new kind, use one, then combine it with what earlier topics taught.
 - A topic that mirrors one in its needs-closure covers the mirrored part in one or two jobs that point back, and spends its other jobs on what is new.
 - When two shifts with no order between them introduce the same thing, give each such scene the same `introduces` key and a `short` version, so that the one played second is brief. Both versions must read without the other scene.
 - A shift whose needs include a shift that holds the jobs it proves things about reaches them through `library`.
@@ -104,8 +104,8 @@ A `text` is one or two sentences, written as [job text](#writing-job-text) witho
 | `focus` | Optional. Names to spotlight while the rest dims: `output`, inputs, and the binders and constants of the term. |
 | `spelledOut` | Optional. `true` keeps parentheses around an arrow's arrow result, `p → (q → r)`, and shows `p → False` as written instead of `¬p`. A `¬p` written in the statement stays `¬p`. |
 | `upper` | Optional. `true` shows the layers above layer 0, which a board otherwise cuts off, with their blocks at full size; set it when the caption is about them. |
-| `play` | Optional animation. `deliver` and `run` send items along the wires to the output, one step after another. `seal` folds each λ zone on layer 0 into a closed block where its output leaves. |
-| `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each wire, and on each unwired input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values with the items. Types, proofs, functions and wires still waiting on something show none. |
+| `play` | Optional animation. `deliver` and `run` send values along the wires to the output, one step after another. `seal` folds each λ zone on layer 0 into a closed block where its output leaves. |
+| `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each wire, and on each unwired input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values along. Types, proofs, functions and wires still waiting on something show none. |
 
 The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
 
@@ -172,13 +172,13 @@ Set `zones` on the shift to map a zone kind and a unary type constructor to an i
 }
 ```
 
-A Map or Bind zone takes `F α` and exposes one item `x : α` inside. Map's inner result wants `β`; Bind's wants `F β`. Both deliver `F β`. Wire the container to select `F`; each mapping applies only to its named type, including a type from this shift's `types`. No typeclass is involved.
+A Map or Bind zone takes `F α` and exposes one value `x : α` inside. Map's inner result wants `β`; Bind's wants `F β`. Both deliver `F β`. Wire the container to select `F`; each mapping applies only to its named type, including a type from this shift's `types`. No typeclass is involved.
 
 Each implementation is a prelude constant or a job in the same shift. A job that enables a zone sees only implementations from the prelude or from strictly earlier jobs; the zone appears in its palette once at least one implementation is available. The implementations do not need to be listed in `allows.constants`.
 
 An implementation's first two arguments are `α β : Type`, followed by the container `F α` and a callback (in either order). The callback's type is `α → β` for Map or `α → F β` for Bind, and the implementation returns `F β`.
 
-Write the reference as a saturated call with inferred item types and an unannotated `fun` in the callback position, for example `option_bind _ _ box (fun x => Option.some x)`. Omit implicit type arguments. This imports as a zone when the job enables that kind, so Hint places the zone and wires its container and body. Other calls import as ordinary blocks. See `fixtures/zones.json` for a test-only shift.
+Write the reference as a saturated call with inferred element types and an unannotated `fun` in the callback position, for example `option_bind _ _ box (fun x => Option.some x)`. Omit implicit type arguments. This imports as a zone when the job enables that kind, so Hint places the zone and wires its container and body. Other calls import as ordinary blocks. See `fixtures/zones.json` for a test-only shift.
 
 ## Types
 

@@ -120,7 +120,7 @@ export interface Elaboration extends BoardAnalysis {
 
 // Why a Match cannot split a scrutinee whose type's head is `head`.
 function noArms(head: Term, scrutinee: string, type: string) {
-  if (head.tag === 'sort') return `“${scrutinee}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not an item of that type'}`;
+  if (head.tag === 'sort') return `“${scrutinee}” is ${head.level === 0 ? 'a proposition, not a proof' : 'a type, not a value of that type'}`;
   if (head.tag === 'pi') return `“${type}” is a function’s type, with no constructors to split on`;
   return `“${type}” is not a known inductive type, so Match cannot determine its constructors`;
 }
@@ -863,7 +863,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       const applied = M.whnf(app(motive, ...ivars, x));
       if (M.hasMeta(applied)) return 'stuck';
       let t: Term;
-      try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The result type does not fit Match’s item`); }
+      try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The result type does not fit Match’s value`); }
       if (t.tag !== 'sort') throw new Fault(at, `Match’s result type must be a type`);
       if (propOnly && t.level !== 0) throw new Fault(at, `${propOnly} can only eliminate into Prop`);
       return 'done';

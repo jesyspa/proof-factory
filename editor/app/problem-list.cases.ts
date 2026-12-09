@@ -44,7 +44,7 @@ test('the status line follows the machine to a solved job', () => {
 test('an unwired Match is one unfinished socket', () => {
   const game = job('functors-monads.json', 'option_map');
   assert.equal(gameProblems(game).status, 'unfinished');
-  assert.deepEqual(texts(game).slice(1), ['Match needs an item to split']);
+  assert.deepEqual(texts(game).slice(1), ['Match needs a value to split']);
 });
 
 test('a Match on a predicate explains why it has no arms', () => {

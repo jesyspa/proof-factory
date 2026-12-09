@@ -286,6 +286,13 @@ test('player text follows the writing rules', () => {
   assert.deepEqual(found, []);
 });
 
+test('the main campaign’s text does not use the word item', () => {
+  const chapter = load('draft/numbers.json');
+  chapter.levels[0].intro = 'Add one to each item.';
+  assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, message }) => `${job} ${message}`),
+    [`${chapter.levels[0].id} “item” is not a word for the player: say “value” or “connection”`]);
+});
+
 test('player text names an input only where the board shows it', () => {
   const chapter = load('draft/numbers.json');
   const job = chapter.levels.find(({ id }) => id === 'compose');

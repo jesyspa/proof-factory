@@ -90,7 +90,7 @@
         { "id": "to_number", "title": "Turn a number or a flag into a number" },
         { "id": "wrap", "title": "Pack a number as a choice" },
         { "id": "mirror", "title": "Swap the sides of a choice" },
-        { "id": "nothing", "title": "Make an item that holds no number" },
+        { "id": "nothing", "title": "Make a value that holds no number" },
         { "id": "or_default", "title": "Supply a fallback for a missing number" }
       ],
       "scenes": [
@@ -127,7 +127,7 @@
         "Choices"
       ],
       "levels": [
-        { "id": "same", "title": "Hand on an item of any type" },
+        { "id": "same", "title": "Hand on a value of any type" },
         { "id": "swap", "title": "Swap a pair of any two types" },
         { "id": "swap_numbers", "title": "Swap a number and a flag" },
         { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
@@ -167,9 +167,9 @@
       ],
       "levels": [
         { "id": "two_list", "title": "A list of two numbers" },
-        { "id": "length", "title": "Count the items" },
+        { "id": "length", "title": "Count the values" },
         { "id": "append", "title": "Join two lists" },
-        { "id": "map", "title": "Change every item" },
+        { "id": "map", "title": "Change every value" },
         { "id": "reverse", "title": "Reverse a list" },
         { "id": "single", "title": "A one-value tree" },
         { "id": "mirror", "title": "Mirror" },
@@ -178,7 +178,7 @@
       "scenes": [
         { "id": "opening", "before": "two_list" },
         { "id": "head_tail", "before": "length", "title": "Open a list" },
-        { "id": "trees", "before": "single", "title": "Items that branch" }
+        { "id": "trees", "before": "single", "title": "Values that branch" }
       ]
     },
     {
@@ -195,7 +195,7 @@
         { "id": "and_then", "title": "Run a step on what may be there" },
         { "id": "three_steps", "title": "Three steps that can fail" },
         { "id": "add_maybe", "title": "Add two numbers that may be missing" },
-        { "id": "for_each", "title": "Gather a list from each item" },
+        { "id": "for_each", "title": "Gather a list from each value" },
         { "id": "all_pairs", "title": "Pair every x with every y" },
         { "id": "tick", "title": "Read the count and add one" },
         { "id": "run_tick", "title": "Run tick from n" },
@@ -204,7 +204,7 @@
       ],
       "scenes": [
         { "id": "opening", "before": "and_then", "title": "A step that can fail" },
-        { "id": "many", "before": "all_pairs", "title": "Once for each item" },
+        { "id": "many", "before": "all_pairs", "title": "Once for each value" },
         { "id": "state", "before": "tick", "title": "A count passed along" },
         { "id": "closing", "before": "end", "title": "One step after another" }
       ]
@@ -241,7 +241,7 @@
       ],
       "scenes": [
         { "id": "claims", "before": "use_rule" },
-        { "id": "and", "before": "both", "title": "Two reasons in one item" },
+        { "id": "and", "before": "both", "title": "Two reasons in one value" },
         { "id": "open_and", "before": "swap_and", "title": "Opening an and" },
         { "id": "or", "before": "either_left", "title": "One reason or another" },
         { "id": "open_or", "before": "cases", "title": "Opening an or" },
@@ -250,7 +250,7 @@
         { "id": "not", "before": "not_elim", "title": "Saying no" },
         { "id": "false", "before": "explosion", "title": "Nothing to open" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
-        { "id": "closing", "before": "end", "title": "Reasons are items" }
+        { "id": "closing", "before": "end", "title": "Reasons are values" }
       ]
     },
     {
@@ -377,7 +377,7 @@
         { "id": "length_append", "title": "The length of a joined list" },
         { "id": "append_nil", "title": "Joining an empty list on the right" },
         { "id": "map_map", "title": "Two passes, one pass" },
-        { "id": "reverse_append_singleton", "title": "The last item comes out first" },
+        { "id": "reverse_append_singleton", "title": "The last value comes out first" },
         { "id": "reverse_reverse", "title": "Reversing twice restores the list" },
         { "id": "mirror_mirror", "title": "Mirror twice" }
       ],
@@ -413,14 +413,14 @@
         "Rules"
       ],
       "levels": [
-        { "id": "no_items", "title": "A row with no items" },
-        { "id": "one_item", "title": "A row with one item" },
-        { "id": "first_item", "title": "The first item" },
-        { "id": "rest_items", "title": "All but the first item" },
-        { "id": "copies", "title": "Copies of one item" },
-        { "id": "count", "title": "Count the items" },
+        { "id": "no_items", "title": "A row with no values" },
+        { "id": "one_item", "title": "A row with one value" },
+        { "id": "first_item", "title": "The first value" },
+        { "id": "rest_items", "title": "All but the first value" },
+        { "id": "copies", "title": "Copies of one value" },
+        { "id": "count", "title": "Count the values" },
         { "id": "count_is_index", "title": "The count is the length in the type" },
-        { "id": "map_all", "title": "Change every item" },
+        { "id": "map_all", "title": "Change every value" },
         { "id": "join", "title": "Join two rows" },
         { "id": "pair_up", "title": "Pair up two rows" }
       ],

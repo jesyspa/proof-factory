@@ -1,7 +1,7 @@
 {
   "id": "Equality",
   "title": "Equality",
-  "intro": "An item of type `a = b` is a reason that `a` and `b` are the same value. Equal values can stand in for each other, and a function turns equal inputs into equal outputs.",
+  "intro": "A value of type `a = b` is a reason that `a` and `b` are the same value. Equal values can stand in for each other, and a function turns equal inputs into equal outputs.",
   "needs": ["Predicate"],
   "track": "proofs",
   "levels": [
@@ -98,7 +98,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An item of type `a = b` proves that `a` and `b` are the same value.",
+          "text": "A value of type `a = b` proves that `a` and `b` are the same value.",
           "board": { "statement": "(α : Type) (a b : α) (h : a = b) : a = b", "term": "h", "focus": ["h"] }
         },
         {

@@ -25,7 +25,7 @@
     },
     {
       "id": "length",
-      "title": "Count the items",
+      "title": "Count the values",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -36,7 +36,7 @@
         { "α": "Nat", "xs": "List.cons 4 (List.cons 7 (List.cons 2 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }
       ],
-      "outro": "No item reaches the output, so the same build counts a list of any type."
+      "outro": "No value reaches the output, so the same build counts a list of any type."
     },
     {
       "id": "append",
@@ -51,11 +51,11 @@
         { "α": "Nat", "xs": "List.cons 1 (List.cons 2 List.nil)", "ys": "List.cons 3 List.nil" },
         { "α": "Nat", "xs": "List.nil", "ys": "List.cons 3 List.nil" }
       ],
-      "outro": "Self joins the rest of `xs` to `ys`, and “add front” puts the first item back on. `ys` goes in whole."
+      "outro": "Self joins the rest of `xs` to `ys`, and “add front” puts the first value back on. `ys` goes in whole."
     },
     {
       "id": "map",
-      "title": "Change every item",
+      "title": "Change every value",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
@@ -72,7 +72,7 @@
       "title": "Reverse a list",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
-      "intro": "“join” is your job “Join two lists”. It puts all the items of its first list in front of its second.",
+      "intro": "“join” is your job “Join two lists”. It puts all the values of its first list in front of its second.",
       "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => _\n  | List.cons k j => _",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons k j => append α (reverse α j) (List.cons k List.nil)",
@@ -80,7 +80,7 @@
         { "α": "Nat", "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))" },
         { "α": "Nat", "xs": "List.nil" }
       ],
-      "outro": "The first item goes last, joined on as a list of its own, `[k]`, behind the rest in reverse."
+      "outro": "The first value goes last, joined on as a list of its own, `[k]`, behind the rest in reverse."
     },
     {
       "id": "single",
@@ -120,11 +120,11 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A list holds any number of things of one type, in order. An item of type `List Nat` holds numbers."
+          "text": "A list holds any number of things of one type, in order. A value of type `List Nat` holds numbers."
         },
         {
           "id": "b2",
-          "text": "An “add front” block puts an item at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
+          "text": "An “add front” block puts a value at the front of a list. Here `rest` holds `[5]`, a list with one number in it, and 3 goes in front, which gives `[3, 5]`.",
           "board": {
             "statement": "(n : Nat) (rest : List Nat) : List Nat",
             "term": "List.cons n rest",
@@ -134,7 +134,7 @@
         },
         {
           "id": "b3",
-          "text": "An “empty” block makes the list with nothing in it, written `[]`. Any list can be made by adding items to the front of that one.",
+          "text": "An “empty” block makes the list with nothing in it, written `[]`. Any list can be made by adding values to the front of that one.",
           "board": { "statement": ": List Nat", "term": "List.nil" }
         }
       ]
@@ -146,7 +146,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every list is empty, or is an item added to the front of another list. So a Match on a list has an arm for each.",
+          "text": "Every list is empty, or is a value added to the front of another list. So a Match on a list has an arm for each.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => _"
@@ -154,7 +154,7 @@
         },
         {
           "id": "b2",
-          "text": "The “add front” arm hands you the first item, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
+          "text": "The “add front” arm hands you the first value, `h`, and the list of the others, `t`. Such a list is written `h :: t`.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => t",
@@ -168,10 +168,10 @@
       "id": "trees",
       "before": "single",
       "beats": [
-        { "id": "b1", "text": "A kind of item can be given by the blocks that make one. A tree is such a kind." },
+        { "id": "b1", "text": "A kind of value can be given by the blocks that make one. A tree is such a kind." },
         {
           "id": "b2",
-          "text": "A `Tree Nat` item holds numbers. The `leaf` block makes an empty one.",
+          "text": "A `Tree Nat` value holds numbers. The `leaf` block makes an empty one.",
           "board": { "statement": ": Tree Nat", "term": "Tree.leaf" }
         },
         {
@@ -180,7 +180,7 @@
           "board": { "statement": "(t : Tree Nat) (n : Nat) : Tree Nat", "term": "Tree.node t n t" }
         }
       ],
-      "title": "Items that branch"
+      "title": "Values that branch"
     }
   ]
 }

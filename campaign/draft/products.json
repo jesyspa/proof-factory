@@ -1,7 +1,7 @@
 {
   "id": "Products",
   "title": "Products",
-  "intro": "Points and counters are items with named compartments, and a pair is an item with two. A function can take a pair, or take its two inputs one at a time.",
+  "intro": "Points and counters are values with named compartments, and a pair is a value with two. A function can take a pair, or take its two inputs one at a time.",
   "needs": ["Machines"],
   "layers": false,
   "types": [
@@ -153,7 +153,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Some items are divided into compartments. Every item of one kind has the same compartments, each with a name."
+          "text": "Some values are divided into compartments. Every value of one kind has the same compartments, each with a name."
         },
         {
           "id": "b2",
@@ -207,7 +207,7 @@
       "short": [
         {
           "id": "s1",
-          "text": "A “pair” block packs a number and a flag into one item. Its type is `Nat × Bool`, which says what each part holds.",
+          "text": "A “pair” block packs a number and a flag into one value. Its type is `Nat × Bool`, which says what each part holds.",
           "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
         },
         {
@@ -229,7 +229,7 @@
         },
         {
           "id": "b3",
-          "text": "A “pair” block packs a number and a flag into one item. Its type is `Nat × Bool`, which says what each part holds.",
+          "text": "A “pair” block packs a number and a flag into one value. Its type is `Nat × Bool`, which says what each part holds.",
           "board": { "statement": ": Nat × Bool", "term": "Prod.mk 3 Bool.false", "play": "run", "values": {} }
         },
         {

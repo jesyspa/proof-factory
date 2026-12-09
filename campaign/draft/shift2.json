@@ -1,7 +1,7 @@
 {
   "id": "Choices",
   "title": "Sums",
-  "intro": "A flag is an item that is `true` or `false`, and a choice holds one of two things. A choice can also hold a number or nothing.",
+  "intro": "A flag is a value that is `true` or `false`, and a choice holds one of two things. A choice can also hold a number or nothing.",
   "needs": ["Machines"],
   "layers": false,
   "levels": [
@@ -72,8 +72,8 @@
     },
     {
       "id": "nothing",
-      "title": "Make an item that holds no number",
-      "intro": "`Unit` is a type with a single value, which the “only value” block makes. An item of type `Unit ⊕ Nat` holds a number on the right, or that value on the left to say there is no number.",
+      "title": "Make a value that holds no number",
+      "intro": "`Unit` is a type with a single value, which the “only value” block makes. A value of type `Unit ⊕ Nat` holds a number on the right, or that value on the left to say there is no number.",
       "kind": "def",
       "statement": ": Unit ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -108,7 +108,7 @@
         },
         {
           "id": "s2",
-          "text": "An item of type `Nat ⊕ Bool` holds a number or a flag, never both. “left” packs a number into it and “right” packs a flag.",
+          "text": "A value of type `Nat ⊕ Bool` holds a number or a flag, never both. “left” packs a number into it and “right” packs a flag.",
           "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
         },
         {
@@ -133,7 +133,7 @@
         },
         {
           "id": "b2",
-          "text": "An item of type `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it.",
+          "text": "A value of type `Nat ⊕ Bool` holds a number or a flag, never both. A “left” block packs a number into it.",
           "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
         },
         {

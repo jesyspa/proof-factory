@@ -1,7 +1,7 @@
 {
   "id": "Reasons",
   "title": "Propositional logic",
-  "intro": "The items in this shift are reasons that claims hold, and your builds turn reasons into other reasons.",
+  "intro": "The values in this shift are reasons that claims hold, and your builds turn reasons into other reasons.",
   "needs": ["Machines", "Products", "Choices"],
   "track": "proofs",
   "layers": false,
@@ -44,7 +44,7 @@
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "“swap” on a pair takes the same wiring, with items on the wires instead of reasons.",
+      "outro": "“swap” on a pair takes the same wiring, with values on the wires instead of reasons.",
       "start": "match h with\n  | And.intro a b => _"
     },
     {
@@ -94,7 +94,7 @@
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => match x with\n  | And.intro a b => h a b",
-      "outro": "A function that takes its reasons one at a time becomes a function that takes them packed in one item, and either one gets `r` from the same `p` and `q`.",
+      "outro": "A function that takes its reasons one at a time becomes a function that takes them packed in one value, and either one gets `r` from the same `p` and `q`.",
       "leanNote": "Turning a function that takes its inputs one at a time into one on pairs is called uncurrying, and the reverse is currying, after the logician Haskell Curry.",
       "start": "fun x => match x with\n  | And.intro a b => _"
     },
@@ -135,7 +135,7 @@
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "nomatch h",
-      "outro": "No block packs an item of type `False`, so an arm that would open one never runs, and an output of any type is filled.",
+      "outro": "No block packs a value of type `False`, so an arm that would open one never runs, and an output of any type is filled.",
       "leanNote": "Logic books call this the principle of explosion, or ex falso quodlibet."
     },
     {
@@ -146,7 +146,7 @@
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "nomatch hnp hp",
-      "outro": "So a Match on a `False` item fills any output, and using a `¬p` on a reason for `p` hands on such an item."
+      "outro": "So a Match on a `False` value fills any output, and using a `¬p` on a reason for `p` hands on such a value."
     },
     {
       "id": "not_or_to_and_not",
@@ -205,16 +205,16 @@
       "beats": [
         {
           "id": "b1",
-          "text": "In this shift an item of type `p` is a reason that the claim `p` holds. Only the type matters, so you never look inside. A wire that carries a reason is purple."
+          "text": "In this shift a value of type `p` is a reason that the claim `p` holds. Only the type matters, so you never look inside. A wire that carries a reason is purple."
         },
         {
           "id": "b2",
-          "text": "An output of type `p` wants a reason for `p`, so any item of type `p` fills it.",
+          "text": "An output of type `p` wants a reason for `p`, so any value of type `p` fills it.",
           "board": { "statement": "(p : Prop) (a : p) : p", "term": "a", "play": "deliver" }
         },
         {
           "id": "b3",
-          "text": "An item of type `p → q` reads “if p, then q”. It is a function that turns a reason for `p` into a reason for `q`, and a Build uses it.",
+          "text": "A value of type `p → q` reads “if p, then q”. It is a function that turns a reason for `p` into a reason for `q`, and a Build uses it.",
           "board": { "statement": "(p q : Prop) (a : p) (f : p → q) : q", "term": "f a", "play": "run" }
         }
       ]
@@ -222,11 +222,11 @@
     {
       "id": "and",
       "before": "both",
-      "title": "Two reasons in one item",
+      "title": "Two reasons in one value",
       "beats": [
         {
           "id": "b1",
-          "text": "An item of type `p ∧ q` reads “p and q”. The “both” block packs a reason for each into it, as “pair” packed a number and a flag.",
+          "text": "A value of type `p ∧ q` reads “p and q”. The “both” block packs a reason for each into it, as “pair” packed a number and a flag.",
           "board": { "statement": "(p q : Prop) (a : p) (b : q) : p ∧ q", "term": "And.intro a b", "play": "run" }
         },
         {
@@ -243,7 +243,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match opens a `p ∧ q` item as it opened a pair, and its arm hands on both reasons.",
+          "text": "A Match opens a `p ∧ q` value as it opened a pair, and its arm hands on both reasons.",
           "board": { "statement": "(p q : Prop) (x : p ∧ q) : p", "term": "match x with\n  | And.intro a b => _" }
         }
       ]
@@ -255,7 +255,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An item of type `p ∨ q` reads “p or q”. It holds a reason for one side, as a `Nat ⊕ Bool` holds one value, so “left” packs a `p` and “right” packs a `q`.",
+          "text": "A value of type `p ∨ q` reads “p or q”. It holds a reason for one side, as a `Nat ⊕ Bool` holds one value, so “left” packs a `p` and “right” packs a `q`.",
           "board": { "statement": "(p q : Prop) (b : q) : p ∨ q", "term": "Or.inr b", "play": "run" }
         }
       ]
@@ -267,7 +267,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match on a `p ∨ q` item has an arm for each side. You can’t tell which arm will run, so each has to fill the output by itself.",
+          "text": "A Match on a `p ∨ q` value has an arm for each side. You can’t tell which arm will run, so each has to fill the output by itself.",
           "board": {
             "statement": "(p q r : Prop) (x : p ∨ q) : r",
             "term": "match x with\n  | Or.inl a => _\n  | Or.inr b => _"
@@ -324,7 +324,7 @@
         },
         {
           "id": "b1",
-          "text": "A function of type `p ∧ q → r` gets an `r` from the same two reasons packed in one item.",
+          "text": "A function of type `p ∧ q → r` gets an `r` from the same two reasons packed in one value.",
           "board": { "statement": "(p q r : Prop) (f : p ∧ q → r) (x : p ∧ q) : r", "term": "f x", "play": "run" }
         }
       ]
@@ -336,7 +336,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`False` is the claim that never holds, so no block packs an item of type `False`. A function of type `p → False` would still make one from a reason for `p`.",
+          "text": "`False` is the claim that never holds, so no block packs a value of type `False`. A function of type `p → False` would still make one from a reason for `p`.",
           "board": {
             "statement": "(p : Prop) (f : p → False) (a : p) : False",
             "term": "f a",
@@ -358,12 +358,12 @@
       "beats": [
         {
           "id": "b2",
-          "text": "A Match has one arm for each way its item could have been packed. A flag can be packed two ways, so its Match has two arms.",
+          "text": "A Match has one arm for each way its value could have been packed. A flag can be packed two ways, so its Match has two arms.",
           "board": { "statement": "(b : Bool) : Nat", "term": "match b with\n  | Bool.false => _\n  | Bool.true => _" }
         },
         {
           "id": "b3",
-          "text": "A `False` item cannot be packed at all, so its Match has no arms, and nothing is left to fill.",
+          "text": "A `False` value cannot be packed at all, so its Match has no arms, and nothing is left to fill.",
           "board": { "statement": "(x : False) : Nat", "term": "nomatch x", "play": "deliver" }
         }
       ]
@@ -392,7 +392,7 @@
     {
       "id": "closing",
       "before": "end",
-      "title": "Reasons are items",
+      "title": "Reasons are values",
       "beats": [
         {
           "id": "b1",

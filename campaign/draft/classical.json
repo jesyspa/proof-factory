@@ -74,7 +74,7 @@
       "beats": [
         {
           "id": "b2",
-          "text": "The “holds or not” block hands on an item of type `r ∨ ¬r` for any claim `r`, without saying which side holds.",
+          "text": "The “holds or not” block hands on a value of type `r ∨ ¬r` for any claim `r`, without saying which side holds.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         },
         {

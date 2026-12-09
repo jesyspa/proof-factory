@@ -1,19 +1,19 @@
 {
   "id": "Stamps",
   "title": "Polymorphism",
-  "intro": "Every item’s type is made on {canvasLevel:1}, the layer above the items, and in this shift that layer is open.",
+  "intro": "Every value’s type is made on {canvasLevel:1}, the layer above the values, and in this shift that layer is open.",
   "needs": ["Machines", "Products", "Choices"],
   "levels": [
     {
       "id": "same",
-      "title": "Hand on an item of any type",
+      "title": "Hand on a value of any type",
       "intro": "The arrows of Layers set the lowest layer on show, blue, and the highest, black. Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "x",
       "values": [{ "α": "Nat", "x": "3" }, { "α": "Bool", "x": "Bool.true" }],
-      "outro": "One build handles numbers, flags and every other type, because it never looks inside the item. The wire from `α` only tells the board what the item holds.",
+      "outro": "One build handles numbers, flags and every other type, because it never looks inside the value. The wire from `α` only tells the board what the option holds.",
       "leanNote": "In Lean, `α : Type` says that the input `α` is a type. A definition with a type input like this is called polymorphic."
     },
     {
@@ -53,7 +53,7 @@
       "noInfer": ["swap 0", "swap 1"],
       "solution": "swap δ γ x",
       "values": [{ "γ": "Nat", "δ": "Bool", "x": "Prod.mk Bool.true 3" }],
-      "outro": "The type wires say what each block is handed, and the board checks them against the items that arrive. Here the wires come from the inputs `γ` and `δ`, so your build works whatever types they bring."
+      "outro": "The type wires say what each block is handed, and the board checks them against the values that arrive. Here the wires come from the inputs `γ` and `δ`, so your build works whatever types they bring."
     },
     {
       "id": "mirror",
@@ -64,17 +64,17 @@
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl b",
       "values": [{ "α": "Nat", "β": "Bool", "x": "Sum.inl 3" }, { "α": "Nat", "β": "Bool", "x": "Sum.inr Bool.true" }],
-      "outro": "As with pairs, the build never looks inside the items it moves, so it works for any two types."
+      "outro": "As with pairs, the build never looks inside the values it moves, so it works for any two types."
     },
     {
       "id": "twice",
       "title": "Use a function twice, on any type",
-      "intro": "`f` turns an item of type `α` into another item of type `α`, whatever `α` is.",
+      "intro": "`f` turns a value of type `α` into another value of type `α`, whatever `α` is.",
       "kind": "def",
       "statement": "(α : Type) (f : α → α) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "values": [{ "α": "Nat", "f": "fun k => k + 1", "x": "3" }],
-      "outro": "Your build joins the Blocks panel as “twice”. Besides a function and an item, it takes a type on {canvasLevel:1}.",
+      "outro": "Your build joins the Blocks panel as “twice”. Besides a function and a value, it takes a type on {canvasLevel:1}.",
       "showNames": ["f", "x"],
       "solution": "f (f x)"
     },
@@ -127,10 +127,10 @@
       "before": "same",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every item so far has had a type, such as `Nat`, `Bool` or `Unit ⊕ Nat`." },
+        { "id": "b1", "text": "Every value so far has had a type, such as `Nat`, `Bool` or `Unit ⊕ Nat`." },
         {
           "id": "b2",
-          "text": "Types are made on {canvasLevel:1}, the layer above the items, where one `Nat` block gives the input `n` its type and another gives the output its type. A `T` marks a place where a type comes out or goes in.",
+          "text": "Types are made on {canvasLevel:1}, the layer above the values, where one `Nat` block gives the input `n` its type and another gives the output its type. A `T` marks a place where a type comes out or goes in.",
           "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         },
         {

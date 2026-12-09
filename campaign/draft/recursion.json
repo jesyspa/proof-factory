@@ -40,7 +40,7 @@
     {
       "id": "try_pred_twice",
       "title": "Count two back, or say there is none",
-      "intro": "A Match can open the item that a block hands on, as well as an input.",
+      "intro": "A Match can open the value that a block hands on, as well as an input.",
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["try_pred", "Sum.inl", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },

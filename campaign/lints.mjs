@@ -20,6 +20,9 @@ const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
 // Names from Lean and logic books belong in a job's leanNote.
 const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|propositions?|witness)\b`, 'i');
 
+// Words the main campaign's text avoids: a value on a wire is a “value”.
+const bannedWord = /\bitems?\b/i;
+
 // Blocks show a word for these, so player text uses the word too. A job's name
 // can be an English word, so only a code span of the name alone refers to its
 // block. A longer code span quotes an expression as wires write it.
@@ -34,7 +37,7 @@ const squash = (text) => text.replace(/\s+/g, ' ').trim();
 const contains = (text, term) => squash(text).split(squash(term)).some((before, i, parts) =>
   i > 0 && !/[\w']$/.test(parts[i - 1]) && !/^[\w']/.test(before));
 
-/** Writing rules for player text. `vocabulary` is off for the archived campaign; `names` is on for the main campaign's own shifts. @param {Chapter} chapter @returns {Problem[]} */
+/** Writing rules for player text. `vocabulary` is off for the archived campaign; `names` is on for the main campaign's own shifts, which also avoid the word “item”. @param {Chapter} chapter @returns {Problem[]} */
 export function writingProblems(chapter, { vocabulary = true, names = false } = {}) {
   /** @type {Problem[]} */
   const found = [];
@@ -42,6 +45,8 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   const named = (at, text) => {
     const name = vocabulary && text?.replace(/`[^`]*\s[^`]*`/g, '…').match(leanConstant)?.[0];
     if (name) found.push({ ...at, message: `the board calls ${name} “${boardWords.get(name)}”` });
+    const banned = names && text?.match(bannedWord);
+    if (banned) found.push({ ...at, message: `“${banned[0]}” is not a word for the player: say “value” or “connection”` });
   };
   /** @param {Omit<Problem, 'message'>} at @param {string | undefined} text */
   const plain = (at, text) => {

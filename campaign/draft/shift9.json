@@ -15,7 +15,7 @@
     {
       "from": "Lists",
       "id": "length",
-      "title": "Count the items",
+      "title": "Count the values",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ j => Nat.succ (length α j)"
@@ -31,7 +31,7 @@
     {
       "from": "Lists",
       "id": "map",
-      "title": "Change every item",
+      "title": "Change every value",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)"
@@ -57,14 +57,14 @@
     {
       "id": "length_append",
       "title": "The length of a joined list",
-      "intro": "“length” and “join” are your jobs “Count the items” and “Join two lists”, ready to use.",
+      "intro": "“length” and “join” are your jobs “Count the values” and “Join two lists”, ready to use.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α _ ys)",
       "noInfer": ["Self 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α t ys)",
-      "outro": "Each item of `xs` adds one to the length of the joined list and one to the sum, so joining loses no item and makes none."
+      "outro": "Each value of `xs` adds one to the length of the joined list and one to the sum, so joining loses no value and makes none."
     },
     {
       "id": "append_nil",
@@ -87,11 +87,11 @@
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (map_map α β γ f g j)",
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons (g (f k)) r) (map_map α β γ f g j)",
-      "outro": "Changing every item with `f` and then every item with `g` gives the same list as one pass that does both to each item."
+      "outro": "Changing every value with `f` and then every value with `g` gives the same list as one pass that does both to each value."
     },
     {
       "id": "reverse_append_singleton",
-      "title": "The last item comes out first",
+      "title": "The last value comes out first",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) (h : α) : reverse α (append α xs (List.cons h List.nil)) = List.cons h (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append", "reverse"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -110,7 +110,7 @@
       "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans (reverse_append_singleton α (reverse α t) h) (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
-      "outro": "Reversing sends the first item to the end, and reversing again brings it back to the front."
+      "outro": "Reversing sends the first value to the end, and reversing again brings it back to the front."
     },
     {
       "id": "mirror_mirror",
@@ -134,7 +134,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Reversed twice, these three numbers are back in order. Your proof says the same of every list, whatever its items and however many there are.",
+          "text": "Reversed twice, these three numbers are back in order. Your proof says the same of every list, whatever its values and however many there are.",
           "board": {
             "statement": "(α : Type) (xs : List α) : List α",
             "term": "reverse α (reverse α xs)",

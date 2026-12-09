@@ -67,7 +67,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An item of type `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
+          "text": "A value of type `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",
           "board": { "statement": ": Even 0", "term": "Even.zero" }
         },
         {

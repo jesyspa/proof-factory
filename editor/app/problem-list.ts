@@ -136,7 +136,7 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
     case 'domain': return 'from';
     case 'codomain': return 'to';
     case 'fn': return 'function';
-    case 'scrutinee': return 'item';
+    case 'scrutinee': return 'value';
     case 'motive': return 'result type';
     case 'result': return 'result';
     case 'resultType': return 'result type';
@@ -322,7 +322,7 @@ export function problemList(input: ProblemInput): ProblemList {
         && o.socket.index !== s.index && portLayer(layers, n.id, o.socket) === layer);
       return layer === base && alone ? blockName(n, s, input.zoneNames) : destination(input, n, s);
     };
-    const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs an item to split'
+    const text = s.kind === 'scrutinee' && type === undefined ? 'Match needs a value to split'
       : type !== undefined ? `${capital(twin ? twinName(input, n, s as Socket & { kind: 'arg' }) : destination(input, n, s, true))} needs ${partly(wants(analysis, info.expected!, type), type)}`
       : `${capital(unnamed())} needs a wire`;
     // Job inputs of the socket's type that enter on a higher layer, where

@@ -186,7 +186,7 @@
       "before": "plus_one",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every item in this shift is a number." },
+        { "id": "b1", "text": "Every value in this shift is a number." },
         {
           "id": "b2",
           "text": "A `+1` block hands on one more than it gets, so the 3 that comes in at `m` leaves as a 4.",
@@ -309,7 +309,7 @@
         },
         {
           "id": "b3",
-          "text": "An item of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two sockets feeds it both numbers.",
+          "text": "A value of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two sockets feeds it both numbers.",
           "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "spelledOut": true }
         },
         {

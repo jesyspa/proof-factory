@@ -39,41 +39,41 @@
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match box with\n  | Option.none => Option.none\n  | Option.some x => _",
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
-      "outro": "Your build joins the Blocks panel as “and then”. It takes an item that may be empty and a step to run on what the item holds."
+      "outro": "Your build joins the Blocks panel as “and then”. It takes a value that may be empty and a step to run on what the option holds."
     },
     {
       "id": "three_steps",
       "title": "Three steps that can fail",
-      "intro": "“and then” takes its step as a function on its second socket. It runs the step only if the item on the first socket holds something, and otherwise hands on an empty item.",
+      "intro": "“and then” takes its step as a function on its second socket. It runs the step only if the value on the first socket holds something, and otherwise hands on an empty option.",
       "kind": "def",
       "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
       "allows": { "constants": ["and_then"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "highlights": ["and_then"],
       "start": { "detached": "and_then _ _ (step n) step" },
       "solution": "and_then _ _ (and_then _ _ (step n) step) step",
-      "outro": "After the first empty item, every later “and then” hands it on without running the step."
+      "outro": "After the first empty option, every later “and then” hands it on without running the step."
     },
     {
       "id": "add_maybe",
       "title": "Add two numbers that may be missing",
-      "intro": "A step can be a function zone. The number that the item holds arrives at the zone’s input.",
+      "intro": "A step can be a function zone. The number that the value holds arrives at the zone’s input.",
       "kind": "def",
       "statement": "(a b : Option Nat) : Option Nat",
       "allows": { "constants": ["and_then", "Option.some", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "and_then _ _ a (fun x => and_then _ _ b (fun y => Option.some _))",
       "solution": "and_then _ _ a (fun x => and_then _ _ b (fun y => Option.some (x + y)))",
-      "outro": "If either item is empty, so is the result. The inner zone stands inside the outer one, so it can use `x` as well as `y`."
+      "outro": "If either value is empty, so is the result. The inner zone stands inside the outer one, so it can use `x` as well as `y`."
     },
     {
       "id": "for_each",
-      "title": "Gather a list from each item",
-      "intro": "The function makes a whole list from one item. “join” makes one list from two, with the items of the first in front.",
+      "title": "Gather a list from each value",
+      "intro": "The function makes a whole list from one value. “join” makes one list from two, with the values of the first in front.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
       "start": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append _ (for_each α β rest f)",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons x rest => List.append (f x) (for_each α β rest f)",
-      "outro": "Your build joins the Blocks panel as “for each”. Its step can give several items for one, or none.",
+      "outro": "Your build joins the Blocks panel as “for each”. Its step can give several values for one, or none.",
       "leanNote": "This is `bind` for lists, which Lean calls `List.flatMap`."
     },
     {
@@ -98,7 +98,7 @@
     {
       "id": "run_tick",
       "title": "Run tick from n",
-      "intro": "“run” takes a `State` item and a count, and uses the item’s function on that count.",
+      "intro": "“run” takes a `State` value and a count, and uses the value’s function on that count.",
       "kind": "def",
       "statement": "(n : Nat) : Nat × Nat",
       "allows": { "constants": ["tick", "State.run"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -139,7 +139,7 @@
       "beats": [
         {
           "id": "twice",
-          "text": "The first step back from 1 gives 0, and the second finds nothing before it. The result is an empty item, which says that there is no answer.",
+          "text": "The first step back from 1 gives 0, and the second finds nothing before it. The result is an empty option, which says that there is no answer.",
           "board": {
             "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
             "term": "match step n with\n  | Option.none => Option.none\n  | Option.some k => step k",
@@ -152,7 +152,7 @@
         { "id": "b1", "text": "A step that can fail hands back an `Option`, which is empty when it fails." },
         {
           "id": "b2",
-          "text": "What the step starts from may be empty too. Here `box` may hold an item, and `f` is a step for that item.",
+          "text": "What the step starts from may be empty too. Here `box` may hold a value, and `f` is a step for that value.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
             "term": { "detached": "_" },
@@ -165,11 +165,11 @@
     {
       "id": "many",
       "before": "all_pairs",
-      "title": "Once for each item",
+      "title": "Once for each value",
       "beats": [
         {
           "id": "b1",
-          "text": "“for each” runs its step once for each item of a list and joins the lists that come out, in order. Here `f` makes two numbers from each one, the number itself and the next.",
+          "text": "“for each” runs its step once for each value of a list and joins the lists that come out, in order. Here `f` makes two numbers from each one, the number itself and the next.",
           "board": {
             "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
             "term": "for_each _ _ xs f",
@@ -189,7 +189,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A `State Nat` item works with a count. Its `run` compartment holds a function that takes the count and hands back a number together with the new count.",
+          "text": "A `State Nat` value works with a count. Its `run` compartment holds a function that takes the count and hands back a number together with the new count.",
           "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
         }
       ]
@@ -201,7 +201,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“and then” takes an item and a step for what is inside it, and runs the step only on something that is there.",
+          "text": "“and then” takes a value and a step for what is inside it, and runs the step only on something that is there.",
           "board": {
             "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
             "term": "and_then _ _ box f"
@@ -209,7 +209,7 @@
         },
         {
           "id": "b2",
-          "text": "“for each” runs its step on every item of a list.",
+          "text": "“for each” runs its step on every value of a list.",
           "board": { "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β", "term": "for_each _ _ xs f" }
         },
         {
