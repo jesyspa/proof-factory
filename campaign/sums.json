@@ -1,7 +1,7 @@
 {
   "id": "Sums",
   "title": "Sums",
-  "intro": "A `Bool` is `true` or `false`, a `Color` is one of three, and a value of a sum type holds one of two things, such as a shape or a color. One of the two can be nothing.",
+  "intro": "A `Bool` is `true` or `false`, and a `Color` is red, blue, or yellow. A value of a sum type holds one of two things, such as a shape or a color, and one of the two can be nothing.",
   "needs": ["Functions"],
   "layers": false,
   "types": [
@@ -37,7 +37,7 @@
       "title": "Test whether both Bools are true",
       "kind": "def",
       "statement": "(a b : Bool) : Bool",
-      "intro": "Wires from outside a Match reach into each of its cases.",
+      "intro": "Each case of a Match is a zone: wires from outside can bring values into it. A value inside a case stays there, and only what the case sends to its output leaves the Match.",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match a with\n  | Bool.false => _\n  | Bool.true => _",
       "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b",
@@ -62,7 +62,7 @@
       "title": "Test whether a color is red",
       "kind": "def",
       "statement": "(c : Color) : Bool",
-      "intro": "A `Color` is red, blue or yellow, and nothing else, so a Match on a color has three cases.",
+      "intro": "A `Color` is red, blue, or yellow, and nothing else, so a Match on a color has three cases.",
       "leanNote": "Lean calls a type defined by the ways to make its values an inductive type. One whose values take no inputs, like `Color` or `Bool`, is an enumeration.",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match c with\n  | Color.red => Bool.true\n  | Color.blue => Bool.false\n  | Color.yellow => _",
@@ -127,7 +127,7 @@
       "title": "Make a value that holds no shape",
       "kind": "def",
       "statement": ": Unit ⊕ Shape",
-      "intro": "`Unit` is a type with a single value, which the “unit” machine makes. A value of type `Unit ⊕ Shape` holds a shape on the right, or that value on the left to say there is no shape.",
+      "intro": "Make a `Unit ⊕ Shape` that says there is no shape: put the value of `Unit`, from the “unit” machine, on the left.",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit", "Shape.triangle", "Shape.square", "Shape.arrow"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Unit.unit"],
       "solution": "Sum.inl Unit.unit"
@@ -160,10 +160,7 @@
       "card": true,
       "introduces": "match",
       "short": [
-        {
-          "id": "s0",
-          "text": "A `Bool` is `true` or `false`, a `Color` is one of three, and a sum holds one of two things."
-        },
+        { "id": "s0", "text": "A `Bool` is `true` or `false`, and a `Color` is red, blue, or yellow." },
         {
           "id": "s1",
           "text": "A Match on a Bool has a case for `false` and one for `true`. Only the case that fits the Bool runs, and it fills the output.",
@@ -178,7 +175,7 @@
       "beats": [
         {
           "id": "b0",
-          "text": "Some values are one thing or another: a `Bool` is `true` or `false`, a `Color` is one of three, and a sum holds one of two things."
+          "text": "Some values are one thing or another: a `Bool` is `true` or `false`, and a `Color` is red, blue, or yellow."
         },
         {
           "id": "b1",
@@ -213,7 +210,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `Shape ⊕ Color` holds a shape or a color, never both. The “left” machine puts a shape into it.",
+          "text": "A sum holds one of two things: a value of type `Shape ⊕ Color` holds a shape or a color, never both. The “left” machine puts a shape into it.",
           "board": { "statement": ": Shape ⊕ Color", "term": "Sum.inl Shape.triangle", "play": "run", "values": {} }
         },
         {
@@ -230,6 +227,28 @@
             "play": "run",
             "values": { "x": "Sum.inr Color.blue" }
           }
+        }
+      ]
+    },
+    {
+      "id": "unit",
+      "before": "nothing",
+      "title": "Saying there is nothing",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Sometimes there may be no shape to give. An output of type `Shape` always needs one, so it has no way to say “none”.",
+          "board": { "statement": ": Shape", "term": "Shape.square", "play": "run", "values": {} }
+        },
+        {
+          "id": "b2",
+          "text": "`Unit` is a type with exactly one value, which the “unit” machine makes. That value carries no information, so it can stand for “nothing”.",
+          "board": { "statement": ": Unit", "term": "Unit.unit", "play": "run", "values": {} }
+        },
+        {
+          "id": "b3",
+          "text": "A `Unit ⊕ Shape` holds a shape on the right, or the value of `Unit` on the left to say there is no shape.",
+          "board": { "statement": ": Unit ⊕ Shape", "term": "Sum.inr Shape.arrow", "play": "run", "values": {} }
         }
       ]
     }
