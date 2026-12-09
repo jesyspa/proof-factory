@@ -324,7 +324,7 @@
         { "id": "symmetric", "title": "Reverse an equality" },
         { "id": "substitute", "title": "Transfer P from a to b" },
         { "id": "substitute_back", "title": "Transfer P from b to a" },
-        { "id": "flip_rule", "title": "Turn a rule's equation round" },
+        { "id": "flip_rule", "title": "Turn a rule's equation around" },
         { "id": "chain_two", "title": "Join two equalities" },
         { "id": "equation_chain", "title": "Join equalities that face opposite ways" },
         { "id": "congruence", "title": "Prove equal outputs" },

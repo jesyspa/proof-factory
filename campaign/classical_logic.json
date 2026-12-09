@@ -1,24 +1,26 @@
 {
   "id": "ClassicalLogic",
   "title": "Classical logic",
-  "intro": "A proposition holds or it fails. The “excluded middle” machine hands on one of the two without saying which, and a Match on it has a case for each.",
+  "intro": "A proposition holds or it fails, even when you can’t tell which. The “excluded middle” machine hands on a proof of one of the two, and a Match on it has a case for each.",
   "needs": ["PropositionalLogic", "PredicateLogic"],
   "track": "proofs",
   "levels": [
     {
       "id": "excluded_middle",
       "title": "Reach q whether p holds or not",
+      "intro": "Each rule needs a proof you don’t have: one a `p`, the other a `¬p`. The Match on “excluded middle” hands you one of them in each case.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hpq : p → q) (hnpq : ¬p → q) : q",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
-      "outro": "“excluded middle” covers any proposition without saying which side holds, so a function for each side is enough to reach `q`.",
+      "outro": "You never learned whether `p` holds. A rule from each side to `q` was enough.",
       "leanNote": "“excluded middle” is `Classical.em`, the law of excluded middle in Lean. It is an axiom: something taken as true without proof."
     },
     {
       "id": "by_contrapositive",
       "title": "Prove q when ¬q gives ¬p",
+      "intro": "“excluded middle” takes its proposition on {canvasLevel:1}. Pick one where knowing that it holds, and knowing that it fails, each help you reach the output.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -31,13 +33,14 @@
     {
       "id": "de_morgan",
       "title": "At least one proposition is false",
-      "intro": "`¬p ∨ ¬q` holds where `p` fails or `q` fails, and with a `p` in hand, the `¬(p ∧ q)` turns any `q` into `False`.",
+      "intro": "To fill the output you have to know which of `p` and `q` fails, and `¬(p ∧ q)` does not say. With a proof of `p`, though, it turns any proof of `q` into `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hp => _\n  | Or.inr hnp => _",
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
+      "outro": "Where `p` fails, you have the left side of the or. Where `p` holds, `q` is the one that fails, and your blueprint proves it.",
       "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
     },
     {
@@ -48,22 +51,23 @@
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
+      "highlights": ["Classical.em"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "Where `p` fails, the `¬¬p` turns the `¬p` into `False`, so only the case with a `p` has work to do.",
+      "outro": "Where `p` fails, the `¬¬p` turns the `¬p` into `False`, so that case never runs. The case with a `p` gets `q` from the rule.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "forall_em",
       "title": "Every number satisfies P, or not",
       "kind": "theorem",
-      "intro": "“excluded middle” works for any proposition, so you don't have to decide which side holds.",
+      "intro": "“excluded middle” takes any proposition, even one nobody can settle, so all you have to make is `∀ n, P n`. “Zone for a function type” in the Machines panel places a zone marked `Π`, which makes such a proposition. Give the number that arrives inside the type `Nat`, and make `P n` from that number.",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
       "start": "Classical.em _",
       "noInfer": ["Classical.em 0", "Build 0"],
       "highlights": ["pi"],
       "solution": "Classical.em (∀ (n : Nat), P n)",
-      "outro": "The proposition you made is itself a thing on the board, so it travels on {canvasLevel:1}. It mentions the type `Nat`, which travels on {canvasLevel:2}."
+      "outro": "The proposition you made goes in on {canvasLevel:1}, because it is part of the type of what comes out. The `Nat` it mentions goes in one layer higher, on {canvasLevel:2}. You proved that every number satisfies `P` or not, without knowing which."
     }
   ],
   "scenes": [
@@ -74,7 +78,7 @@
       "beats": [
         {
           "id": "b2",
-          "text": "The “excluded middle” machine hands on a value of type `r ∨ ¬r` for any proposition `r`, without saying which side holds.",
+          "text": "The “excluded middle” machine hands on a value of type `r ∨ ¬r` for any proposition `r`, without saying which side holds. Once it has its proposition, the machine reads `r ∨ ¬r`.",
           "board": { "statement": "(r : Prop) : r ∨ ¬r", "term": "Classical.em r" }
         },
         {
@@ -94,8 +98,8 @@
       "beats": [
         {
           "id": "b1",
-          "text": "So far your blueprints have made proofs. A zone marked `Π` makes the proposition itself, such as `∀ n : Nat, n = n` here.",
-          "board": { "statement": ": Prop", "term": "∀ (n : Nat), n = n" }
+          "text": "You have used propositions with `∀` in them, and now you can make one. A zone marked `Π` makes the proposition itself, such as `∀ n, ¬Q n` here.",
+          "board": { "statement": "(Q : Nat → Prop) : Prop", "term": "∀ (n : Nat), ¬Q n" }
         }
       ]
     }

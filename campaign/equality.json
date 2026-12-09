@@ -17,15 +17,18 @@
     {
       "id": "symmetric",
       "title": "Reverse an equality",
+      "intro": "The input proves `a = b`, but the output asks for `b = a`. Look at what the output asks for inside the case.",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match h with\n  | Eq.refl _ => _",
-      "solution": "match h with\n  | Eq.refl _ => Eq.refl a"
+      "solution": "match h with\n  | Eq.refl _ => Eq.refl a",
+      "outro": "Inside the case the output asked for `a = a`, which “refl” proves. So any equality can be turned around."
     },
     {
       "id": "substitute",
       "title": "Transfer P from a to b",
+      "intro": "You have a proof of `P a`, and the output wants the same proposition about `b`.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -44,8 +47,8 @@
     },
     {
       "id": "flip_rule",
-      "title": "Turn a rule's equation round",
-      "intro": "The “symm” machine turns a proof of `a = b` into a proof of `b = a`.",
+      "title": "Turn a rule's equation around",
+      "intro": "The rule gives `f x = x` for any `x`, which is the wrong way around for the output. The “symm” machine turns a proof of `a = b` into a proof of `b = a`, as you did in “Reverse an equality”.",
       "kind": "theorem",
       "statement": "(α : Type) (f : α → α) (h : ∀ x, f x = x) (a : α) : a = f a",
       "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -65,6 +68,7 @@
     {
       "id": "equation_chain",
       "title": "Join equalities that face opposite ways",
+      "intro": "Both equalities end at `b`, but “trans” needs its second one to start there.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -84,10 +88,13 @@
     {
       "id": "congr_chain",
       "title": "Carry an equality through a function",
+      "intro": "The output starts at `g a`, and neither equality does. Make one that does.",
       "kind": "theorem",
       "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "Eq.trans (congrArg g h) k"
+      "highlights": ["congrArg"],
+      "solution": "Eq.trans (congrArg g h) k",
+      "outro": "“congrArg” put `g` on both sides of the first equality, so that it ended where the second starts and “trans” could join them."
     }
   ],
   "scenes": [

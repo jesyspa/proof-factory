@@ -1,7 +1,7 @@
 {
   "id": "InductionOnNumbers",
   "title": "Induction on numbers",
-  "intro": "The propositions in this topic are equations between numbers.",
+  "intro": "The propositions in this topic are equations between numbers, to be proved for every number at once. Where running the machines is not enough, a proof can use Self on a smaller number.",
   "needs": ["NaturalNumbersAndRecursion", "ComputationAndCases"],
   "track": "proofs",
   "library": [
@@ -28,7 +28,7 @@
     {
       "id": "succ_congr",
       "title": "Add one to both sides",
-      "intro": "“congrArg” takes a function. The loose “+1” machine makes a number. Selecting it brings up Make blueprint, which turns it into a function whose input is the one left empty.",
+      "intro": "“congrArg” needs a function to use on both sides. The “+1” machine on {canvasLevel:1} makes a number, not a function. Selecting it brings up Make blueprint, which turns it into a function that takes the number left empty.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -41,7 +41,7 @@
     {
       "id": "zero_add",
       "title": "Zero plus n is n",
-      "intro": "Self works in proofs too. Fed `k`, it hands you a proof of `0 + k = k`, the same proposition about the smaller number.",
+      "intro": "Self works in proofs too. Fed `k` on {canvasLevel:1}, it hands you a proof of `0 + k = k`, the same proposition about the smaller number.",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -54,6 +54,7 @@
     {
       "id": "succ_add",
       "title": "Move a “+1” out of a sum",
+      "intro": "This time the “+1” is on the first number, where running `+` can’t move it.",
       "kind": "theorem",
       "statement": "(m n : Nat) : Nat.succ m + n = Nat.succ (m + n)",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -65,7 +66,7 @@
     {
       "id": "add_assoc",
       "title": "Regroup a sum",
-      "intro": "`+` can only take a step once it sees how its second number was made.",
+      "intro": "Neither side can run yet. `+` takes a step only once it sees how its second number was made.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : (a + b) + c = a + (b + c)",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -76,7 +77,7 @@
     {
       "id": "mul_one",
       "title": "Multiply by one",
-      "intro": "`*` multiplies. `n * 0` is 0, and each “+1” on the second number adds one more `n`.",
+      "intro": "`*` multiplies, as in “Multiply by counting”. `n * 0` is 0, and each “+1” on the second number adds one more `n`.",
       "kind": "theorem",
       "statement": "(n : Nat) : n * 1 = n",
       "allows": { "constants": ["Eq.refl", "zero_add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -87,7 +88,7 @@
     {
       "id": "add_comm",
       "title": "Swap the two numbers in a sum",
-      "intro": "“∀ m n, m + 1 + n = m + n + 1” is your proof that `+1 m + n` and `+1 (m + n)` are equal, for any two numbers.",
+      "intro": "The “+1” case has the first of two steps for “trans”. The second can come from “∀ m n, m + 1 + n = m + n + 1”, your proof about a “+1” on the first number.",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + n = n + m",
       "allows": { "constants": ["Eq.refl", "succ_congr", "zero_add", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -98,6 +99,7 @@
     {
       "id": "iterate_succ",
       "title": "Using “+1” n times adds n",
+      "intro": "“repeat” is your level “Use a function n times”, ready to use. The output says that using “+1” `n` times on `x` gives the same number as `x + n`.",
       "kind": "theorem",
       "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = x + n",
       "allows": { "constants": ["Eq.refl", "succ_congr", "iterate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -114,7 +116,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`+` counts down its second number, so `0 + n` cannot run while `n` is unknown. In each case of a Match on `n`, the proposition is about that kind of number.",
+          "text": "`+` counts down its second number, so `0 + n` cannot run while `n` is unknown. Each case of a Match on `n` knows how `n` was made: it is 0, or the number after `k`.",
           "board": {
             "statement": "(n : Nat) : 0 + n = n",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
