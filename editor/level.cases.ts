@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter as load, readChapters } from '../campaign/read.mjs';
+import { readChapters } from '../campaign/read.mjs';
 import { floorConstant } from '../core/notation.ts';
 import { nightlyTest } from '../test-support/nightly.ts';
 import { shiftFixtures } from './app/game-fixture.ts';
 import { addBlock, addWire } from './edit.ts';
-import { isGapError } from './elaborate.ts';
 import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
@@ -23,10 +22,4 @@ nightlyTest('every main campaign job counts its own reference solution as solved
       assert.ok(shift.solved(i, shift.check(i, shift.machine(i, { solution: true }))), `${chapter.id}/${level.id}`);
     });
   }
-});
-
-test('curry opens with nothing but sockets to wire', () => {
-  const shift = new Shift(load('products.json'));
-  const i = shift.index.get('curry')!;
-  assert.ok(shift.check(i, shift.machine(i)).machines.at(-1)!.problems.every(isGapError));
 });

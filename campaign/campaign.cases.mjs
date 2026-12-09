@@ -114,7 +114,7 @@ test('palettes are complete and offer the relevant proof machines', () => {
   assert.deepEqual(chapters.flatMap((chapter) => chapter.levels.flatMap(paletteShapeProblems)), []);
 });
 
-for (const chapter of [...chapters, load('fixtures/zones.json')]) {
+for (const chapter of [...chapters, load('fixtures/zones.json'), load('fixtures/boards.json')]) {
   nightlyTest(`${chapter.id}: solutions use only what their level allows`, () => {
     assert.deepEqual(paletteUseProblems(chapter, chapter.zones && shiftFor(chapter).zones), []);
   });
@@ -227,7 +227,7 @@ test('player text follows the writing rules', () => {
 });
 
 test('the main campaign’s text avoids the words the game replaced', () => {
-  const chapter = load('functions.json');
+  const chapter = load('fixtures/boards.json');
   const said = (text) => {
     chapter.levels[0].intro = text;
     return writingProblems(chapter, { names: true }).map(({ code, term }) => `${code} ${term}`);
@@ -240,12 +240,12 @@ test('the main campaign’s text avoids the words the game replaced', () => {
 });
 
 test('player text names an input only where the board shows it', () => {
-  const chapter = load('functions.json');
-  const job = chapter.levels.find(({ id }) => id === 'two_colours');
-  chapter.levels[0].intro = 'Add one to `n`, or `x`.';
-  assert.deepEqual(writingProblems(chapter, { names: true }).map(({ job, code, term }) => [job, code, term]),
-    [['pick_shape', 'hidden-name', 'n']]);
-  assert.deepEqual(job.showNames, ['c', 'd']);
+  const chapter = load('fixtures/boards.json');
+  const job = chapter.levels.find(({ id }) => id === 'forall_trans');
+  job.showNames = ['hp'];
+  job.intro = 'Use `hp`, or `h`.';
+  assert.deepEqual(writingProblems(chapter, { names: true }).filter((p) => p.code === 'hidden-name').map(({ job, term }) => [job, term]),
+    [['forall_trans', 'h']]);
   assert.deepEqual(writingProblems(chapter).filter((p) => p.code === 'hidden-name'), []);
 });
 

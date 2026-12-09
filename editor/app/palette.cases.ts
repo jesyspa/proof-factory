@@ -15,12 +15,11 @@ import type { Game } from './state.ts';
 import { readChapter } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
 
-const files = ['functions.json', 'polymorphism.json', 'predicate_logic.json', 'classical_logic.json'];
+const files = ['fixtures/boards.json'];
 const shifts = layered(shiftFixtures(...files));
 const game = deferredGame(shifts);
-function open(file: string, id: string) {
-  const c = files.indexOf(file);
-  game.open(c, shifts[c].index.get(id)!, true);
+function open(id: string) {
+  game.open(0, shifts[0].index.get(id)!, true);
   return game;
 }
 const pending = (game: Game) => {
@@ -38,7 +37,7 @@ test('each highlight names its page control', () => {
 });
 
 test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
-  const chapter = readChapter('functions.json');
+  const chapter = readChapter('fixtures/boards.json');
   const shift = new Shift({ ...chapter, levels: [...chapter.levels, {
     id: 'paint_in_steps', title: 'Paint in two steps', kind: 'def', statement: '(c : Colour) (s : Shape) : Part',
     allows: { constants: ['paint_with'], match: false, self: false, blueprint: false, build: true, lambda: false },
@@ -55,7 +54,7 @@ test('a job block takes its statement\'s inputs and hands on a function its job 
 });
 
 test('a block dropped anywhere on the floor of a new function zone is taken', () => {
-  const game = open('classical_logic.json', 'de_morgan');
+  const game = open('de_morgan');
   assert.equal(game.place({ kind: 'lambda', blueprint: true }, root(game)), undefined);
   const zone = game.scene.nodes.find((v) => v.kind === 'lambda' && !v.locked)!;
   const view = { placing: { kind: 'const', name: 'And.intro' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
@@ -67,7 +66,7 @@ test('a block dropped anywhere on the floor of a new function zone is taken', ()
 });
 
 test('a Match let go just under a block lands below it, close by', () => {
-  const game = open('classical_logic.json', 'not_not_elim');
+  const game = open('not_not_elim');
   const f = game.scene.nodes[0].floor!;
   assert.equal(game.place({ kind: 'const', name: 'Classical.em' }, root(game), { x: f.x + f.w / 2, y: f.y + 100 }, { centred: true }), undefined);
   const above = game.scene.nodes.find((v) => v.title === 'excluded middle')!;
@@ -80,7 +79,7 @@ test('a Match let go just under a block lands below it, close by', () => {
 });
 
 test('a block let go on a Match, between its arms, is refused', () => {
-  const game = open('classical_logic.json', 'by_contrapositive');
+  const game = open('by_contrapositive');
   const match = game.scene.nodes.find((v) => v.kind === 'match')!;
   const [left, right] = game.scene.nodes.filter((v) => v.holder === match.id);
   const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
@@ -90,7 +89,7 @@ test('a block let go on a Match, between its arms, is refused', () => {
 });
 
 test('a block let go just over a full output stands there and the build grows down', () => {
-  const game = open('functions.json', 'badge_zone');
+  const game = open('badge_zone');
   const output = () => game.scene.nodes[0].plugs.find((q) => q.socket?.kind === 'result')!.at;
   const zone = game.scene.nodes.find((v) => v.holder === root(game) && v.shape === 'zone')!;
   const before = output().y;
@@ -103,7 +102,7 @@ test('a block let go just over a full output stands there and the build grows do
 });
 
 test('a function zone too big for the space over a block pushes the block down', () => {
-  const game = open('classical_logic.json', 'de_morgan');
+  const game = open('de_morgan');
   const arm = game.scene.nodes.find((v) => v.kind === 'arm')!.id;
   const middle = () => game.scene.byId.get(arm)!.x + game.scene.byId.get(arm)!.w / 2;
   const top = game.scene.byId.get(arm)!.y;
@@ -118,7 +117,7 @@ test('a function zone too big for the space over a block pushes the block down',
 });
 
 test('the placement areas take nothing on a Match outside its arms and the arms alone take blocks inside it', () => {
-  const game = open('classical_logic.json', 'by_contrapositive');
+  const game = open('by_contrapositive');
   const match = game.scene.nodes.find((v) => v.kind === 'match')!;
   const arms = game.scene.nodes.filter((v) => v.holder === match.id);
   const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
@@ -134,8 +133,8 @@ test('the placement areas take nothing on a Match outside its arms and the arms 
   assert.equal(fits({ x: match.x - 10, y: match.y + match.h / 2 }), true);
 });
 
-test('the polymorphic swap starts with a Match whose case takes a pair as it is, and only that case takes one inside the Match', () => {
-  const game = open('polymorphism.json', 'swap');
+test('a Match that opens on a pair case lets that case take a pair as it is, and only that case take one inside the Match', () => {
+  const game = open('swap');
   const match = game.scene.nodes.find((v) => v.kind === 'match')!;
   const arm = game.scene.nodes.find((v) => v.holder === match.id)!;
   const pair: Placement = { kind: 'const', name: 'Prod.mk' };
