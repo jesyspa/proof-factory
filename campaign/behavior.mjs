@@ -192,6 +192,10 @@ const paintWith = (c) => fn(shapeType, (s) => paint(c, s));
 /** @param {Term} c */
 const paintTurned = (c) => fn(shapeType, (s) => paint(c, turn(s)));
 const turnFn = fn(shapeType, turn);
+/** @param {Term} s */
+const shapeLeft = (s) => left(shapeType, colourType, s);
+/** @param {Term} c */
+const colourRight = (c) => right(shapeType, colourType, c);
 const stackBoth = fn(colourType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
 /** @param {Term} c @param {Term} s @param {Term} n */
@@ -208,15 +212,10 @@ const choices = {
   sum_pair: examples(choicePairs),
   swap: examples([[pair(nat, bool, three, yes)], [pair(nat, bool, zero, no)]]),
   negate: examples([[no], [yes]]),
-  flag_to_number: examples([[no], [yes]]),
-  to_number: examples([[left(nat, bool, four)], [right(nat, bool, yes)], [right(nat, bool, no)]]),
-  wrap: examples([[four], [zero]]),
-  mirror: examples(sumsIn.map((x) => [x])),
   uncurry: examples([[combine, pair(nat, nat, one, three)], [combine, pair(nat, nat, four, zero)]]),
   curry: [[one, three], [four, zero]].flatMap((ns) => examples([[combinePair]], (f) => app(f, ...ns))),
   pred: naturals.pred,
   both_true: examples([[no, no], [no, yes], [yes, no], [yes, yes]]),
-  nothing: examples([[]]),
   try_pred: examples([[zero], [one], [three]]),
   or_default: examples([[left(unit, nat, tt), three], [right(unit, nat, two), three], [right(unit, nat, zero), three]]),
   try_pred_twice: examples([[zero], [one], [two], [four]]),
@@ -278,7 +277,18 @@ const suiteTable = {
     pick_colour: examples([[constant('paint_any'), red], [stackBoth, blue]], (f) => app(f, arrow)),
     one_colour_two_shapes: examples([[blue, arrow, triangle], [yellow, square, arrow], [red, triangle, triangle]]),
   },
-  Choices: only(choices, 'negate', 'both_true', 'flag_to_number', 'to_number', 'wrap', 'mirror', 'nothing', 'or_default'),
+  Choices: {
+    ...only(choices, 'negate', 'both_true', 'or_default'),
+    turn_if: examples([[yes, arrow], [no, arrow], [yes, triangle]]),
+    is_red: examples([[red], [blue], [yellow]]),
+    swap_red_blue: examples([[red], [blue], [yellow]]),
+    wrap: examples([[arrow], [turn(triangle)]]),
+    fill_part: examples([[shapeLeft(arrow), red, triangle], [colourRight(yellow), red, triangle], [colourRight(blue), blue, arrow]]),
+    mirror: examples([[shapeLeft(arrow)], [colourRight(blue)]]),
+    shape_or_square: examples([[shapeLeft(arrow)], [colourRight(red)], [shapeLeft(triangle)]]),
+    nothing: examples([[]]),
+    take_shape: examples([[shapeLeft(arrow)], [colourRight(red)], [shapeLeft(triangle)]]),
+  },
   Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'iterate') },
   Stamps: stamps,
   Naturals: naturals,

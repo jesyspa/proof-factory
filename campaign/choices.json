@@ -1,9 +1,26 @@
 {
   "id": "Choices",
   "title": "Sums",
-  "intro": "A `Bool` is a value that is `true` or `false`, and a value of a sum type holds one of two things. One of the two can be a number, or nothing.",
+  "intro": "A `Bool` is `true` or `false`, a `Colour` is one of three, and a value of a sum type holds one of two things, such as a shape or a colour. One of the two can be nothing.",
   "needs": ["Machines"],
   "layers": false,
+  "types": [
+    {
+      "name": "Shape",
+      "signature": ": Type",
+      "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
+    },
+    {
+      "name": "Colour",
+      "signature": ": Type",
+      "constructors": { "red": ": Colour", "blue": ": Colour", "yellow": ": Colour" }
+    },
+    {
+      "name": "Part",
+      "signature": ": Type",
+      "constructors": { "paint": "(c : Colour) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+    }
+  ],
   "levels": [
     {
       "id": "negate",
@@ -20,7 +37,9 @@
       "title": "Test whether both Bools are true",
       "kind": "def",
       "statement": "(a b : Bool) : Bool",
+      "intro": "Wires from outside a Match reach into each of its cases.",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match a with\n  | Bool.false => _\n  | Bool.true => _",
       "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b",
       "values": [
         { "a": "Bool.true", "b": "Bool.true" },
@@ -29,62 +48,105 @@
       ]
     },
     {
-      "id": "flag_to_number",
-      "title": "Turn a Bool into a number",
+      "id": "turn_if",
+      "title": "Turn a shape when the Bool is true",
       "kind": "def",
-      "statement": "(b : Bool) : Nat",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
-      "solution": "match b with\n  | Bool.false => 0\n  | Bool.true => 1",
-      "values": [{ "b": "Bool.true" }, { "b": "Bool.false" }]
+      "statement": "(b : Bool) (s : Shape) : Shape",
+      "allows": { "constants": ["Shape.turn"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["match"],
+      "solution": "match b with\n  | Bool.false => s\n  | Bool.true => Shape.turn s",
+      "values": [{ "b": "Bool.true", "s": "Shape.arrow" }, { "b": "Bool.false", "s": "Shape.arrow" }]
     },
     {
-      "id": "to_number",
-      "title": "Turn a number or a Bool into a number",
+      "id": "is_red",
+      "title": "Test whether a colour is red",
       "kind": "def",
-      "statement": "(x : Nat ⊕ Bool) : Nat",
-      "allows": { "constants": ["flag_to_number"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["flag_to_number"],
-      "start": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => _",
-      "solution": "match x with\n  | Sum.inl n => n\n  | Sum.inr b => flag_to_number b",
-      "values": [{ "x": "Sum.inr Bool.true" }, { "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.false" }],
-      "intro": "A solved level is a machine from then on. “flag as number” is the level “Turn a Bool into a number”."
+      "statement": "(c : Colour) : Bool",
+      "intro": "A `Colour` is red, blue or yellow, and nothing else, so a Match on a colour has three cases.",
+      "leanNote": "Lean calls a type defined by the ways to make its values an inductive type. One whose values take no inputs, like `Colour` or `Bool`, is an enumeration.",
+      "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match c with\n  | Colour.red => Bool.true\n  | Colour.blue => Bool.false\n  | Colour.yellow => _",
+      "solution": "match c with\n  | Colour.red => Bool.true\n  | Colour.blue => Bool.false\n  | Colour.yellow => Bool.false",
+      "values": [{ "c": "Colour.yellow" }, { "c": "Colour.red" }, { "c": "Colour.blue" }]
+    },
+    {
+      "id": "swap_red_blue",
+      "title": "Swap red and blue",
+      "kind": "def",
+      "statement": "(c : Colour) : Colour",
+      "allows": { "constants": ["Colour.red", "Colour.blue", "Colour.yellow"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match c with\n  | Colour.red => Colour.blue\n  | Colour.blue => Colour.red\n  | Colour.yellow => Colour.yellow",
+      "values": [{ "c": "Colour.red" }, { "c": "Colour.blue" }, { "c": "Colour.yellow" }]
     },
     {
       "id": "wrap",
-      "title": "Put a number into a sum",
+      "title": "Put a shape into a sum",
       "kind": "def",
+      "statement": "(s : Shape) : Shape ⊕ Colour",
       "intro": "“left” and “right” take their type from the input their output is wired to.",
-      "statement": "(n : Nat) : Nat ⊕ Bool",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Sum.inl", "Sum.inr"],
-      "solution": "Sum.inl n",
-      "values": [{ "n": "4" }, { "n": "0" }]
+      "solution": "Sum.inl s",
+      "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }]
+    },
+    {
+      "id": "fill_part",
+      "title": "Paint with what the sum holds",
+      "kind": "def",
+      "statement": "(x : Shape ⊕ Colour) (c : Colour) (s : Shape) : Part",
+      "intro": "The sum gives one half of a part. The `Colour` input gives the colour in the shape case, and the `Shape` input gives the shape in the colour case.",
+      "allows": { "constants": ["Part.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match x with\n  | Sum.inl t => Part.paint c t\n  | Sum.inr d => _",
+      "solution": "match x with\n  | Sum.inl t => Part.paint c t\n  | Sum.inr d => Part.paint d s",
+      "values": [
+        { "x": "Sum.inr Colour.yellow", "c": "Colour.red", "s": "Shape.triangle" },
+        { "x": "Sum.inl Shape.arrow", "c": "Colour.red", "s": "Shape.triangle" }
+      ]
     },
     {
       "id": "mirror",
       "title": "Swap the sides of a sum",
       "kind": "def",
-      "statement": "(x : Nat ⊕ Bool) : Bool ⊕ Nat",
+      "statement": "(x : Shape ⊕ Colour) : Colour ⊕ Shape",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Sum.inl n => Sum.inr n\n  | Sum.inr b => Sum.inl b",
-      "values": [{ "x": "Sum.inl 4" }, { "x": "Sum.inr Bool.true" }],
-      "start": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _"
+      "start": "match x with\n  | Sum.inl s => _\n  | Sum.inr c => _",
+      "solution": "match x with\n  | Sum.inl s => Sum.inr s\n  | Sum.inr c => Sum.inl c",
+      "values": [{ "x": "Sum.inl Shape.arrow" }, { "x": "Sum.inr Colour.blue" }]
+    },
+    {
+      "id": "shape_or_square",
+      "title": "Take the shape, or a square when there is none",
+      "kind": "def",
+      "statement": "(x : Shape ⊕ Colour) : Shape",
+      "allows": { "constants": ["Shape.triangle", "Shape.square", "Shape.arrow"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Sum.inl s => s\n  | Sum.inr c => Shape.square",
+      "values": [{ "x": "Sum.inl Shape.arrow" }, { "x": "Sum.inr Colour.red" }]
     },
     {
       "id": "nothing",
-      "title": "Make a value that holds no number",
-      "intro": "`Unit` is a type with a single value, which the “only value” machine makes. A value of type `Unit ⊕ Nat` holds a number on the right, or that value on the left to say there is no number.",
+      "title": "Make a value that holds no shape",
       "kind": "def",
-      "statement": ": Unit ⊕ Nat",
-      "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "statement": ": Unit ⊕ Shape",
+      "intro": "`Unit` is a type with a single value, which the “only value” machine makes. A value of type `Unit ⊕ Shape` holds a shape on the right, or that value on the left to say there is no shape.",
+      "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit", "Shape.triangle", "Shape.square", "Shape.arrow"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Unit.unit"],
       "solution": "Sum.inl Unit.unit"
+    },
+    {
+      "id": "take_shape",
+      "title": "Take the shape, or say there is none",
+      "kind": "def",
+      "statement": "(x : Shape ⊕ Colour) : Unit ⊕ Shape",
+      "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Sum.inl s => Sum.inr s\n  | Sum.inr c => Sum.inl Unit.unit",
+      "values": [{ "x": "Sum.inl Shape.arrow" }, { "x": "Sum.inr Colour.red" }]
     },
     {
       "id": "or_default",
       "title": "Supply a fallback for a missing number",
       "kind": "def",
       "statement": "(x : Unit ⊕ Nat) (d : Nat) : Nat",
+      "intro": "A `Unit ⊕ Nat` holds a number, or the only value of `Unit` to say there is none.",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "values": [{ "x": "Sum.inr 2", "d": "5" }, { "x": "Sum.inl Unit.unit", "d": "5" }],
       "solution": "match x with\n  | Sum.inl u => d\n  | Sum.inr n => n"
@@ -95,59 +157,78 @@
       "id": "choices",
       "before": "negate",
       "title": "One thing or another",
+      "card": true,
       "introduces": "match",
       "short": [
         {
+          "id": "s0",
+          "text": "A `Bool` is `true` or `false`, a `Colour` is one of three, and a sum holds one of two things."
+        },
+        {
           "id": "s1",
-          "text": "A Match on a Bool has a case for `false` and one for `true`. Only the case that fits the Bool runs.",
+          "text": "A Match on a Bool has a case for `false` and one for `true`. Only the case that fits the Bool runs, and it fills the output.",
           "board": {
-            "statement": "(b : Bool) : Nat",
-            "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
-            "values": { "b": "Bool.true" }
-          }
-        },
-        {
-          "id": "s2",
-          "text": "A value of type `Nat ⊕ Bool` holds a number or a Bool, never both. “left” puts a number into it and “right” puts in a Bool.",
-          "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
-        },
-        {
-          "id": "s3",
-          "text": "Its Match has a case for each side, and whichever case runs has to fill the output.",
-          "board": {
-            "statement": "(x : Nat ⊕ Bool) : Nat",
-            "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",
-            "values": { "x": "Sum.inr Bool.false" }
+            "statement": "(b : Bool) (s : Shape) : Part",
+            "term": "match b with\n  | Bool.false => Part.paint Colour.blue s\n  | Bool.true => Part.paint Colour.red s",
+            "play": "run",
+            "values": { "b": "Bool.true", "s": "Shape.arrow" }
           }
         }
       ],
       "beats": [
         {
+          "id": "b0",
+          "text": "Some values are one thing or another: a `Bool` is `true` or `false`, a `Colour` is one of three, and a sum holds one of two things."
+        },
+        {
           "id": "b1",
-          "text": "A Match on a Bool has two cases, one for `false` and one for `true`. Only the case that fits the Bool runs, so each case has to fill the output by itself.",
-          "board": {
-            "statement": "(b : Bool) : Nat",
-            "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
-            "values": { "b": "Bool.true" }
-          }
+          "text": "The “true” machine makes `true`, and the “false” machine makes `false`. There is no other `Bool`.",
+          "board": { "statement": ": Bool", "term": "Bool.true", "play": "run", "values": {} }
         },
         {
           "id": "b2",
-          "text": "A value of type `Nat ⊕ Bool` holds a number or a Bool, never both. A “left” machine puts a number into it.",
-          "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inl 3", "play": "run", "values": {} }
-        },
-        {
-          "id": "b2r",
-          "text": "A “right” machine puts a Bool into it.",
-          "board": { "statement": ": Nat ⊕ Bool", "term": "Sum.inr Bool.true", "play": "run", "values": {} }
+          "text": "A Match takes a value apart by its cases. A Match on a Bool has a case for `false` and a case for `true`, and each case fills the output by itself.",
+          "board": {
+            "statement": "(b : Bool) (s : Shape) : Part",
+            "term": "match b with\n  | Bool.false => Part.paint Colour.blue s\n  | Bool.true => Part.paint Colour.red s",
+            "focus": ["b"]
+          }
         },
         {
           "id": "b3",
-          "text": "Its Match has a case for each side. You get the number in one case and the Bool in the other, and whichever case runs has to fill the output.",
+          "text": "Only the case that fits the Bool runs. With `true` this one paints the arrow red, and with `false` it would paint it blue.",
           "board": {
-            "statement": "(x : Nat ⊕ Bool) : Nat",
-            "term": "match x with\n  | Sum.inl n => _\n  | Sum.inr b => _",
-            "values": { "x": "Sum.inr Bool.false" }
+            "statement": "(b : Bool) (s : Shape) : Part",
+            "term": "match b with\n  | Bool.false => Part.paint Colour.blue s\n  | Bool.true => Part.paint Colour.red s",
+            "play": "run",
+            "values": { "b": "Bool.true", "s": "Shape.arrow" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "sums",
+      "before": "wrap",
+      "title": "A shape or a colour",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "A value of type `Shape ⊕ Colour` holds a shape or a colour, never both. The “left” machine puts a shape into it.",
+          "board": { "statement": ": Shape ⊕ Colour", "term": "Sum.inl Shape.triangle", "play": "run", "values": {} }
+        },
+        {
+          "id": "b2",
+          "text": "The “right” machine puts a colour into it.",
+          "board": { "statement": ": Shape ⊕ Colour", "term": "Sum.inr Colour.yellow", "play": "run", "values": {} }
+        },
+        {
+          "id": "b3",
+          "text": "A Match on it has a case for each side. One case gets the shape and the other the colour, and whichever runs fills the output.",
+          "board": {
+            "statement": "(x : Shape ⊕ Colour) : Part",
+            "term": "match x with\n  | Sum.inl s => Part.paint Colour.red s\n  | Sum.inr c => Part.paint c Shape.square",
+            "play": "run",
+            "values": { "x": "Sum.inr Colour.blue" }
           }
         }
       ]

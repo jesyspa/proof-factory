@@ -89,15 +89,20 @@
       "levels": [
         { "id": "negate", "title": "Flip a Bool" },
         { "id": "both_true", "title": "Test whether both Bools are true" },
-        { "id": "flag_to_number", "title": "Turn a Bool into a number" },
-        { "id": "to_number", "title": "Turn a number or a Bool into a number" },
-        { "id": "wrap", "title": "Put a number into a sum" },
+        { "id": "turn_if", "title": "Turn a shape when the Bool is true" },
+        { "id": "is_red", "title": "Test whether a colour is red" },
+        { "id": "swap_red_blue", "title": "Swap red and blue" },
+        { "id": "wrap", "title": "Put a shape into a sum" },
+        { "id": "fill_part", "title": "Paint with what the sum holds" },
         { "id": "mirror", "title": "Swap the sides of a sum" },
-        { "id": "nothing", "title": "Make a value that holds no number" },
+        { "id": "shape_or_square", "title": "Take the shape, or a square when there is none" },
+        { "id": "nothing", "title": "Make a value that holds no shape" },
+        { "id": "take_shape", "title": "Take the shape, or say there is none" },
         { "id": "or_default", "title": "Supply a fallback for a missing number" }
       ],
       "scenes": [
-        { "id": "choices", "before": "negate", "title": "One thing or another" }
+        { "id": "choices", "before": "negate", "title": "One thing or another" },
+        { "id": "sums", "before": "wrap", "title": "A shape or a colour" }
       ]
     },
     {
