@@ -125,7 +125,10 @@ export function placementAreas(game: Game, view: View): Area[] {
   const full = scene.full ?? scene;
   const carried = (id: NodeId | undefined): boolean => id !== undefined && (id === moving || carried(full.byId.get(id)?.holder));
   const zones = full.nodes.filter(v => v.shape === 'zone' && !carried(v.id)).sort((a, b) => a.depth - b.depth);
-  return zones.flatMap(v => {
+  // A Match's own surface takes nothing, whatever the zone holding it accepts.
+  const matches = full.nodes.filter(v => v.shape === 'match' && !carried(v.id));
+  const surfaces = matches.map((v): Area => ({ box: v, tint: v, shown: scene.byId.has(v.id), fits: false }));
+  const out = zones.flatMap(v => {
     const area = (box: Rect, relative: number): Area => {
       const layer = v.layer + relative;
       // Layer 1 takes nothing let go beside or under the floor.
@@ -140,6 +143,9 @@ export function placementAreas(game: Game, view: View): Area[] {
       v.islands.forEach((box, i) => areas.push(area(box, i + 2)));
       if (v.floor) areas.push(area(v.floor, 0));
     }
-    return areas;
+    return areas.map(a => ({ a, depth: v.depth }));
   });
+  const level = new Map(matches.map((v, i) => [surfaces[i], v.depth]));
+  return [...out, ...surfaces.map(a => ({ a, depth: level.get(a)! }))]
+    .sort((x, y) => x.depth - y.depth).map(({ a }) => a);
 }
