@@ -38,7 +38,7 @@ const HEADINGS: Record<string, string> = {
   Even: 'Even numbers', Light: 'Lights', Tree: 'Trees', Point: 'Points', Counter: 'Counters', State: 'State',
 };
 
-// A zone tool is offered only where the reference solution needs a zone that
+// A zone function is offered only where the reference solution needs a zone that
 // the starting board does not already have.
 function needsZone({ shift, i }: Game) {
   const zones = (m: Machine) => m.nodes.filter((n) => n.kind === 'lambda').length;
@@ -46,7 +46,7 @@ function needsZone({ shift, i }: Game) {
 }
 
 // Blocks without a family and Number, each family of blocks, Structure, then
-// Tools.
+// Functions.
 export function paletteItems(game: Game): Section[] {
   const { allows } = game.job;
   const zones = game.shift.zones[game.i];
@@ -75,7 +75,7 @@ export function paletteItems(game: Game): Section[] {
     { title: 'Blocks', items: blocks },
     ...[...groups].filter(([name]) => name).map(([name, names]): Section => ({ title: HEADINGS[name!] ?? name!, family: true, items: names.map(constant) })),
     { title: 'Structure', items: structure },
-    { title: 'Tools', items: functions },
+    { title: 'Functions', items: functions },
   ].filter((s) => s.items.length);
   return sections;
 }

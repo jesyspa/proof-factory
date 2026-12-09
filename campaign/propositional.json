@@ -97,7 +97,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "h hp",
       "spelledOut": true,
-      "intro": "You hold a `p` and a tool from `p` to `False`. No honest build could have both, but the output only asks what follows if you did, so wire it up as you would any other tool.",
+      "intro": "You hold a `p` and a function from `p` to `False`. No honest build could have both, but the output only asks what follows if you did, so wire it up as you would any other function.",
       "start": "h _"
     },
     {
@@ -119,12 +119,12 @@
       "solution": "h",
       "spelledOut": true,
       "intro": "The input is written `p → False` and the output `¬p`. They are two ways of writing one type, so see what the output accepts.",
-      "outro": "The input fits because `¬p` is `p → False`. So a `¬p` you hold is a tool that takes a `p`, and an output of type `¬p` asks you for such a tool."
+      "outro": "The input fits because `¬p` is `p → False`. So a `¬p` you hold is a function that takes a `p`, and an output of type `¬p` asks you for such a function."
     },
     {
       "id": "modus_tollens",
       "title": "Rule out the premise",
-      "intro": "The output `¬p` is `p → False`, so it wants a tool. The tool zone on the board receives a `p`, which means that inside it you only have to reach `False`.",
+      "intro": "The output `¬p` is `p → False`, so it wants a function. The function zone on the board receives a `p`, which means that inside it you only have to reach `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -135,7 +135,7 @@
     {
       "id": "double_negation",
       "title": "Prove a double negation",
-      "intro": "`¬¬p` is “not” applied to `¬p`, so it means `¬p → False`. That is why the tool zone receives a `¬p` and has to reach `False`.",
+      "intro": "`¬¬p` is “not” applied to `¬p`, so it means `¬p → False`. That is why the function zone receives a `¬p` and has to reach `False`.",
       "start": "fun hnp => _",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
@@ -177,7 +177,7 @@
       "statement": "(p q : Prop) (h : ¬p ∧ ¬q) : ¬(p ∨ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hpq => match h with\n  | And.intro hnp hnq => match hpq with\n    | Or.inl hp => hnp hp\n    | Or.inr hq => hnq hq",
-      "intro": "The Matches have given you a `¬p` and a `¬q`, and each arm has to reach `False`. Because `¬p` is `p → False`, it is a tool you can use with a Build, and so is `¬q`."
+      "intro": "The Matches have given you a `¬p` and a `¬q`, and each arm has to reach `False`. Because `¬p` is `p → False`, it is a function you can use with a Build, and so is `¬q`."
     },
     {
       "id": "or_not_to_not_and",
@@ -227,7 +227,7 @@
       "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl h => hp h\n  | Or.inr h => hnp h",
-      "outro": "You never found out whether `p` holds. “holds or not” works for any claim, so a tool for each case is enough.",
+      "outro": "You never found out whether `p` holds. “holds or not” works for any claim, so a function for each case is enough.",
       "leanNote": "`p ∨ ¬p` is called the law of excluded middle. It is an axiom: a statement taken as true without proof."
     },
     {
@@ -238,7 +238,7 @@
       "statement": "(p : Prop) (h : ¬¬p) : p",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "match Classical.em p with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "This direction needed “holds or not”, because a `¬¬p` is a tool that makes `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a tool.",
+      "outro": "This direction needed “holds or not”, because a `¬¬p` is a function that makes `False` and holds no `p` to take out. In Prove a double negation, the other direction needed only a function.",
       "leanNote": "`¬¬p → p` is double negation elimination, which relies on the law of excluded middle."
     },
     {
@@ -279,7 +279,7 @@
         },
         {
           "id": "b3",
-          "text": "The “trivial” block makes a `True` item out of nothing. Here one goes straight into a tool that asks for it.",
+          "text": "The “trivial” block makes a `True` item out of nothing. Here one goes straight into a function that asks for it.",
           "board": { "statement": "(p : Prop) (h : True → p) : p", "term": "h True.intro" }
         }
       ]
@@ -355,7 +355,7 @@
         },
         {
           "id": "b3",
-          "text": "A tool can still promise one. `p → False` reads “if p, then false”, so this one would turn a `p` into a `False`.",
+          "text": "A function can still promise one. `p → False` reads “if p, then false”, so this one would turn a `p` into a `False`.",
           "board": {
             "statement": "(p : Prop) (h : p → False) : p → False",
             "term": "h",
@@ -365,7 +365,7 @@
         },
         {
           "id": "b4",
-          "text": "Since there is no `False` to be had, holding such a tool tells you that there is no `p` to give it.",
+          "text": "Since there is no `False` to be had, holding such a function tells you that there is no `p` to give it.",
           "board": {
             "statement": "(p : Prop) (h : p → False) : p → False",
             "term": "h",
@@ -392,7 +392,7 @@
         },
         {
           "id": "b2",
-          "text": "The short form changes nothing about the item. A `¬p` is still a tool from `p` to `False`, so a Build can use it.",
+          "text": "The short form changes nothing about the item. A `¬p` is still a function from `p` to `False`, so a Build can use it.",
           "board": { "statement": "(p : Prop) (hnp : ¬p) : ¬p", "term": "hnp", "focus": ["hnp"] }
         }
       ]
@@ -421,12 +421,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two tools, one in each direction.",
+          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two functions, one in each direction.",
           "board": { "statement": "(p : Prop) (f : p → p) : p ↔ p", "term": "Iff.intro f f" }
         },
         {
           "id": "b2",
-          "text": "“forwards” uses the tool from `p` to `q`, as here. “backwards” uses the one from `q` to `p`.",
+          "text": "“forwards” uses the function from `p` to `q`, as here. “backwards” uses the one from `q` to `p`.",
           "board": { "statement": "(p q : Prop) (h : p ↔ q) (hp : p) : q", "term": "Iff.mp h hp" }
         }
       ]
@@ -438,7 +438,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Here one tool works if `p` holds and another if it fails. Nothing on the board says which it is.",
+          "text": "Here one function works if `p` holds and another if it fails. Nothing on the board says which it is.",
           "board": {
             "statement": "(p q : Prop) (hp : p → q) (hnp : ¬p → q) : q",
             "term": { "detached": "_" },

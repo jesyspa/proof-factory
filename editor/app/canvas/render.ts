@@ -325,7 +325,7 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts, over?: Hop[][]): strin
   const tip = [w.info.type, w.info.error].filter(Boolean).join(' · ');
   const shade = wireShade(scene, w);
   const d = pathData(w.path, over);
-  // A tool runs in a hollow double line, a value in a solid one.
+  // A function runs in a hollow double line, a value in a solid one.
   const outer = w.info.tool ? width + 3 * unit : width;
   let s = '';
   if (sel && !shade) s += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${outer + 5}" stroke-linejoin="round" opacity=".7"/>`;
@@ -525,14 +525,14 @@ function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
     lines.map((t, i) => label(t, box.x + w / 2, box.y + 11 + 16 * i, w - 8, { size: 13, fill: P.text, font: SANS, anchor: 'middle' })).join('') + '</g>';
 }
 
-// A Build's inputs come from its tool, so the newest one without a tool says so
+// A Build's inputs come from its function, so the newest one without a function says so
 // where they will stand.
-const TOOL_NOTE = 'inputs come with the tool';
+const FUNCTION_NOTE = 'inputs come with the function';
 function toolNoteSpot(scene: Scene): Rect | undefined {
   const v = (scene.full ?? scene).nodes.findLast(v => v.kind === 'build' && !shadeOf(scene.range, v.layer) &&
     !v.plugs.some(q => q.socket?.kind === 'arg') && v.plugs.some(q => q.socket?.kind === 'fn' && !q.wired));
   if (!v) return;
-  const w = textW(TOOL_NOTE, 11) + 12;
+  const w = textW(FUNCTION_NOTE, 11) + 12;
   return { x: v.x + v.w / 2 - w / 2, y: v.y - 22, w, h: 18 };
 }
 
@@ -541,7 +541,7 @@ function toolNote(scene: Scene, P: Palette) {
   if (!box) return '';
   const { w } = box;
   return `<g class="tool-note" pointer-events="none">` + rect(box, `rx="3" fill="none" stroke="${P.muted}" stroke-dasharray="4 3"`) +
-    label(TOOL_NOTE, box.x + w / 2, box.y + box.h / 2, w - 6, { size: 11, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
+    label(FUNCTION_NOTE, box.x + w / 2, box.y + box.h / 2, w - 6, { size: 11, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
 }
 
 const OPEN_NOTE = 'Orange: needs a wire';
@@ -641,7 +641,7 @@ const VALUE_H = 20;
 const sourceOf = (w: WireView) => `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
 
 // What the value tags of a board have to keep clear of: plugs and their tags,
-// blocks, headers and a tool zone's frame, then each value tag as it is placed.
+// blocks, headers and a function zone's frame, then each value tag as it is placed.
 export function valueRoom(scene: Scene) {
   const taken = scene.nodes.flatMap(v => [
     ...v.plugs.flatMap(q => {

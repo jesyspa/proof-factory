@@ -115,7 +115,7 @@
         { "id": "some_value", "before": "witness", "title": "At least one" },
         { "id": "same", "before": "reflexive", "title": "Equal values" },
         { "id": "opening_equality", "before": "symmetric", "title": "Open an equality" },
-        { "id": "equality_tools", "before": "congruence", "title": "Tools for equalities" },
+        { "id": "equality_tools", "before": "congruence", "title": "Functions for equalities" },
         { "id": "statements", "before": "forall_em", "title": "Build a statement" },
         { "id": "closing", "before": "end", "title": "On to numbers" }
       ]
@@ -146,7 +146,7 @@
         { "id": "double_eq_add", "title": "Doubling equals adding a number to itself" },
         { "id": "mul", "title": "Multiply two numbers" },
         { "id": "mul_one", "title": "Multiplying by one changes nothing" },
-        { "id": "iterate", "title": "Repeat a tool" },
+        { "id": "iterate", "title": "Repeat a function" },
         { "id": "iterate_succ", "title": "Repeated successor is addition" },
         { "id": "add_one", "title": "Adding one gives the successor" },
         { "id": "add_eq_plus", "title": "Your addition agrees with the built-in one" }
@@ -170,10 +170,10 @@
         { "id": "unit_unique", "title": "Prove Unit has only one value" },
         { "id": "swap", "title": "Swap the halves of a pair" },
         { "id": "swap_swap", "title": "Swapping twice gives the original" },
-        { "id": "curry", "title": "Use a tool that takes a pair" },
-        { "id": "uncurry", "title": "Use a tool that takes two inputs" },
+        { "id": "curry", "title": "Use a function that takes a pair" },
+        { "id": "uncurry", "title": "Use a function that takes two inputs" },
         { "id": "mirror", "title": "Swap the tags of a sum" },
-        { "id": "sum_cases", "title": "Choose a tool for each tag" },
+        { "id": "sum_cases", "title": "Choose a function for each tag" },
         { "id": "with_default", "title": "Supply a fallback for a missing value" },
         { "id": "safe_pred", "title": "Step back only when possible" },
         { "id": "safe_pred_three", "title": "Check the predecessor of three" },
@@ -213,7 +213,7 @@
       "scenes": [
         { "id": "opening", "before": "nums" },
         { "id": "head_tail", "before": "length", "title": "Open a list" },
-        { "id": "every_item", "before": "map", "title": "One tool for every item" },
+        { "id": "every_item", "before": "map", "title": "One function for every item" },
         { "id": "closing", "before": "end", "title": "Your own kinds of items" }
       ]
     },
@@ -260,7 +260,7 @@
         { "id": "opening", "before": "origin" },
         { "id": "reading", "before": "swap", "title": "Reading a compartment" },
         { "id": "unpack", "before": "swap_swap", "title": "Unpack the whole item" },
-        { "id": "counters", "before": "run_twice", "title": "A tool in a compartment" }
+        { "id": "counters", "before": "run_twice", "title": "A function in a compartment" }
       ]
     },
     {

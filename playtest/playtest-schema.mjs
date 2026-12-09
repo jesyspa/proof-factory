@@ -47,7 +47,7 @@ export function diagnosticCode(text) {
   if (text.startsWith('Match has no arms: ')) return 'match-no-arms';
   const fixed = {
     'Wiring cycle': 'cycle', 'Socket already wired': 'socket-already-wired',
-    'This input belongs to the tool': 'blueprint-capped', 'Missing block': 'missing-block',
+    'This input belongs to the function': 'blueprint-capped', 'This input belongs to the function': 'blueprint-capped', 'Missing block': 'missing-block',
     'Missing input': 'missing-input', 'Source block is gone': 'missing-source',
   };
   return Object.hasOwn(fixed, text) ? fixed[text] : 'other-diagnostic';

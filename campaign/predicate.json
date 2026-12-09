@@ -58,13 +58,13 @@
     {
       "id": "forall_split",
       "title": "Separate two universal proofs",
-      "intro": "The output asks for two claims about every value, so make two tools that each work for any value on their own.",
+      "intro": "The output asks for two claims about every value, so make two functions that each work for any value on their own.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : (∀ x, P x) ∧ (∀ x, Q x)",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "And.intro (fun x => And.left (h x)) _",
       "solution": "And.intro (fun x => And.left (h x)) (fun x => And.right (h x))",
-      "outro": "Each tool zone took in a value, so a zone's input can carry a value as well as a proof."
+      "outro": "Each function zone took in a value, so a zone's input can carry a value as well as a proof."
     },
     {
       "id": "witness",
@@ -110,12 +110,12 @@
     {
       "id": "not_exists",
       "title": "Show P holds nowhere",
-      "intro": "`¬∃ x, P x` means `∃ x, P x` leads to `False`. So you need a tool that takes an item of type `∃ x, P x` and makes `False`.",
+      "intro": "`¬∃ x, P x` means `∃ x, P x` leads to `False`. So you need a function that takes an item of type `∃ x, P x` and makes `False`.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "Inside your tool, the assumed `∃ x, P x` played the part of the previous job's input `he`. So the same steps worked, ending in `False` where they ended in `Q` before."
+      "outro": "Inside your function, the assumed `∃ x, P x` played the part of the previous job's input `he`. So the same steps worked, ending in `False` where they ended in `Q` before."
     },
     {
       "id": "reflexive",
@@ -214,7 +214,7 @@
         },
         {
           "id": "b3",
-          "text": "A tool of type `∀ x, P x` reads “for every x”. Give it any value and it makes the proof about that value.",
+          "text": "A function of type `∀ x, P x` reads “for every x”. Give it any value and it makes the proof about that value.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) (a b : α) : P a ∧ P b",
             "term": "And.intro (f a) (f b)"
@@ -229,7 +229,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An output of type `∀ x, …` wants a tool that works whichever value comes in.",
+          "text": "An output of type `∀ x, …` wants a function that works whichever value comes in.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
             "term": { "detached": "_" },
@@ -238,7 +238,7 @@
         },
         {
           "id": "b2",
-          "text": "A tool zone makes such a tool. The value `x` comes in through its wall, so whatever you make about `x` inside works for any value, and it goes out the bottom.",
+          "text": "A function zone makes such a function. The value `x` comes in through its wall, so whatever you make about `x` inside works for any value, and it goes out the bottom.",
           "board": {
             "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
             "term": "fun x => And.intro (f x) (f x)"
@@ -317,7 +317,7 @@
     {
       "id": "equality_tools",
       "before": "congruence",
-      "title": "Tools for equalities",
+      "title": "Functions for equalities",
       "beats": [
         {
           "id": "b1",
@@ -331,7 +331,7 @@
         },
         {
           "id": "b3",
-          "text": "“both sides” uses one tool on both sides of an equality, because equal inputs give equal results. Here “chain” then carries on from `g b`.",
+          "text": "“both sides” uses one function on both sides of an equality, because equal inputs give equal results. Here “chain” then carries on from `g b`.",
           "board": {
             "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
             "term": "Eq.trans (congrArg g h) k"
@@ -346,7 +346,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "So far your tool zones have built proofs. A Π zone builds the statement itself, such as `∀ n : Nat, n = n` here.",
+          "text": "So far your function zones have built proofs. A Π zone builds the statement itself, such as `∀ n : Nat, n = n` here.",
           "board": { "statement": ": Prop", "term": "∀ (n : Nat), n = n" }
         }
       ]

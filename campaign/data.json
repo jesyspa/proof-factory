@@ -63,24 +63,24 @@
     },
     {
       "id": "curry",
-      "title": "Use a tool that takes a pair",
+      "title": "Use a function that takes a pair",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α × β → γ) (a : α) (b : β) : γ",
       "allows": { "constants": ["Prod.mk", "swap"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "f (Prod.mk a b)",
-      "outro": "You packed `a` and `b` into a pair because that is what `f` takes. The next job goes the other way, from a pair to a tool with two inputs.",
+      "outro": "You packed `a` and `b` into a pair because that is what `f` takes. The next job goes the other way, from a pair to a function with two inputs.",
       "leanNote": "Turning a function that takes a pair into one that takes two separate inputs is called currying."
     },
     {
       "id": "uncurry",
-      "title": "Use a tool that takes two inputs",
+      "title": "Use a function that takes two inputs",
       "intro": "`f` wants the two halves of `x` separately. The “first” and “second” blocks each take one half out, so you don't need a Match.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
       "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "f (Prod.fst x) _",
       "solution": "f (Prod.fst x) (Prod.snd x)",
-      "outro": "Between this job and the last one, you can go from a pair to separate inputs and back, so either kind of tool can stand in for the other."
+      "outro": "Between this job and the last one, you can go from a pair to separate inputs and back, so either kind of function can stand in for the other."
     },
     {
       "id": "mirror",
@@ -94,7 +94,7 @@
     },
     {
       "id": "sum_cases",
-      "title": "Choose a tool for each tag",
+      "title": "Choose a function for each tag",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → γ) (g : β → γ) (x : α ⊕ β) : γ",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },

@@ -131,7 +131,7 @@ export class ChapterJobs {
   /** @type {Map<number, number>} */
   inputCounts = new Map();
 
-  // An example value may name an earlier job, such as a tool for an input.
+  // An example value may name an earlier job, such as a function for an input.
   /** @param {number} i @returns {number[]} The earlier jobs job i needs, in order. */
   dependencies(i) {
     const { allows, values = [] } = this.chapter.levels[i];

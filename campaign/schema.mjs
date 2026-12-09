@@ -275,7 +275,7 @@ function parseLevel(value, at) {
   if (values !== undefined && kind !== 'def') invalid(`${at}.values`, 'only a def job has examples');
   const examples = values === undefined ? undefined : list(values, `${at}.values`, parseExample);
   if (examples && !examples.length) invalid(`${at}.values`, 'expected at least one example');
-  if (toolValues !== undefined && !examples) invalid(`${at}.toolValues`, 'only a job with examples feeds its tool');
+  if (toolValues !== undefined && !examples) invalid(`${at}.toolValues`, 'only a job with examples feeds its function');
   const a = object(allows, `${at}.allows`);
   for (const k of Object.keys(a)) if (k !== 'constants' && !features.some((f) => f === k)) invalid(`${at}.allows.${k}`, 'unknown palette feature');
   /** @type {Allows} */

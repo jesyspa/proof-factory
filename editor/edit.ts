@@ -28,7 +28,7 @@ export const fresh = (m: Machine, prefix: string): string => {
 
 const nodeMap = (m: Machine) => new Map(m.nodes.map((n) => [n.id, n]));
 
-// A new input may repeat a name the statement's `∀` binds, as in a tool for it,
+// A new input may repeat a name the statement's `∀` binds, as in a function for it,
 // but not one an `∃` binds: a proof of `∃ x` named `x` would read as the value.
 export const usedNames = (m: Machine): Set<string> => new Set(m.nodes.flatMap((n) =>
   (isZone(n) && !(n.kind === 'pi' && n.locked) ? n.ports.map((d) => d.name) : [])));
@@ -149,7 +149,7 @@ export function addWire(m: Machine, from: End<Outlet>, to: End<Socket>): Wire | 
   if (!target || !source) return 'No such block';
   if (m.wires.some((w) => w.locked && endKey(w.to) === endKey(to))) return 'This wire is part of the statement';
   if (isLocked(target) && !(target.kind === 'machine' && to.port.kind === 'result')) return 'The statement is fixed';
-  if (isAbstracted(target, to.port)) return 'This input belongs to the tool';
+  if (isAbstracted(target, to.port)) return 'This input belongs to the function';
   const trial = { ...m, wires: m.wires.filter((w) => endKey(w.to) !== endKey(to)) };
   const wire: Wire = { id: fresh(trial, 'w'), from, to };
   trial.wires.push(wire);
@@ -174,7 +174,7 @@ function endpointFault(nodes: ReadonlyMap<NodeId, Node>, { from, to }: Wire): st
   const source = nodes.get(from.node), target = nodes.get(to.node);
   if (!source || !target) return 'No such block';
   if (!outlets(source).some(p => samePort(p, from.port))) return 'No such outlet';
-  if (isAbstracted(target, to.port)) return 'This input belongs to the tool';
+  if (isAbstracted(target, to.port)) return 'This input belongs to the function';
   if (!hasSocket(target, to.port)) return 'No such socket';
   if (from.node === to.node && from.port.kind === 'out') return 'A block cannot feed itself';
 }
@@ -250,7 +250,7 @@ function cap(m: Machine, n: Extract<Node, { blueprint?: unknown }>, socket: Sock
 
 export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis): string | undefined {
   const n = m.nodes.find((x) => x.id === id);
-  if (!n || !canBlueprint(n)) return 'This block cannot be made a tool';
+  if (!n || !canBlueprint(n)) return 'This block cannot be made a function';
   if (isLocked(n)) return 'The statement is fixed';
   if (n.blueprint) {
     if (n.kind === 'lambda') {
@@ -271,13 +271,13 @@ export function toggleBlueprint(m: Machine, id: NodeId, analysis: BoardAnalysis)
     if (!wire && !filled && open && socket.kind !== 'index' && (n.kind === 'lambda' || expected) && canCap(n, socket)) cap(m, n, socket);
   }
   if (n.blueprint.abstract.length) return;
-  // A tool takes something. With every input fed, it takes over the wired
+  // A function takes something. With every input fed, it takes over the wired
   // values, or the wired types when there are no values.
   const fed = sockets.filter((s) => s.wire && s.socket.kind !== 'fn' && canCap(n, s.socket));
   const values = fed.filter((s) => !s.expected || analysis.metas.whnf(s.expected).tag !== 'sort');
   const taken = (values.length ? values : fed).map((s) => s.socket);
   const cut = (w: Wire) => w.to.node === id && taken.some((s) => samePort(w.to.port, s));
-  const refused = !taken.length ? 'This block has no input a tool could take'
+  const refused = !taken.length ? 'This block has no input a function could take'
     : m.wires.some((w) => w.locked && cut(w)) ? 'This wire is part of the statement' : undefined;
   if (refused) { delete n.blueprint; return refused; }
   m.wires = m.wires.filter((w) => !cut(w));

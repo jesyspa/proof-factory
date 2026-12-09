@@ -13,7 +13,7 @@
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
       "solution": "h hp",
-      "leanNote": "Logic books call this step modus ponens. Lean writes a Build as the tool followed by what it takes, with a space between."
+      "leanNote": "Logic books call this step modus ponens. Lean writes a Build as the function followed by what it takes, with a space between."
     },
     {
       "id": "chain",
@@ -132,7 +132,7 @@
     },
     {
       "id": "to_curried",
-      "title": "Turn a both-tool into a two-step tool",
+      "title": "Turn a both-function into a two-step function",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ q → r) : p → q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -141,19 +141,19 @@
     },
     {
       "id": "from_curried",
-      "title": "Turn a two-step tool into a both-tool",
+      "title": "Turn a two-step function into a both-function",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => match x with\n  | And.intro a b => h a b",
-      "outro": "So either kind of tool can be turned into the other, and `p ∧ q → r` and `p → q → r` say the same thing.",
+      "outro": "So either kind of function can be turned into the other, and `p ∧ q → r` and `p → q → r` say the same thing.",
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry."
     },
     {
       "id": "flip",
       "title": "Swap the order of two steps",
       "kind": "theorem",
-      "intro": "A tool zone takes its inputs in the order its type lists them, so here the tool comes first, then a reason for `q`, then one for `p`.",
+      "intro": "A function zone takes its inputs in the order its type lists them, so here the function comes first, then a reason for `q`, then one for `p`.",
       "statement": "(p q r : Prop) : (p → q → r) → q → p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun h b a => _",
@@ -174,7 +174,7 @@
       "id": "modus_tollens",
       "title": "Rule out the premise",
       "kind": "theorem",
-      "intro": "An output of type `¬p` wants a tool that turns a reason for `p` into `False`.",
+      "intro": "An output of type `¬p` wants a function that turns a reason for `p` into `False`.",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun a => _",
@@ -246,7 +246,7 @@
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
-      "outro": "“holds or not” covers any claim without saying which side holds, so a tool for each side is enough to reach `q`.",
+      "outro": "“holds or not” covers any claim without saying which side holds, so a function for each side is enough to reach `q`.",
       "leanNote": "“holds or not” is `Classical.em`, the law of excluded middle. It is an axiom: a statement taken as true without proof."
     }
   ],
@@ -267,7 +267,7 @@
         },
         {
           "id": "b3",
-          "text": "An item of type `p → q` reads “if p, then q”. It is a tool that turns a reason for `p` into a reason for `q`, and a Build uses it.",
+          "text": "An item of type `p → q` reads “if p, then q”. It is a function that turns a reason for `p` into a reason for `q`, and a Build uses it.",
           "board": { "statement": "(p q : Prop) (a : p) (f : p → q) : q", "term": "f a", "play": "run" }
         }
       ]
@@ -335,12 +335,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An output can ask for a tool. This one wants `p → q`, and a tool zone fills it. Inside the zone, its input is a reason for `p`, and the socket at its bottom wants a reason for `q`.",
+          "text": "An output can ask for a function. This one wants `p → q`, and a function zone fills it. Inside the zone, its input is a reason for `p`, and the socket at its bottom wants a reason for `q`.",
           "board": { "statement": "(p q : Prop) : p → q", "term": "fun a => _" }
         },
         {
           "id": "b2",
-          "text": "The zone turns every reason for `p` it is given into a reason for `q`, so the tool it makes is a reason for “if p, then q”.",
+          "text": "The zone turns every reason for `p` it is given into a reason for `q`, so the function it makes is a reason for “if p, then q”.",
           "board": { "statement": "(p q : Prop) (h : p → q) : p → q", "term": "fun a => h a" }
         }
       ]
@@ -352,7 +352,7 @@
       "beats": [
         {
           "id": "b3",
-          "text": "A tool of type `p → (q → r)` takes a reason for `p` and hands on a tool of type `q → r`. A second Build uses that one on a reason for `q`.",
+          "text": "A function of type `p → (q → r)` takes a reason for `p` and hands on a function of type `q → r`. A second Build uses that one on a reason for `q`.",
           "board": {
             "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
             "term": "let k := g a; k b",
@@ -377,7 +377,7 @@
         },
         {
           "id": "b1",
-          "text": "A tool of type `p ∧ q → r` gets an `r` from the same two reasons packed in one item.",
+          "text": "A function of type `p ∧ q → r` gets an `r` from the same two reasons packed in one item.",
           "board": { "statement": "(p q r : Prop) (f : p ∧ q → r) (x : p ∧ q) : r", "term": "f x", "play": "run" }
         }
       ]
@@ -389,7 +389,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`False` is the claim that never holds, so no block packs an item of type `False`. A tool of type `p → False` would still make one from a reason for `p`.",
+          "text": "`False` is the claim that never holds, so no block packs an item of type `False`. A function of type `p → False` would still make one from a reason for `p`.",
           "board": {
             "statement": "(p : Prop) (f : p → False) (a : p) : False",
             "term": "f a",
@@ -399,7 +399,7 @@
         },
         {
           "id": "b2",
-          "text": "Such tools come up often, so their type has a short form, `¬p`, read “not p”. It is the same type as `p → False`, and a Build uses it as before.",
+          "text": "Such functions come up often, so their type has a short form, `¬p`, read “not p”. It is the same type as `p → False`, and a Build uses it as before.",
           "board": { "statement": "(p : Prop) (f : ¬p) (a : p) : False", "term": "f a", "play": "run" }
         }
       ]
@@ -428,7 +428,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two tools, one in each direction.",
+          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block packs it from two functions, one in each direction.",
           "board": {
             "statement": "(p q : Prop) (f : p → q) (g : q → p) : p ↔ q",
             "term": "Iff.intro f g",
@@ -437,7 +437,7 @@
         },
         {
           "id": "b2",
-          "text": "“forwards” uses the tool from `p` to `q`, as here, and “backwards” uses the one from `q` to `p`.",
+          "text": "“forwards” uses the function from `p` to `q`, as here, and “backwards” uses the one from `q` to `p`.",
           "board": { "statement": "(p q : Prop) (x : p ↔ q) (a : p) : q", "term": "Iff.mp x a", "play": "run" }
         }
       ]

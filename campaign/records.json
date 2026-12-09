@@ -65,23 +65,23 @@
       "statement": "(c : Counter) : Nat",
       "allows": { "constants": ["Counter.start", "Counter.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Counter.step c (Counter.step c (Counter.start c))",
-      "outro": "The same tool is used on the starting number and then on the first result. Packing a number together with a tool that acts on it lets different counters follow different rules."
+      "outro": "The same function is used on the starting number and then on the first result. Packing a number together with a function that acts on it lets different counters follow different rules."
     },
     {
       "id": "count_up",
       "title": "Count up",
       "kind": "def",
-      "intro": "Make the counter that starts at `n` and adds one at each step. The `step` compartment wants a tool rather than a number, so use a blueprint of `+` with its second input fixed at `1`.",
+      "intro": "Make the counter that starts at `n` and adds one at each step. The `step` compartment wants a function rather than a number, so use a blueprint of `+` with its second input fixed at `1`.",
       "statement": "(n : Nat) : Counter",
       "allows": { "constants": ["Counter.mk", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false, "numerals": true },
       "solution": "Counter.mk n (fun k => k + 1)",
-      "outro": "A compartment can hold a tool as easily as a number, so this counter carries its own rule for moving on. Next, run it."
+      "outro": "A compartment can hold a function as easily as a number, so this counter carries its own rule for moving on. Next, run it."
     },
     {
       "id": "run_count_up",
       "title": "Run the counter",
       "kind": "theorem",
-      "intro": "Stepping `count up n` twice gives two more than `n`. The checker can compute through “count up”, including the tool in its `step` compartment.",
+      "intro": "Stepping `count up n` twice gives two more than `n`. The checker can compute through “count up”, including the function in its `step` compartment.",
       "statement": "(n : Nat) : run_twice (count_up n) = n + 2",
       "allows": { "constants": ["run_twice", "count_up", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
@@ -132,7 +132,7 @@
     {
       "id": "counters",
       "before": "run_twice",
-      "title": "A tool in a compartment",
+      "title": "A function in a compartment",
       "beats": [
         {
           "id": "b1",
@@ -141,7 +141,7 @@
         },
         {
           "id": "b2",
-          "text": "Its `step` compartment holds a tool that moves a number on. The `step` block takes the counter first, then the number to feed that tool.",
+          "text": "Its `step` compartment holds a function that moves a number on. The `step` block takes the counter first, then the number to feed that function.",
           "board": { "statement": "(d : Counter) (n : Nat) : Nat", "term": "Counter.step d n" }
         }
       ]

@@ -81,7 +81,7 @@
       "allows": { "constants": ["List.nil", "List.cons", "Nat.zero", "Nat.succ", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "Making a blueprint kept the wired first item and turned the empty socket into the tool’s input. So “both sides” could use it to put `k` in front of both lists."
+      "outro": "Making a blueprint kept the wired first item and turned the empty socket into the function’s input. So “both sides” could use it to put `k` in front of both lists."
     },
     {
       "id": "plus",
@@ -221,11 +221,11 @@
     {
       "id": "every_item",
       "before": "map",
-      "title": "One tool for every item",
+      "title": "One function for every item",
       "beats": [
         {
           "id": "b1",
-          "text": "A tool of type `Nat → Bool` turns one number into a flag. It takes one number at a time, so you can’t use it on a list directly.",
+          "text": "A function of type `Nat → Bool` turns one number into a flag. It takes one number at a time, so you can’t use it on a list directly.",
           "board": { "statement": "(g : Nat → Bool) (n : Nat) : Bool", "term": "g n", "focus": ["g"], "play": "run" }
         },
         {

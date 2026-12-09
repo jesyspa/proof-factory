@@ -84,7 +84,7 @@ test('a wire between facing ends a short gap apart jogs inside the gap', () => {
   assert.ok(path.every(p => p.y >= a.at.y && p.y <= b.at.y), JSON.stringify(path));
 });
 
-test('a tool\'s double line leaves a gap beside another wire', () => {
+test('a function\'s double line leaves a gap beside another wire', () => {
   const value = { at: { x: 0, y: 40 }, side: 'right' as const };
   const track = remember([value.at, { x: 200, y: 40 }], 2.6, value);
   const level = (spread: number) => routeAround({ at: { x: 0, y: 44 }, side: 'right', spread }, { at: { x: 200, y: 44 }, side: 'left' }, 2.6, [], track)!;

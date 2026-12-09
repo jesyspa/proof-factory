@@ -680,7 +680,7 @@ export class Game {
     if (!target) return { error: 'Blocks go inside your build' };
     if (t.kind === 'build-from') {
       const { from } = t;
-      if (!this.canApplyFunction(from)) return { error: 'This outlet does not carry a tool' };
+      if (!this.canApplyFunction(from)) return { error: 'This outlet does not carry a function' };
       const nodes = new Map(m.nodes.map(n => [n.id, n]));
       if (target.kind !== 'machine' && isLocked(target)) return { error: 'The statement is fixed' };
       if (!zonesBetween(nodes, zone, outletScope(nodes, nodes.get(from.node)!, from.port))) return { error: 'A wire cannot leave its zone: what it carries exists only inside it' };
@@ -833,9 +833,9 @@ export class Game {
     if (refused || bound === undefined) return refused;
     const n = m.nodes.find(n => n.id === zone)!;
     const gap = { kind: 'gap' as const, port };
-    if (n.kind !== 'lambda' || !n.blueprint || !this.canBlueprint(zone)) return 'This is not an input of a tool';
+    if (n.kind !== 'lambda' || !n.blueprint || !this.canBlueprint(zone)) return 'This is not an input of a function';
     if (bound === isAbstracted(n, gap)) return;
-    if (!bound && n.blueprint.abstract.length === 1) return 'This is the tool’s last input';
+    if (!bound && n.blueprint.abstract.length === 1) return 'This is the function’s last input';
     return toggleCap(m, zone, gap);
   });
   // Applies a hint on the layers its wires need. Returns the block it placed.

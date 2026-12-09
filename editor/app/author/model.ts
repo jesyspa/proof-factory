@@ -1,4 +1,4 @@
-// The author tool's edits to a shift file as authored: the tree's rows in play
+// The campaign editor's edits to a shift file as authored: the tree's rows in play
 // order; moving, adding, deleting and renaming; and setting a job's field.
 import { namedInCode } from '../../../campaign/behavior.mjs';
 import type { Chapter, Level, Scene, SceneBoard } from '../../../campaign/schema.mjs';

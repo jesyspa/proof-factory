@@ -133,7 +133,7 @@ test('a taken word is numbered, and a taken letter gives way to another', () => 
   assert.deepEqual([freshName(m, 'left'), freshName(m, 'left', ['left']), freshName(m, 'x', ['x'])], ['left', 'left2', 'y']);
 });
 
-test('a new tool takes the variable name its goal uses', () => {
+test('a new function takes the variable name its goal uses', () => {
   const shift = new Shift(load('draft/shift5.json'));
   const m = shift.machine(shift.index.get('forall_trans')!);
   const [id] = addBlock(m, { kind: 'lambda' }, m.nodes.find((n) => n.kind === 'machine')!.id);

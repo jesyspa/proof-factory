@@ -23,7 +23,7 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
   }));
 }
 
-// What a solved job feeds the tool it outputs.
+// What a solved job feeds the function it outputs.
 export const toolInputs = (shift: Shift, i: number, statement: string, expressions: string[]): Term[] =>
   expressions.map((expression) => shift.boardTerms(i, statement, expression).body);
 
@@ -83,7 +83,7 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
     const v = outlet({ node: root.id, port: { kind: 'port', port: d.id } }), value = inputs.get(d.name);
     if (v?.tag === 'var' && value) given.set(v, value);
   }
-  // The tool zones that deliver the job's output take the fed values in turn.
+  // The function zones that deliver the job's output take the fed values in turn.
   const delivered = machine.wires.find((w) => w.to.node === root.id && w.to.port.kind === 'result');
   const supplied = new Map<Var, Term>();
   for (let wire = delivered, taken = 0; wire && taken < fed.length;) {
@@ -205,14 +205,14 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
     const target = nodes.get(wire.to.node);
     if (target && skipped(socketScope(target, wire.to.port))) idle!.add(wire.id);
   }
-  // The output wire says what the fed tool makes.
+  // The output wire says what the fed function makes.
   const tool = delivered && fed.length ? outlet(delivered.from) : undefined;
   if (delivered && tool && !stopped(delivered)) {
     try {
       const bound = within(root.id)!;
       const made = run(app(tool, ...fed), bound);
       if (isData(core, made)) values.set(delivered.id, `${fed.map((t) => show(t, hooks)).join(', ')} → ${show(made, hooks)}`);
-    } catch { /* An ill-typed tool makes nothing. */ }
+    } catch { /* An ill-typed function makes nothing. */ }
   }
   return values;
 }

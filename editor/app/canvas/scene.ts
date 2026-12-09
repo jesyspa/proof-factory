@@ -205,7 +205,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
     const ends = wireEnds(scene, w);
     if (!ends) continue;
     const { from, to, a, b, info } = ends;
-    // A tool is drawn as a double line, wider than a value's.
+    // A function is drawn as a double line, wider than a value's.
     if (info.tool) a.spread = 3 * wireUnit(a, b);
     requests.push({ id: w.id, connection: JSON.stringify([from.id, a.key, to.id, b.key]), a, b,
       width: wireWidth(info.carries) * wireUnit(a, b), typeWire: info.carries === 'type',
@@ -216,7 +216,7 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
   return { ...scene, wires: routedWires(scene, wires, routes) };
 }
 
-// A Build's tool socket moves to its right wall for a wire from past that wall,
+// A Build's function socket moves to its right wall for a wire from past that wall,
 // or for one from overhead while another input arrives from past the left wall.
 // Neither wire then has to cross the other. A wire from above a Match to a Build
 // off to one side of it goes round that side, so there the side decides.
@@ -262,7 +262,7 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
     return true;
   };
   for (const { a, b } of ends) {
-    // A dot overhead of a left tool socket moves out far enough to turn in once.
+    // A dot overhead of a left function socket moves out far enough to turn in once.
     if (b.socket?.kind === 'fn' && b.side === 'left' && a.side === 'bottom' && b.at.y > a.at.y
       && a.at.x > b.at.x - JOG && a.at.x < b.at.x + JOG) slide(a, b.at.x - JOG, true);
     const off = Math.abs(b.at.x - a.at.x);
@@ -275,7 +275,7 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
   for (const { a, b } of ends) {
     const wall = a.side === 'bottom' && walls.find(w => w.y > a.at.y && w.y < b.at.y && Math.abs(w.x - a.at.x) < 2 * RIM);
     if (!wall) continue;
-    // Toward a tool socket facing back at it, which it then reaches in one turn.
+    // Toward a function socket facing back at it, which it then reaches in one turn.
     const toward = ends.some(e => e.a === a && e.b.side === 'left' && e.b.at.x > wall.x) || b.at.x > wall.x;
     const aside = (toward ? 1 : -1) * (2 * RIM + 1);
     if (!slide(a, wall.x + aside, false, true)) slide(a, wall.x - aside, false, true);

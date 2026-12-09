@@ -45,5 +45,5 @@ function build(distPath, entries, base = root) {
 }
 
 build('editor/app/dist', ['editor/app/main.ts', 'editor/app/scheme.ts'], resolve(root, 'editor'));
-// The author tool is built apart from the game, which never serves it.
+// The campaign editor is built apart from the game, which never serves it.
 build('editor/app/author/dist', ['editor/app/author/main.ts', 'editor/app/author/play.ts', 'editor/app/author/board.ts'], resolve(root, 'editor'));

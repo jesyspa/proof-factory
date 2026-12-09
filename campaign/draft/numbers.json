@@ -104,34 +104,34 @@
     },
     {
       "id": "apply",
-      "title": "Use a tool from an input",
+      "title": "Use a function from an input",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "f _",
       "solution": "f n",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "intro": "`Nat → Nat` is the type of a tool that turns a number into a number, and `x ↦ x + 1` is the tool that turns any number `x` into `x + 1`. “Use tool”, offered on an outlet that carries a tool, places a Build fed by that tool."
+      "intro": "`Nat → Nat` is the type of a function that turns a number into a number, and `x ↦ x + 1` is the function that turns any number `x` into `x + 1`. A machine executes a function: “Use function”, offered on an outlet that carries a function, places a Build fed by that function."
     },
     {
       "id": "twice",
-      "title": "Use a tool twice",
+      "title": "Use a function twice",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n : Nat) : Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f (f n)",
       "values": [{ "f": "fun x => Nat.succ x", "n": "3" }, { "f": "fun x => x + x", "n": "3" }],
-      "outro": "Your build joins the Blocks panel as `twice`. Its first socket takes a tool, which a tool zone can supply.",
+      "outro": "Your build joins the Blocks panel as `twice`. Its first socket takes a function, which a function zone can supply.",
       "startingBlocks": [
         { "id": "first", "kind": "built", "apply": 1, "x": 0, "y": 0 },
         { "id": "second", "kind": "built", "apply": 1, "inputs": { "arg:0": "first" }, "x": 0, "y": 0 }
       ],
-      "intro": "A `?` is a type the game has not worked out yet. The wire between the Builds says only that its two ends have the same type, and the tool a Build gets says which type that is."
+      "intro": "A `?` is a type the game has not worked out yet. The wire between the Builds says only that its two ends have the same type, and the function a Build gets says which type that is."
     },
     {
       "id": "add_four",
       "title": "Add four with twice",
-      "intro": "“Tool zone” in the Blocks panel places a new zone that is already a tool.",
+      "intro": "“Function zone” in the Blocks panel places a new zone that is already a function.",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["twice", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -142,8 +142,8 @@
     },
     {
       "id": "compose",
-      "title": "Join two tools",
-      "intro": "The output takes a tool, which is what a tool zone sends out. The `?` types on a new tool zone fill in once its outlet is wired.",
+      "title": "Join two functions",
+      "intro": "The output takes a function, which is what a function zone sends out. The `?` types on a new function zone fill in once its outlet is wired.",
       "kind": "def",
       "statement": "(f g : Nat → Nat) : Nat → Nat",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -207,16 +207,16 @@
     {
       "id": "blueprint",
       "before": "double_plus_one_twice",
-      "title": "Tool zones",
+      "title": "Function zones",
       "beats": [
         {
           "id": "b1",
-          "text": "Make blueprint turns a zone into a tool. What leaves a tool zone is that tool on a wire, so its work can be done somewhere else.",
+          "text": "Make blueprint turns a zone into a function. What leaves a function zone is that function on a wire, so its work can be done somewhere else.",
           "board": { "statement": "(m : Nat) : Nat", "term": "let f := fun x => x + 5; f m" }
         },
         {
           "id": "b2",
-          "text": "A Build uses the tool it gets on the number it gets. Two Builds on one wire use the same tool zone twice, so 3 becomes 8 and then 13.",
+          "text": "A Build uses the function it gets on the number it gets. Two Builds on one wire use the same function zone twice, so 3 becomes 8 and then 13.",
           "board": {
             "statement": "(m : Nat) : Nat",
             "term": "let f := fun x => x + 5; f (f m)",
@@ -229,11 +229,11 @@
     {
       "id": "function_inputs",
       "before": "apply",
-      "title": "Tools on inputs",
+      "title": "Functions on inputs",
       "beats": [
         {
           "id": "b1",
-          "text": "An input can carry a tool too, like the wire from a tool zone. A Build uses whatever tool arrives on `g`.",
+          "text": "An input can carry a function too, like the wire from a function zone. A Build uses whatever function arrives on `g`.",
           "board": { "statement": "(g : Nat → Nat) (m : Nat) : Nat", "term": "g m", "focus": ["g"] }
         },
         {

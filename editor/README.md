@@ -44,7 +44,7 @@ A new player sees the welcome screen before anything of the campaign loads; Play
 
 See [Board presentation](../design/display.md#board) for the shapes of parts, wire approaches and layers. Drag a part by its body to move it or by its lower-right grip to resize it. Match arms cannot move independently; drag the divider to resize neighboring arms. The containing zone can grow to keep its contents inside their layers. A part that a wire makes grow into the one above moves down. A fresh board lays everything out.
 
-Drag between an outlet and a socket, or click the two ends in turn. Hover a block, zone or wire to see its actions beside it, with their keys; while they show, the keys act on that item. The Selected box lists the selection's name, type and actions. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open socket and choose a palette block to place that block on the socket's layer, wired to it. Hold Shift while placing to keep the palette block chosen. Drag a palette entry onto the board to place it where you let go. Drag an entry onto a slot of the bottom bar to give it that slot's key; drag a slot onto another to swap them, or off the bar to empty it. The bar is kept across jobs; a slot never set holds the tool with that digit. Right click on the board cancels like Escape.
+Drag between an outlet and a socket, or click the two ends in turn. Hover a block, zone or wire to see its actions beside it, with their keys; while they show, the keys act on that item. The Selected box lists the selection's name, type and actions. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open socket and choose a palette block to place that block on the socket's layer, wired to it. Hold Shift while placing to keep the palette block chosen. Drag a palette entry onto the board to place it where you let go. Drag an entry onto a slot of the bottom bar to give it that slot's key; drag a slot onto another to swap them, or off the bar to empty it. The bar is kept across jobs; a slot never set holds the function with that digit. Right click on the board cancels like Escape.
 
 | Keys | Action |
 | --- | --- |
@@ -76,7 +76,7 @@ For [dependent Match](../design/lean.md#dependent-match), see `core/terms.ts::re
 
 ## Known gaps
 
-- Campaign only: no Sandbox, file tools or multi-machine tabs. Playtest logging and feedback are off by default; see the [playtest setup](../README.md#hosting-a-playtest).
+- Campaign only: no Sandbox, file access or multi-machine tabs. Playtest logging and feedback are off by default; see the [playtest setup](../README.md#hosting-a-playtest).
 - The Lean panel shows diagnostics or a rejected program when the machine does not check. It does not generate a `sorry` draft for missing inputs.
 - A Match case input's type cannot be edited.
 - The open tier shows forced values, not how each port's type is built from them.

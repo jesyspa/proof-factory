@@ -30,7 +30,7 @@ const pending = (game: Game) => {
 };
 const root = (game: Game) => game.machine.nodes.find((n) => n.kind === 'machine')!.id;
 
-test('the palette lists loose blocks and Number, then each family, Structure and Tools', () => {
+test('the palette lists loose blocks and Number, then each family, Structure and Functions', () => {
   const sections = paletteItems(open('inductive.json', 'even_half'));
   assert.deepEqual(sections.map((s) => [s.title, !!s.family]).slice(0, 3), [['Blocks', false], ['Numbers', true], ['Even numbers', true]]);
   assert.deepEqual(sections[0].items.map((i) => i.key), ['const:double', 'number']);
@@ -225,7 +225,7 @@ test('a dropped block lines up with a wire it nearly runs straight with', () => 
   assert.ok(Math.abs(lean()) > 30, 'a farther drop stays where it is');
 });
 
-test('the λ tool shows only where the job needs a zone the board does not start with', () => {
+test('the λ entry shows only where the job needs a zone the board does not start with', () => {
   const offers = (id: string) => paletteItems(open('implication.json', id)).some((s) => s.items.some((i) => i.key === 'lambda'));
   assert.deepEqual([offers('identity'), offers('compose')], [false, true]);
 });
@@ -276,7 +276,7 @@ test('a part with no room left of the work widens the machine that way, moving n
   assert.ok(added.x + added.w <= stood.x);
 });
 
-test('a block dropped anywhere on the floor of a new tool zone is taken', () => {
+test('a block dropped anywhere on the floor of a new function zone is taken', () => {
   const game = open('draft/shift5.json', 'de_morgan');
   assert.equal(game.place({ kind: 'lambda', blueprint: true }, root(game)), undefined);
   const zone = game.scene.nodes.find((v) => v.kind === 'lambda' && !v.locked)!;
@@ -324,7 +324,7 @@ test('a block let go just over a full output stands there and the build grows do
   assert.ok(output().y > before);
 });
 
-test('a tool zone too big for the space over a block pushes the block down', () => {
+test('a function zone too big for the space over a block pushes the block down', () => {
   const game = open('draft/shift5.json', 'de_morgan');
   const arm = game.scene.nodes.find((v) => v.kind === 'arm')!.id;
   const middle = () => game.scene.byId.get(arm)!.x + game.scene.byId.get(arm)!.w / 2;

@@ -117,18 +117,18 @@
     {
       "id": "plusTwo_congr",
       "title": "Adding two preserves equality",
-      "intro": "The tool is already wired into “both sides”, so what it still needs is your proof that `a = b`.",
+      "intro": "The function is already wired into “both sides”, so what it still needs is your proof that `a = b`.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : plusTwo a = plusTwo b",
       "allows": { "constants": ["plusTwo", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
       "start": "congrArg (fun x => plusTwo x) _",
       "solution": "congrArg (fun x => plusTwo x) h",
-      "outro": "`h` says the inputs are equal, so using the same tool on them gives equal results."
+      "outro": "`h` says the inputs are equal, so using the same function on them gives equal results."
     },
     {
       "id": "succ_congr",
       "title": "Successor preserves equality",
-      "intro": "“both sides” wants a tool, but the loose “+1” block as it stands only makes a number. Press Make blueprint on it, and its open input becomes the tool’s input.",
+      "intro": "“both sides” wants a function, but the loose “+1” block as it stands only makes a number. Press Make blueprint on it, and its open input becomes the function’s input.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -137,7 +137,7 @@
       "noInfer": ["congrArg 4"],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Make blueprint turned the block into the tool itself, which doesn't run yet. That lets “both sides” use it on `a` and on `b`."
+      "outro": "Make blueprint turned the block into the function itself, which doesn't run yet. That lets “both sides” use it on `a` and on `b`."
     },
     {
       "id": "rebuild_eq",
@@ -233,14 +233,14 @@
     },
     {
       "id": "iterate",
-      "title": "Repeat a tool",
-      "intro": "Define `repeat f n x` to use the tool `f` a total of `n` times, starting from `x`.",
+      "title": "Repeat a function",
+      "intro": "Define `repeat f n x` to use the function `f` a total of `n` times, starting from `x`.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "`f` arrived on a wire and you could use it, so a job on numbers can take a tool as input, as your proof jobs did."
+      "outro": "`f` arrived on a wire and you could use it, so a job on numbers can take a function as input, as your proof jobs did."
     },
     {
       "id": "iterate_succ",

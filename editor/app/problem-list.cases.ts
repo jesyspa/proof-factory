@@ -62,7 +62,7 @@ test('a Match on a predicate explains why it has no arms', () => {
   game.load(m);
   const list = gameProblems(game);
   const error = list.entries.find((e) => e.text.startsWith('Match has no arms'));
-  assert.equal(error?.text, 'Match has no arms: “α → Prop” is a tool’s type, with no constructors to split on.');
+  assert.equal(error?.text, 'Match has no arms: “α → Prop” is a function’s type, with no constructors to split on.');
   assert.equal(error?.target?.kind, 'wire');
 });
 
@@ -89,7 +89,7 @@ test('a required wire names its type, and an input on a higher layer is offered'
   assert.deepEqual(raised.sources, [{ name: 'hp', outlet: { kind: 'port', port: hp.id }, layer: 1 }]);
 });
 
-test('an unwired λ value socket suggests the blueprint tool when the job allows it', () => {
+test('an unwired λ value socket suggests the blueprint function when the job allows it', () => {
   const game = job('implication.json', 'assume');
   const lambda = game.machine.nodes.find(n => n.kind === 'lambda' && !n.locked)!;
   assert.equal(game.blueprint(lambda.id), undefined);
@@ -255,7 +255,7 @@ test('an input with no known type goes by its name or block, and a hidden one by
   assert.equal(swapped[0], '= chain’s input `a` needs a value of type `α`');
 });
 
-test('a block on a tool socket is the only mistake reported, and an input a Match split is not offered', () => {
+test('a block on a function socket is the only mistake reported, and an input a Match split is not offered', () => {
   const shift = new Shift(readChapter('draft/shift9.json'));
   const i = shift.index.get('append_nil')!, machine = shift.machine(i);
   const both = machine.nodes.find((n) => n.kind === 'const' && n.name === 'congrArg')!;

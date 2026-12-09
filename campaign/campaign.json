@@ -26,16 +26,16 @@
         { "id": "plus_five", "title": "Add five" },
         { "id": "triple_plus_one", "title": "Triple, then add one" },
         { "id": "double_plus_one_twice", "title": "Double and add one, twice" },
-        { "id": "apply", "title": "Use a tool from an input" },
-        { "id": "twice", "title": "Use a tool twice" },
+        { "id": "apply", "title": "Use a function from an input" },
+        { "id": "twice", "title": "Use a function twice" },
         { "id": "add_four", "title": "Add four with twice" },
-        { "id": "compose", "title": "Join two tools" }
+        { "id": "compose", "title": "Join two functions" }
       ],
       "scenes": [
         { "id": "opening", "before": "plus_one" },
         { "id": "zone", "before": "triple_plus_one", "title": "Zones" },
-        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Tool zones" },
-        { "id": "function_inputs", "before": "apply", "title": "Tools on inputs" }
+        { "id": "blueprint", "before": "double_plus_one_twice", "title": "Function zones" },
+        { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" }
       ]
     },
     {
@@ -51,7 +51,7 @@
       ],
       "scenes": [
         { "id": "opening", "before": "coord_sum" },
-        { "id": "counters", "before": "run_twice", "title": "A tool in a compartment" }
+        { "id": "counters", "before": "run_twice", "title": "A function in a compartment" }
       ]
     },
     {
@@ -69,10 +69,10 @@
         { "id": "to_number", "title": "Turn a number or a flag into a number" },
         { "id": "wrap", "title": "Pack a number as a choice" },
         { "id": "mirror", "title": "Swap the sides of a choice" },
-        { "id": "add_from", "title": "Make a tool that adds m" },
+        { "id": "add_from", "title": "Make a function that adds m" },
         { "id": "feed_both", "title": "Feed one number to both steps" },
-        { "id": "uncurry", "title": "Use a two-step tool on a pair" },
-        { "id": "curry", "title": "Turn a tool on pairs into a two-step tool" },
+        { "id": "uncurry", "title": "Use a two-step function on a pair" },
+        { "id": "curry", "title": "Turn a function on pairs into a two-step function" },
         { "id": "pred", "title": "Count one back, stopping at 0" },
         { "id": "nothing", "title": "Make an item that holds no number" },
         { "id": "try_pred", "title": "Count one back, or say there is none" },
@@ -86,7 +86,7 @@
       "scenes": [
         { "id": "pairs", "before": "pack" },
         { "id": "choices", "before": "negate", "title": "One thing or another" },
-        { "id": "machine_out", "before": "add_from", "title": "A job that makes tools" },
+        { "id": "machine_out", "before": "add_from", "title": "A job that makes functions" },
         { "id": "two_inputs", "before": "feed_both", "title": "Two inputs, one at a time" },
         { "id": "counting", "before": "pred", "title": "What a number is made of" },
         { "id": "self", "before": "add", "title": "A job that runs itself" }
@@ -101,11 +101,11 @@
         { "id": "swap_numbers", "title": "Swap a number and a flag" },
         { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
         { "id": "mirror", "title": "Swap the sides of a choice of any two types" },
-        { "id": "twice", "title": "Use a tool twice, on any type" },
+        { "id": "twice", "title": "Use a function twice, on any type" },
         { "id": "twice_both", "title": "Use “twice” on a number and on a flag" },
-        { "id": "compose", "title": "Join two tools of any types" },
-        { "id": "flip", "title": "Swap the order of a tool’s inputs" },
-        { "id": "uncurry", "title": "Use a two-step tool on a pair of any types" }
+        { "id": "compose", "title": "Join two functions of any types" },
+        { "id": "flip", "title": "Swap the order of a function’s inputs" },
+        { "id": "uncurry", "title": "Use a two-step function on a pair of any types" }
       ],
       "scenes": [
         { "id": "stamps", "before": "same" },
@@ -137,7 +137,7 @@
       "levels": [
         { "id": "with_default", "title": "Supply a fallback for a missing number" },
         { "id": "safe_pred", "title": "Step back only when possible" },
-        { "id": "option_map", "title": "Use a tool on what may be there" },
+        { "id": "option_map", "title": "Use a function on what may be there" },
         { "id": "step_twice", "title": "Use a step that can fail, twice" },
         { "id": "and_then", "title": "Run a step on what may be there" },
         { "id": "three_steps", "title": "Three steps that can fail" },
@@ -174,8 +174,8 @@
         { "id": "identity", "title": "Make an if" },
         { "id": "keep", "title": "An if that ignores its input" },
         { "id": "compose", "title": "Join two ifs" },
-        { "id": "to_curried", "title": "Turn a both-tool into a two-step tool" },
-        { "id": "from_curried", "title": "Turn a two-step tool into a both-tool" },
+        { "id": "to_curried", "title": "Turn a both-function into a two-step function" },
+        { "id": "from_curried", "title": "Turn a two-step function into a both-function" },
         { "id": "flip", "title": "Swap the order of two steps" },
         { "id": "not_elim", "title": "Reach False from not p" },
         { "id": "modus_tollens", "title": "Rule out the premise" },
@@ -226,7 +226,7 @@
         { "id": "chain_two", "title": "Join two equalities" },
         { "id": "equation_chain", "title": "Join equalities that face opposite ways" },
         { "id": "congruence", "title": "Prove equal outputs" },
-        { "id": "congr_chain", "title": "Carry an equality through a tool" }
+        { "id": "congr_chain", "title": "Carry an equality through a function" }
       ],
       "scenes": [
         { "id": "claim_stamps", "before": "split" },
@@ -250,7 +250,7 @@
         { "id": "add_assoc", "title": "Regroup a sum" },
         { "id": "mul_one", "title": "Multiply by one" },
         { "id": "add_comm", "title": "Swap the two numbers in a sum" },
-        { "id": "iterate", "title": "Use a tool n times" },
+        { "id": "iterate", "title": "Use a function n times" },
         { "id": "iterate_succ", "title": "Using “+1” n times adds n" }
       ],
       "scenes": [

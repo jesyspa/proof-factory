@@ -69,7 +69,7 @@ test('an example can hand an earlier job to an input', () => {
     [['add_one, n = 3', '4']]);
 });
 
-test('a fed tool shows what it makes, inside its zone and on the output', () => {
+test('a fed function shows what it makes, inside its zone and on the output', () => {
   const statement = '(m : Nat) : Nat → Nat → Nat';
   const { machine, result } = shift.sceneBoard(0, { statement, term: 'fun a b => Nat.add a (Nat.add b m)' });
   const values = wireValues(machine, result.machines.at(-1)!, result.core,

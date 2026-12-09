@@ -1,4 +1,4 @@
-// Whether a shift file is one the tests accept: what the author tool shows
+// Whether a shift file is one the tests accept: what the campaign editor shows
 // while a job is edited and what the author server checks before it writes.
 import { paletteShapeProblems, paletteUseProblems, writingProblems } from '../campaign/lints.mjs';
 import type { Problem } from '../campaign/lints.mjs';

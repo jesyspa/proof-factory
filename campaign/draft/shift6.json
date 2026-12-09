@@ -49,7 +49,7 @@
     {
       "id": "succ_congr",
       "title": "Add one to both sides",
-      "intro": "“both sides” takes a tool. The loose “+1” block makes a number. Selecting it brings up Make blueprint, which turns it into a tool whose input is the empty socket.",
+      "intro": "“both sides” takes a function. The loose “+1” block makes a number. Selecting it brings up Make blueprint, which turns it into a function whose input is the empty socket.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -119,7 +119,7 @@
     },
     {
       "id": "iterate",
-      "title": "Use a tool n times",
+      "title": "Use a function n times",
       "kind": "def",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },

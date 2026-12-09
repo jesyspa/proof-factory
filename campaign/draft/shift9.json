@@ -74,12 +74,12 @@
       "title": "Joining an empty list on the right",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Make blueprint turns a block into a tool whose inputs are its empty sockets; a wired socket stays wired, and the tool uses what it carries every time.\n\n“both sides” takes its tool on {canvasLevel:1}, and only blocks on that layer can feed it. A block you pick and click onto an empty socket is wired to it, on the socket’s layer.",
+      "intro": "Make blueprint turns a block into a function whose inputs are its empty sockets; a wired socket stays wired, and the function uses what it carries every time.\n\n“both sides” takes its function on {canvasLevel:1}, and only blocks on that layer can feed it. A block you pick and click onto an empty socket is wired to it, on the socket’s layer.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg _ (append_nil α j)",
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons k j => congrArg (fun r => List.cons k r) (append_nil α j)",
-      "outro": "The tool puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the claim about `k :: j`."
+      "outro": "The function puts `k` in front of whatever list it gets. Used on both sides of what Self proves about `j`, it gives the claim about `k :: j`."
     },
     {
       "id": "map_map",

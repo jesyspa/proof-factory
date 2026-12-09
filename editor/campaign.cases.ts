@@ -94,7 +94,7 @@ test('a type inferred by peeling a sum carries no leftover + 0', () => {
   assert.equal(analysis.metas.show(analysis.sockets.get(self)![3].expected!).replaceAll('\u00a0', ' '), 'Even k');
 });
 
-test('a block keeps the types its output tells while a Build feeding it has no tool', () => {
+test('a block keeps the types its output tells while a Build feeding it has no function', () => {
   const shift = new Shift(readChapter('draft/shift8.json'));
   const i = shift.index.get('map')!;
   const machine = shift.machine(i);

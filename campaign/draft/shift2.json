@@ -122,16 +122,16 @@
     },
     {
       "id": "add_from",
-      "title": "Make a tool that adds m",
+      "title": "Make a function that adds m",
       "kind": "def",
-      "intro": "Wires from outside can run into a tool zone. The tool it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
+      "intro": "Wires from outside can run into a function zone. The function it hands out uses what they carry every time it is used. A dim + on a zone means its type has room for no more inputs.",
       "statement": "(m : Nat) : Nat → Nat",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "fun n => _ + n",
       "solution": "fun n => m + n",
       "values": [{ "m": "3" }],
       "toolValues": ["4"],
-      "outro": "The wire to the output shows the tool at work: “4 → 7” means it turns 4 into 7. Each number makes a different tool: 3 makes one that adds 3, and 0 makes one that changes nothing."
+      "outro": "The wire to the output shows the function at work: “4 → 7” means it turns 4 into 7. Each number makes a different function: 3 makes one that adds 3, and 0 makes one that changes nothing."
     },
     {
       "id": "feed_both",
@@ -144,7 +144,7 @@
     },
     {
       "id": "uncurry",
-      "title": "Use a two-step tool on a pair",
+      "title": "Use a two-step function on a pair",
       "kind": "def",
       "statement": "(f : Nat → Nat → Nat) (x : Nat × Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -153,16 +153,16 @@
     },
     {
       "id": "curry",
-      "title": "Turn a tool on pairs into a two-step tool",
+      "title": "Turn a function on pairs into a two-step function",
       "kind": "def",
-      "intro": "A tool zone with two inputs hands out a tool that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
+      "intro": "A function zone with two inputs hands out a function that takes them one at a time. “add pair” is the job “Add the numbers in a pair”.",
       "statement": "(f : Nat × Nat → Nat) : Nat → Nat → Nat",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["input"],
       "start": { "detached": "fun a => f (Prod.mk a _)" },
       "solution": "fun a b => f (Prod.mk a b)",
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
-      "outro": "The wire to the output reads “1, 3 → 4”: the tool takes 1, then 3, and gives 4. A tool on pairs and a two-step tool can each be built from the other, so either one can do the other's work.",
+      "outro": "The wire to the output reads “1, 3 → 4”: the function takes 1, then 3, and gives 4. A function on pairs and a two-step function can each be built from the other, so either one can do the other's work.",
       "values": [{ "f": "sum_pair" }],
       "toolValues": ["1", "3"]
     },
@@ -335,11 +335,11 @@
     {
       "id": "machine_out",
       "before": "add_from",
-      "title": "A job that makes tools",
+      "title": "A job that makes functions",
       "beats": [
         {
           "id": "b1",
-          "text": "A tool zone hands a whole tool to the output. This one adds 2 to whatever number it later gets.",
+          "text": "A function zone hands a whole function to the output. This one adds 2 to whatever number it later gets.",
           "board": { "statement": ": Nat → Nat", "term": "fun n => n + 2" }
         }
       ]
@@ -351,7 +351,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“make adder” is the job “Make a tool that adds m”. It takes 3 and hands its tool to the Build, which feeds that tool 5 and gets 8.",
+          "text": "“make adder” is the job “Make a function that adds m”. It takes 3 and hands its function to the Build, which feeds that function 5 and gets 8.",
           "board": {
             "statement": "(m n : Nat) : Nat",
             "term": "add_from m n",
@@ -361,12 +361,12 @@
         },
         {
           "id": "b3",
-          "text": "An item of type `Nat → (Nat → Nat)` is a tool that takes a number and hands back a tool. One Build with two sockets feeds it both numbers.",
+          "text": "An item of type `Nat → (Nat → Nat)` is a function that takes a number and hands back a function. One Build with two sockets feeds it both numbers.",
           "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n", "spelledOut": true }
         },
         {
           "id": "b4",
-          "text": "The type is usually written without the parentheses, as `Nat → Nat → Nat`, and means a tool that takes two numbers one at a time.",
+          "text": "The type is usually written without the parentheses, as `Nat → Nat → Nat`, and means a function that takes two numbers one at a time.",
           "board": { "statement": "(f : Nat → Nat → Nat) (m n : Nat) : Nat", "term": "f m n" }
         }
       ]

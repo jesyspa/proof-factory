@@ -1,6 +1,6 @@
 // @ts-check
 // What the tests ask of a shift beyond parsing and type-checking: writing rules
-// and palettes. The author tool refuses to save a shift that breaks one.
+// and palettes. The campaign editor refuses to save a shift that breaks one.
 import { implicitInfo } from '../core/lean.ts';
 import { boardWords } from '../core/notation.ts';
 import { leanCore } from '../core/prelude.ts';

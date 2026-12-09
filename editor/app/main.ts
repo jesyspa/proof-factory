@@ -32,7 +32,7 @@ import type { Ctx, ThemeChoice, View } from './view.ts';
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 
-// The author tool's board page puts its own job on this page's board.
+// The campaign editor's board page puts its own job on this page's board.
 interface Authoring { files: ShiftSource; start(app: { ctx: Ctx; reset(): void }): void }
 
 function main() {

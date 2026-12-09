@@ -67,13 +67,13 @@
     },
     {
       "id": "twice",
-      "title": "Use a tool twice, on any type",
+      "title": "Use a function twice, on any type",
       "intro": "`f` turns an item of type `α` into another item of type `α`, whatever `α` is.",
       "kind": "def",
       "statement": "(α : Type) (f : α → α) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "values": [{ "α": "Nat", "f": "fun k => k + 1", "x": "3" }],
-      "outro": "Your build joins the Blocks panel as “twice”. Besides a tool and an item, it takes a type on {canvasLevel:1}.",
+      "outro": "Your build joins the Blocks panel as “twice”. Besides a function and an item, it takes a type on {canvasLevel:1}.",
       "showNames": ["f", "x"],
       "solution": "f (f x)"
     },
@@ -92,8 +92,8 @@
     },
     {
       "id": "compose",
-      "title": "Join two tools of any types",
-      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a tool that turns an `α` into a `γ`.",
+      "title": "Join two functions of any types",
+      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a function that turns an `α` into a `γ`.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : β → γ) (g : α → β) : α → γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -103,8 +103,8 @@
     },
     {
       "id": "flip",
-      "title": "Swap the order of a tool’s inputs",
-      "intro": "A tool zone takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
+      "title": "Swap the order of a function’s inputs",
+      "intro": "A function zone takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) : β → α → γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -112,7 +112,7 @@
     },
     {
       "id": "uncurry",
-      "title": "Use a two-step tool on a pair of any types",
+      "title": "Use a two-step function on a pair of any types",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },

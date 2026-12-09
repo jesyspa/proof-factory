@@ -299,7 +299,7 @@ test('a zone input a few pixels off the inlet it feeds stands over it', () => {
   }
 });
 
-nightlyTest('a tool socket faces the wire that would otherwise cross another', () => {
+nightlyTest('a function socket faces the wire that would otherwise cross another', () => {
   const sides = (job: string) => {
     const i = open(job);
     game.load(game.shift.machine(i, { solution: true }));
@@ -310,7 +310,7 @@ nightlyTest('a tool socket faces the wire that would otherwise cross another', (
   assert.deepEqual(sides('double_negation'), ['right']);
 });
 
-nightlyTest('a tool from above a Match enters on the side of its arm', () => {
+nightlyTest('a function from above a Match enters on the side of its arm', () => {
   const draft = deferredGame(shiftFixtures(...readManifest().chapters));
   const sides = (c: number, i: number) => {
     draft.open(c, i, true);

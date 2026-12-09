@@ -135,7 +135,7 @@ function socketName(core: Core, machine: Machine, containers: ReadonlyMap<string
     case 'index': return `index ${s.index + 1}`;
     case 'domain': return 'from';
     case 'codomain': return 'to';
-    case 'fn': return 'tool';
+    case 'fn': return 'function';
     case 'scrutinee': return 'item';
     case 'motive': return 'result type';
     case 'result': return 'result';

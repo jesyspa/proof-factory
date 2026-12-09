@@ -127,7 +127,7 @@ test('off the reference path, the hint names what does not belong without editin
   named();
 });
 
-test('a tool zone’s hinted outline ends above the job’s output', () => {
+test('a function zone’s hinted outline ends above the job’s output', () => {
   const drafts = shiftFixtures('draft/shift5.json');
   const own = deferredGame(drafts);
   for (const id of ['forall_trans', 'not_exists']) {

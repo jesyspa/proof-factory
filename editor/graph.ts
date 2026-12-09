@@ -32,8 +32,8 @@ interface Placed { id: NodeId; zone: NodeId; locked?: boolean }
 interface Blueprintable extends Placed { blueprint?: Blueprint }
 
 // What the player calls a λ, as a title and inside a sentence.
-export const lambdaWord = (blueprint: unknown) => blueprint ? 'tool zone' : 'zone';
-export const lambdaTitle = (blueprint: unknown) => blueprint ? 'Tool zone' : 'Zone';
+export const lambdaWord = (blueprint: unknown) => blueprint ? 'function zone' : 'zone';
+export const lambdaTitle = (blueprint: unknown) => blueprint ? 'Function zone' : 'Zone';
 
 export interface MachineZone { kind: 'machine'; id: NodeId; ports: ZonePort[]; locked?: boolean }
 export interface LambdaZone extends Blueprintable { kind: 'lambda'; ports: ZonePort[] }

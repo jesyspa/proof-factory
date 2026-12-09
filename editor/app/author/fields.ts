@@ -1,4 +1,4 @@
-// The form controls shared by the author tool's screens.
+// The form controls shared by the campaign editor's screens.
 import { setCommentField } from './comments.ts';
 import { el } from './dom.ts';
 

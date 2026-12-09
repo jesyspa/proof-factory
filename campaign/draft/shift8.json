@@ -64,7 +64,7 @@
         { "α": "Nat", "β": "Nat", "f": "fun x => x + x", "xs": "List.cons 3 (List.cons 1 (List.cons 2 List.nil))" },
         { "α": "Nat", "β": "Nat", "f": "fun x => x + x", "xs": "List.nil" }
       ],
-      "outro": "The tool turns each `α` into a `β`, so what comes out is a `List β`."
+      "outro": "The function turns each `α` into a `β`, so what comes out is a `List β`."
     },
     {
       "id": "reverse",
