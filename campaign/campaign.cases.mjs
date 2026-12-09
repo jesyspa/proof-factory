@@ -292,6 +292,17 @@ test('the solution check rejects what a floor cannot express', () => {
   assert.deepEqual([arithmetic.numerals, [...arithmetic.constants].sort()], [true, ['Nat.add', 'Nat.mul']]);
 });
 
+test('the solution check reads type notation in a term as the blocks it stands for', () => {
+  const check = (solution) => {
+    const floor = floorOf('(P : Nat → Prop) : Prop', solution);
+    const { needs, errors } = requirements(floor.body, floor.docks, { arity: preludeArity });
+    return { ...needs, constants: [...needs.constants].sort(), errors };
+  };
+  assert.deepEqual(check('∃ x, ¬P x'), check('Exists (fun x => Not (P x))'));
+  assert.deepEqual(check('P 0 ∧ (P 1 ∨ P 2 = P 3)'), check('And (P 0) (Or (P 1) (Eq (P 2) (P 3)))'));
+  assert.equal(check('P 0 → P 1').pi, true);
+});
+
 test('a chapter type states its types in full and uses its own parameters', () => {
   const declare = (constructors, signature = '(α : Type) : Type') =>
     declareTypes(leanCore(), [{ name: 'Box', signature, constructors }]);

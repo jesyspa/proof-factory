@@ -521,7 +521,7 @@ export class Metas {
         if (bad.includes(true) && (meta.motive || kargs.length !== meta.params.length ||
           kargs.some((a, i) => bad[i] && a.tag !== 'var'))) { stuck = true; return; }
         const kept = meta.params.filter((_, i) => !bad[i]);
-        const fresh = this.fresh(meta.ctx.filter((v) => allowed.has(v)), k.hint, { params: kept, opaque: meta.opaque });
+        const fresh = this.fresh(meta.ctx.filter((v) => allowed.has(v)), k.hint, { params: kept, motive: meta.motive, opaque: meta.opaque });
         // Always applied, so β-reduced away; a domain that mentions k itself
         // would make k's solution cyclic, so it gives way to a placeholder.
         const domain = (v: Var): Term => {

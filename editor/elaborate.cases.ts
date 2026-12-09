@@ -10,6 +10,9 @@ import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
 import { show } from '../core/show.ts';
 import { campaignWorkspaces } from './campaign.ts';
+import { parseChapter } from '../campaign/schema.mjs';
+import { leanAccepts } from '../core/lean-batch.ts';
+import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
 const core = leanCore();
@@ -154,4 +157,16 @@ test('a chain of blocks that doubles its value stops with an error before it gro
     const e = elaborateMachine(core, { name: 'doubling', nodes, wires });
     assert.ok(e.errors.length > 0, name);
   }
+});
+
+test('a Match inside a function handed to a block learns its result type', () => {
+  const shift = new Shift(parseChapter({ id: 'T', title: 'T', intro: 'T', levels: [{
+    id: 'counterexample', title: 'counterexample', kind: 'theorem',
+    statement: '(α : Type) (P : α → Prop) (h : ¬(∀ x, P x)) (hne : ¬(∃ x, ¬P x)) : False',
+    solution: 'h (fun x => match Classical.em (P x) with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (hne (Exists.intro x hnp)))',
+    allows: { constants: ['Exists.intro', 'Classical.em'], match: true, self: false, blueprint: true, build: true, lambda: true },
+  }] }, 'T'));
+  const { verdict } = shift.check(0, shift.machine(0, { solution: true })).machines.at(-1)!;
+  assert.deepEqual(verdict.errors, []);
+  leanAccepts(verdict.lean!);
 });

@@ -228,6 +228,22 @@ export function floorOf(statement, solution) {
   return { docks: [...parseStatement(statement).parameters], body: parseSolution(solution) };
 }
 
+const connectives = { '∧': 'And', '∨': 'Or', '↔': 'Iff', '×': 'Prod', '⊕': 'Sum', '=': 'Eq' };
+
+// Notation for a type, written out as the blocks that make it, as
+// elaborate.mjs reads it.
+function desugar(term) {
+  const apply = (name, ...values) => ({ tag: 'app', fn: { tag: 'ident', name }, args: values.map((value) => ({ value })) });
+  switch (term.tag) {
+    case 'not': return apply('Not', term.arg);
+    case 'exists': return term.binders.reduceRight((body, { name, type }) =>
+      apply('Exists', { tag: 'fun', binders: [name], types: [type], body }), term.body);
+    default: return term.op === '→'
+      ? { tag: 'forall', binders: [{ name: '_', type: term.left }], body: term.right }
+      : apply(connectives[term.op], term.left, term.right);
+  }
+}
+
 // Lists the editor features a floor body needs and the constants it uses.
 // `arity(name)` gives a constant's explicit argument count, or undefined if
 // no such constant exists; `self` is the level's own name and dock count.
@@ -298,6 +314,7 @@ export function requirements(body, docks, { arity, self, zones = {}, supplied })
       case 'nomatch':
         needs.match = true;
         return walk(term.scrutinee, scope);
+      case 'not': case 'exists': case 'binop': return walk(desugar(term), scope);
       default: throw new Error(`Unknown term ${term.tag}`);
     }
   };
