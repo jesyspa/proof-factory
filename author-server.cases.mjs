@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { cp, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fixtureGit } from './test-support/git.mjs';
 import { nightlyTest } from './test-support/nightly.ts';
 import { drawRecorded } from './author-review.mjs';
 import { createAuthorServer, listenOnLoopback } from './author-server.mjs';
@@ -181,7 +181,7 @@ test('a comment is recorded and sent, and follows what it is about through edits
   const commentsDir = await mkdtemp(join(tmpdir(), 'pf-comments-'));
   t.after(() => rm(commentsDir, { recursive: true, force: true }));
   const { origin, read, put, root } = await fixture(t, { commentsDir });
-  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.org', ...args]);
+  const git = fixtureGit(root);
   git('init', '-q');
   git('commit', '-q', '--allow-empty', '-m', 'fixture');
   const post = (path, body) => fetch(`${origin}/author/api/${path}`, {

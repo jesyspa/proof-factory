@@ -1,4 +1,5 @@
 // A single test process shares the elaborator, editor modules and Lean batch.
+import './test-support/git.mjs';
 import './author-review.cases.mjs';
 import './author-server.cases.mjs';
 import './campaign/behavior.cases.mjs';
@@ -28,6 +29,7 @@ import './editor/app/scenes/draw.cases.ts';
 import './editor/app/state.cases.ts';
 import './editor/app/state.saves.cases.ts';
 import './editor/campaign.cases.ts';
+import './test-support/git.cases.mjs';
 import './editor/edit.cases.ts';
 import './editor/elaborate.cases.ts';
 import './editor/fuzz.cases.ts';
