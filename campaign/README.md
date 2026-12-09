@@ -22,7 +22,7 @@ Campaigns teach logic and programming through factory machines. They are plain J
 | `title` | The job's title. |
 | `star` | Optional. Set to `true` to mark the job with ★ beside its title in the Jobs list and job header. The mark shows only in a campaign whose `campaign.json` sets `"stars": true`. |
 | `intro` | Optional, one to three sentences shown beside the board. The first job of a campaign needs one unless its shift has an opening [scene](#scenes). See [Writing job text](#writing-job-text). |
-| `kind` | `theorem` or `def`. For each `def`, register behavioral cases by shift and job ID in `behavior.mjs`. Both editors require a passing check. |
+| `kind` | `theorem` or `def`. For each `def`, register behavioral cases by shift and job ID in `behavior.mjs`. Both editors require a passing check. A `def` whose value is a type or type operator needs no cases: they apply the job and the player's definition to library types (`Nat`, `Bool`, `Option`, `List`). A `theorem` cannot have a sort-valued type. |
 | `statement` | Lean text after the name: explicit binders, then `:` and the type. See [how statements appear on the board](../design/display.md#statements). |
 | `allows` | The editor features the job enables, listed below. |
 | `noInfer` | Optional. Inputs the job teaches, which the checker must not fill in, so the player has to wire them: `"<block> <i>"` for input `i` (from 0, implicit inputs counted) of a constant, `Self` or `Build`, e.g. `"congrArg 4"` for congrArg's function. `campaign/no-infer.mjs` parses the entries once per chapter, and loading the chapter fails on an entry that names an unknown constant or an input past the block's arity. The rules come from the job, not the saved board. |

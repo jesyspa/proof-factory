@@ -10,13 +10,7 @@
       "outro": "Type.",
       "kind": "def",
       "statement": "(α : Type) : Type",
-      "allows": {
-        "constants": [
-          "Prod"
-        ],
-        "build": true,
-        "lambda": true
-      },
+      "allows": { "constants": ["Prod"], "build": true, "lambda": true },
       "solution": "α × α"
     },
     {
@@ -26,11 +20,7 @@
       "outro": "Type.",
       "kind": "def",
       "statement": "(F G : Type → Type) : Type → Type",
-      "allows": {
-        "constants": [],
-        "build": true,
-        "lambda": true
-      },
+      "allows": { "constants": [], "build": true, "lambda": true },
       "solution": "fun α => F (G α)"
     },
     {
@@ -40,13 +30,7 @@
       "outro": "Type.",
       "kind": "def",
       "statement": "(F : Type → Type) : Type → Type",
-      "allows": {
-        "constants": [
-          "Comp"
-        ],
-        "build": true,
-        "lambda": true
-      },
+      "allows": { "constants": ["Comp"], "build": true, "lambda": true },
       "solution": "Comp F F"
     },
     {
@@ -56,13 +40,7 @@
       "outro": "Type.",
       "kind": "def",
       "statement": ": Type → Type",
-      "allows": {
-        "constants": [
-          "Twice",
-          "List"
-        ],
-        "build": true
-      },
+      "allows": { "constants": ["Twice", "List"], "build": true },
       "solution": "Twice List"
     },
     {
@@ -72,16 +50,7 @@
       "outro": "Type.",
       "kind": "def",
       "statement": ": (α β : Type) → α × β → β × α",
-      "allows": {
-        "constants": [
-          "Prod.mk",
-          "Prod.fst",
-          "Prod.snd"
-        ],
-        "build": true,
-        "lambda": true,
-        "pi": true
-      },
+      "allows": { "constants": ["Prod.mk", "Prod.fst", "Prod.snd"], "build": true, "lambda": true, "pi": true },
       "solution": "fun α β p => Prod.mk (Prod.snd p) (Prod.fst p)"
     }
   ]
