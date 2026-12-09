@@ -59,6 +59,28 @@
       "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (Nat.succ k) (congrArg (fun x => x + 2) hk)",
       "outro": "Your proof finds the half of any even number by counting the “n + 2 is even” blocks that made it even."
+    },
+    {
+      "id": "even_or_next",
+      "title": "Even or next",
+      "kind": "theorem",
+      "intro": "Every number is even, or else the number after it is. Self says which of the two holds for `k`; use its answer to say which holds for the number after `k`.",
+      "statement": "(n : Nat) : Even n ∨ Even (n + 1)",
+      "allows": { "constants": ["Even.zero", "Even.step", "Or.inl", "Or.inr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match n with\n  | Nat.zero => Or.inl Even.zero\n  | Nat.succ k => _",
+      "solution": "match n with\n  | Nat.zero => Or.inl Even.zero\n  | Nat.succ k =>\n    match even_or_next k with\n    | Or.inl a => Or.inr (Even.step _ a)\n    | Or.inr b => Or.inl b",
+      "outro": "The side that holds switches with every “+1”, so even numbers and the others take turns."
+    },
+    {
+      "id": "even_iff_double",
+      "title": "Even means double",
+      "kind": "theorem",
+      "intro": "Join your two results: a number is even exactly when it is twice some number. For the way back, take the number out of the “∃” and Match on its equality.",
+      "statement": "(n : Nat) : Even n ↔ ∃ k, 2 * k = n",
+      "allows": { "constants": ["Iff.intro", "even_double", "even_half"], "match": true, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "highlights": ["even_double", "even_half"],
+      "solution": "Iff.intro (fun h => even_half n h)\n  (fun e =>\n    match e with\n    | Exists.intro k hk =>\n      match hk with\n      | Eq.refl _ => even_double k)",
+      "outro": "The two rules for `Even` and “twice some number” describe the same numbers."
     }
   ],
   "scenes": [
@@ -67,6 +89,11 @@
       "before": "even_four",
       "title": "Proofs that a number is even",
       "beats": [
+        {
+          "id": "b0",
+          "text": "This output asks for a proof that `4` is even. The number `4` is a `Nat`, not a proof, and no block you have met makes one.",
+          "board": { "statement": ": Even 4", "term": { "detached": "4" } }
+        },
         {
           "id": "b1",
           "text": "A value of type `Even 0` is a proof that `0` is even. The “0 is even” block makes one from nothing.",

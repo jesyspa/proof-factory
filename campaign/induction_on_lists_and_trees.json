@@ -51,6 +51,38 @@
       "kind": "def",
       "statement": "(α : Type) (t : Tree α) : Tree α",
       "solution": "match t with\n  | Tree.leaf => Tree.leaf\n  | Tree.node l x r => Tree.node (mirror α r) x (mirror α l)"
+    },
+    {
+      "from": "InductionOnNumbers",
+      "id": "succ_congr",
+      "title": "Add one to both sides",
+      "kind": "theorem",
+      "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
+      "solution": "congrArg (fun x => Nat.succ x) h"
+    },
+    {
+      "from": "InductionOnNumbers",
+      "id": "zero_add",
+      "title": "Zero plus n is n",
+      "kind": "theorem",
+      "statement": "(n : Nat) : 0 + n = n",
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)"
+    },
+    {
+      "from": "InductionOnNumbers",
+      "id": "succ_add",
+      "title": "Move a “+1” out of a sum",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : Nat.succ m + n = Nat.succ (m + n)",
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (succ_add m k)"
+    },
+    {
+      "from": "InductionOnNumbers",
+      "id": "add_comm",
+      "title": "Swap the two numbers in a sum",
+      "kind": "theorem",
+      "statement": "(m n : Nat) : m + n = n + m",
+      "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (succ_congr _ _ (add_comm m k)) (Eq.symm (succ_add k m))"
     }
   ],
   "levels": [
@@ -77,18 +109,6 @@
       "noInfer": ["congrArg 4", "List.cons 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons h r) (append_nil α t)",
       "outro": "The function puts `h` in front of whatever list it gets. Used on both sides of what Self proves about `t`, it gives the proposition about `h :: t`."
-    },
-    {
-      "id": "map_map",
-      "title": "Two passes, one pass",
-      "intro": "In the “cons” case, both sides start with the same new value, `g (f h)`, so the function for “congrArg” puts that value in front. Make it with two Builds on {canvasLevel:1}.",
-      "kind": "theorem",
-      "statement": "(α β γ : Type) (f : α → β) (g : β → γ) (xs : List α) : map β γ g (map α β f xs) = map α γ (fun x => g (f x)) xs",
-      "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "map"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (map_map α β γ f g t)",
-      "noInfer": ["congrArg 4", "List.cons 1"],
-      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => List.cons (g (f h)) r) (map_map α β γ f g t)",
-      "outro": "Changing every value with `f` and then every value with `g` gives the same list as one pass that does both to each value."
     },
     {
       "id": "reverse_append_singleton",
@@ -127,23 +147,72 @@
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
       "outro": "Each subtree gets its own proof from Self, and each “congrArg” block uses one of them inside the branch.",
       "leanNote": "This is induction on trees, with one induction hypothesis for every subtree."
+    },
+    {
+      "id": "length_reverse",
+      "title": "Reversed length",
+      "kind": "theorem",
+      "intro": "Prove that reversing a list keeps its length. In the “cons” case, your first level gives the length of the joined list as `1` plus the length of the reversed `t`; swap that sum, then use what Self proves about `t`.",
+      "statement": "(α : Type) (xs : List α) : length α (reverse α xs) = length α xs",
+      "allows": { "constants": ["List.nil", "List.cons", "Nat.succ", "Nat.add", "Eq.refl", "Eq.trans", "length", "append", "reverse", "length_append", "succ_congr", "add_comm"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
+      "highlights": ["length_append"],
+      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ _",
+      "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (length_append α (reverse α t) (List.cons h List.nil))\n      (Eq.trans (add_comm _ _) (succ_congr _ _ (length_reverse α t)))",
+      "outro": "Reversing moves every value and loses none. The proof joins what you showed about lists with what you showed about sums."
     }
   ],
   "scenes": [
     {
       "id": "lists",
-      "before": "mirror_mirror",
+      "before": "length_append",
       "title": "Lists of any length",
       "beats": [
         {
           "id": "b1",
-          "text": "Reversed twice, these three numbers are back in order. Your proof says the same of every list, whatever its values and however many there are.",
+          "text": "Join these two lists and count: three values. Running the blocks checks one pair of lists at a time.",
           "board": {
-            "statement": "(α : Type) (xs : List α) : List α",
-            "term": "reverse α (reverse α xs)",
-            "values": { "α": "Nat", "xs": "List.cons 1 (List.cons 2 (List.cons 3 List.nil))" },
+            "statement": "(α : Type) (xs ys : List α) : Nat",
+            "term": "length α (append α xs ys)",
+            "values": { "α": "Nat", "xs": "List.cons 1 (List.cons 2 List.nil)", "ys": "List.cons 3 List.nil" },
             "play": "run"
           }
+        },
+        {
+          "id": "b2",
+          "text": "With unknown lists nothing can run, because no wire carries a value. Running can’t tell you how long every joined list is.",
+          "board": { "statement": "(α : Type) (xs ys : List α) : Nat", "term": "length α (append α xs ys)" }
+        },
+        {
+          "id": "b3",
+          "text": "A Match on `xs` has a case for each kind of list: empty, or a value `h` in front of a list `t`. A proof for both cases covers every list.",
+          "board": {
+            "statement": "(α : Type) (xs ys : List α) : Nat",
+            "term": "match xs with | List.nil => _ | List.cons h t => _"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stuck",
+      "before": "reverse_append_singleton",
+      "title": "Where reversing sticks",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Reversing `7 :: t` twice should give it back. The first “reverse” reverses `t`, then joins `[7]` on the end.",
+          "board": { "statement": "(t : List Nat) : List Nat", "term": "reverse Nat (reverse Nat (List.cons 7 t))" }
+        },
+        {
+          "id": "b2",
+          "text": "The second “reverse” now gets a joined list. It can’t go on, because the front of that list depends on the unknown `t`.",
+          "board": {
+            "statement": "(t : List Nat) : List Nat",
+            "term": "reverse Nat (append Nat (reverse Nat t) (List.cons 7 List.nil))"
+          }
+        },
+        {
+          "id": "b3",
+          "text": "You need to know that reversing a list with a value joined on at its end puts that value in front. Prove that first."
         }
       ]
     }

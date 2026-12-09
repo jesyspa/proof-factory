@@ -21,8 +21,6 @@ const CROWDED: Record<string, number> = {
   'PredicateLogic/match_exists_build reference': 3,
   'Equality/substitute_back reference': 2,
   'Equality/congr_chain fresh': 1,
-  'InductionOnListsAndTrees/map_map fresh': 1,
-  'InductionOnListsAndTrees/map_map reference': 2,
   'Polymorphism/swap_numbers fresh': 4,
   'Polymorphism/twice_both reference': 1,
   'PredicateLogic/generalize fresh': 1,
@@ -47,11 +45,11 @@ const CROWDED: Record<string, number> = {
   'InductionOnNumbers/iterate_succ reference': 1,
   'InductivePredicates/even_add reference': 1,
   'IndexedData/first_item fresh': 1,
-  'IndexedData/rest_items fresh': 2,
   'IndexedData/copies fresh': 1,
   'IndexedData/count fresh': 1,
   'IndexedData/count_is_index fresh': 1,
   'IndexedData/join fresh': 2,
+  'IndexedData/flatten fresh': 1,
 };
 
 nightlyTest('wires on campaign openings and reference solutions do not jog', () => {

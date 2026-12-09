@@ -2,7 +2,7 @@
   "id": "IndexedData",
   "title": "Indexed data",
   "intro": "A list’s type doesn’t say how long it is. The type of a row does: a `Vec α 3` holds three values of type `α`, and no other length fits it.",
-  "needs": ["ListsAndTrees", "InductionOnNumbers", "InductivePredicates"],
+  "needs": ["ListsAndTrees", "InductionOnNumbers"],
   "types": [
     {
       "name": "Vec",
@@ -48,17 +48,6 @@
       "outro": "A row of length `n + 1` always has a value in front, so the Match has no case for an empty row."
     },
     {
-      "id": "rest_items",
-      "title": "All but the first value",
-      "intro": "Send out the row without its first value. The output’s type, `Vec α n`, asks for one value fewer than the row on the input holds.",
-      "kind": "def",
-      "statement": "(α : Type) (n : Nat) (v : Vec α (n + 1)) : Vec α n",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match v with\n  | Vec.cons k x xs => _",
-      "solution": "match v with\n  | Vec.cons k x xs => xs",
-      "outro": "Taking one value off the front takes one off the length in the type as well."
-    },
-    {
       "id": "copies",
       "title": "Copies of one value",
       "intro": "Make a row with as many copies of the value as the number says. The output’s type is `Vec α n`, so no other length fits.",
@@ -95,17 +84,6 @@
       "outro": "Counting a row gives the number in its type, whichever row it is."
     },
     {
-      "id": "map_all",
-      "title": "Change every value",
-      "intro": "Use the function on every value of the row, as “map” did on a list.",
-      "kind": "def",
-      "statement": "(α β : Type) (f : α → β) (n : Nat) (v : Vec α n) : Vec β n",
-      "allows": { "constants": ["Vec.nil", "Vec.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
-      "start": "match v with\n  | Vec.nil => _\n  | Vec.cons k x xs => Vec.cons k _ _",
-      "solution": "match v with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x xs => Vec.cons k (f x) (map_all α β f k xs)",
-      "outro": "The result has type `Vec β n`, so it has as many values as the row it came from."
-    },
-    {
       "id": "join",
       "title": "Join two rows",
       "intro": "Join the rows, with the values of `xs` in front. The output asks for `n + m` values: `ys` brings `n` and `xs` brings `m`.",
@@ -128,6 +106,30 @@
       "start": "match xs with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x t => match ys with\n    | Vec.cons j y u => _",
       "solution": "match xs with\n  | Vec.nil => Vec.nil\n  | Vec.cons k x t =>\n    match ys with\n    | Vec.cons j y u => Vec.cons k (Prod.mk x y) (pair_up α β k t u)",
       "outro": "Both rows have length `n`, so each has a value wherever the other does, and the Match on `ys` needs no empty case."
+    },
+    {
+      "id": "unpair",
+      "title": "Unpair a row",
+      "kind": "def",
+      "intro": "Split a row of pairs into two rows, one of first values and one of second values. Self splits the rest of the row, and a Match takes its two rows apart.",
+      "statement": "(α β : Type) (n : Nat) (v : Vec (α × β) n) : Vec α n × Vec β n",
+      "allows": { "constants": ["Vec.nil", "Vec.cons", "Prod.mk"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match v with\n  | Vec.nil => Prod.mk Vec.nil Vec.nil\n  | Vec.cons k p t => _",
+      "solution": "match v with\n  | Vec.nil => Prod.mk Vec.nil Vec.nil\n  | Vec.cons k p t =>\n    match p with\n    | Prod.mk a b =>\n      match unpair α β k t with\n      | Prod.mk xs ys => Prod.mk (Vec.cons k a xs) (Vec.cons k b ys)",
+      "outro": "Both rows come out as long as the row of pairs, so they can be paired up again."
+    },
+    {
+      "id": "flatten",
+      "title": "Flatten rows",
+      "kind": "def",
+      "intro": "`v` is a row of `n` rows, each with `m` values: put all the values in one row. With `k + 1` rows there are `m * k + m` values, which is what joining one row to the other `k` gives.",
+      "statement": "(α : Type) (m n : Nat) (v : Vec (Vec α m) n) : Vec α (m * n)",
+      "showNames": ["v"],
+      "allows": { "constants": ["Vec.nil", "Nat.mul", "join"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["join"],
+      "start": "match v with\n  | Vec.nil => Vec.nil\n  | Vec.cons k row rest => _",
+      "solution": "match v with\n  | Vec.nil => Vec.nil\n  | Vec.cons k row rest => join α m (m * k) row (flatten α m k rest)",
+      "outro": "The type counts the values for you: `n` rows of `m` make `m * n`."
     }
   ],
   "scenes": [
@@ -137,8 +139,16 @@
       "title": "Rows with a length",
       "beats": [
         {
+          "id": "b0",
+          "text": "Try to send out the first value of a list. The “cons” case has one, `h`, but the “empty” case has nothing to send.",
+          "board": {
+            "statement": "(α : Type) (xs : List α) : α",
+            "term": "match xs with | List.nil => _ | List.cons h t => h"
+          }
+        },
+        {
           "id": "b1",
-          "text": "A `List α` can be any length, so a function can’t count on it having a first value. A row, `Vec α n`, has its length `n` written in its type.",
+          "text": "A row, `Vec α n`, has its length `n` written in its type, so a type can say that a row isn’t empty.",
           "board": { "statement": "(α : Type) : Vec α 0", "term": "Vec.nil" }
         },
         {

@@ -22,12 +22,12 @@ const vecs = {
   no_items: 'Return the row with no values.',
   one_item: 'Return the row whose only value is the one given.',
   first_item: 'Return the first value of the row.',
-  rest_items: 'Return the row without its first value.',
   copies: 'Return a row holding the value the given number of times.',
   count: 'Count the values in the row.',
-  map_all: 'Use the function on each value of the row, in the same order.',
   join: 'Return the values of xs followed by the values of ys.',
   pair_up: 'Pair the values of xs and ys, position by position.',
+  unpair: 'Return the row of first values and the row of second values.',
+  flatten: 'Return the values of every row in v, one row after another.',
 };
 const optionMap = 'Use f on the value inside the option, leaving an empty option empty.';
 const optionBind = 'Return f applied to the value inside the option, or none if it is empty.';

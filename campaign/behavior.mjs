@@ -128,14 +128,15 @@ const vecs = {
   no_items: examples([[nat], [bool]]),
   one_item: examples([[nat, three], [bool, yes]]),
   first_item: examples([[nat, two, vec(nat, one, zero, three)], [bool, zero, vec(bool, yes)]]),
-  rest_items: examples([[nat, two, vec(nat, one, zero, three)], [bool, zero, vec(bool, yes)]]),
   copies: examples([[nat, three, zero], [nat, three, two], [bool, yes, three]]),
   count: examples([[nat, zero, vec(nat)], [nat, two, vec(nat, three, one)], [bool, three, vec(bool, yes, no, no)]]),
-  map_all: examples([[nat, nat, inc, zero, vec(nat)], [nat, nat, twice, two, vec(nat, one, two)],
-    [nat, bool, isZero, three, vec(nat, zero, one, zero)]]),
   join: examples([[nat, zero, zero, vec(nat), vec(nat)], [nat, one, zero, vec(nat, one), vec(nat)],
     [nat, zero, two, vec(nat), vec(nat, one, two)], [nat, two, one, vec(nat, one, two), vec(nat, three)]]),
   pair_up: examples([[nat, bool, zero, vec(nat), vec(bool)], [nat, bool, two, vec(nat, one, two), vec(bool, yes, no)]]),
+  unpair: examples([[nat, bool, zero, vec(pairType(nat, bool))],
+    [nat, bool, two, vec(pairType(nat, bool), pair(nat, bool, one, yes), pair(nat, bool, two, no))]]),
+  flatten: examples([[nat, two, zero, vec(call('Vec', nat, two))], [nat, zero, two, vec(call('Vec', nat, zero), vec(nat), vec(nat))],
+    [nat, two, two, vec(call('Vec', nat, two), vec(nat, one, two), vec(nat, three, four))]]),
 };
 
 const optionMaps = [

@@ -42,7 +42,7 @@ const librarySource = (chapter) => (chapter.library ?? []).map(leanDeclaration);
 
 // Lean needs the scrutinee's index as a discriminant for these, which a solution cannot write.
 // The export test below covers them.
-const exportOnly = new Map([['IndexedData', new Set(['first_item', 'rest_items', 'pair_up'])]]);
+const exportOnly = new Map([['IndexedData', new Set(['first_item', 'pair_up'])]]);
 
 function leanSource(chapter) {
   const skipped = exportOnly.get(chapter.id);

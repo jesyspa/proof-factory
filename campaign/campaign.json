@@ -394,13 +394,14 @@
       "levels": [
         { "id": "length_append", "title": "The length of a joined list" },
         { "id": "append_nil", "title": "Joining an empty list on the right" },
-        { "id": "map_map", "title": "Two passes, one pass" },
         { "id": "reverse_append_singleton", "title": "The last value comes out first" },
         { "id": "reverse_reverse", "title": "Reversing twice restores the list" },
-        { "id": "mirror_mirror", "title": "Mirror twice" }
+        { "id": "mirror_mirror", "title": "Mirror twice" },
+        { "id": "length_reverse", "title": "Reversed length" }
       ],
       "scenes": [
-        { "id": "lists", "before": "mirror_mirror", "title": "Lists of any length" }
+        { "id": "lists", "before": "length_append", "title": "Lists of any length" },
+        { "id": "stuck", "before": "reverse_append_singleton", "title": "Where reversing sticks" }
       ]
     },
     {
@@ -415,7 +416,9 @@
         { "id": "even_four", "title": "Four is even" },
         { "id": "even_double", "title": "Doubles are even" },
         { "id": "even_add", "title": "Add two even numbers" },
-        { "id": "even_half", "title": "Evens are doubles" }
+        { "id": "even_half", "title": "Evens are doubles" },
+        { "id": "even_or_next", "title": "Even or next" },
+        { "id": "even_iff_double", "title": "Even means double" }
       ],
       "scenes": [
         { "id": "even", "before": "even_four", "title": "Proofs that a number is even" },
@@ -427,20 +430,19 @@
       "title": "Indexed data",
       "needs": [
         "ListsAndTrees",
-        "InductionOnNumbers",
-        "InductivePredicates"
+        "InductionOnNumbers"
       ],
       "levels": [
         { "id": "no_items", "title": "A row with no values" },
         { "id": "one_item", "title": "A row with one value" },
         { "id": "first_item", "title": "The first value" },
-        { "id": "rest_items", "title": "All but the first value" },
         { "id": "copies", "title": "Copies of one value" },
         { "id": "count", "title": "Count the values" },
         { "id": "count_is_index", "title": "The count is the length in the type" },
-        { "id": "map_all", "title": "Change every value" },
         { "id": "join", "title": "Join two rows" },
-        { "id": "pair_up", "title": "Pair up two rows" }
+        { "id": "pair_up", "title": "Pair up two rows" },
+        { "id": "unpair", "title": "Unpair a row" },
+        { "id": "flatten", "title": "Flatten rows" }
       ],
       "scenes": [
         { "id": "vec", "before": "no_items", "title": "Rows with a length" }
