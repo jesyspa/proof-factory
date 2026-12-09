@@ -190,6 +190,15 @@ const stamps = {
   swap: examples([[nat, bool, pair(nat, bool, two, yes)], [nat, nat, pair(nat, nat, zero, three)]]),
   swap_numbers: examples([[pair(nat, bool, two, yes)], [pair(nat, bool, zero, no)]]),
   swap_back: examples([[nat, bool, pair(bool, nat, yes, two)], [nat, nat, pair(nat, nat, zero, three)]]),
+  mirror: examples(sumsIn.map((x) => [nat, bool, x])),
+  twice: examples([[nat, inc, three], [nat, twice, three], [bool, flip, no]]),
+  twice_both: examples([[inc, flip, three, no], [twice, flip, one, yes]]),
+  compose: [
+    ...examples([[nat, nat, nat, inc, twice], [nat, nat, nat, twice, inc]], (value) => app(value, three)),
+    ...examples([[nat, nat, bool, flip, isZero]], (value) => app(value, zero)),
+  ],
+  flip: examples([[nat, nat, nat, combine]], (value) => app(value, one, three)),
+  uncurry: examples([[nat, nat, nat, combine, pair(nat, nat, one, three)], [nat, nat, nat, combine, pair(nat, nat, four, zero)]]),
 };
 
 /** @type {Record<string, Record<string, Case[]>>} */

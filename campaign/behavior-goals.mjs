@@ -49,6 +49,12 @@ const goals = {
     swap: 'Swap the two parts of the pair.',
     swap_numbers: 'Swap the number and the flag in the pair.',
     swap_back: 'Swap the two parts of the pair.',
+    mirror: 'Move an item on the left side to the right side, and one on the right to the left.',
+    twice: 'Use f on x, then use it on the result.',
+    twice_both: 'Pair f used twice on n with g used twice on b.',
+    compose: 'Return the tool that uses g, then f.',
+    flip: 'Return the tool that takes its two inputs in the other order and hands them to the tool it was given.',
+    uncurry: 'Use the tool on the two parts of the pair, one at a time.',
   },
   Machines: {
     plus_one: 'Return the number plus one.',

@@ -55,6 +55,71 @@
       "outro": "The type wires say what each block is handed, and the board checks them against the items that arrive. Here the wires come from the inputs `γ` and `δ`, so your build works whatever types they bring."
     },
     {
+      "id": "mirror",
+      "title": "Swap the sides of a choice of any two types",
+      "intro": "On {canvasLevel:1} a `Sum` block makes `α ⊕ β` from two types, as `Prod` makes `α × β`.",
+      "kind": "def",
+      "statement": "(α β : Type) (x : α ⊕ β) : β ⊕ α",
+      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl b",
+      "values": [{ "α": "Nat", "β": "Bool", "x": "Sum.inl 3" }, { "α": "Nat", "β": "Bool", "x": "Sum.inr Bool.true" }],
+      "outro": "As with pairs, the build never looks inside the items it moves, so it works for any two types."
+    },
+    {
+      "id": "twice",
+      "title": "Use a tool twice, on any type",
+      "intro": "`f` turns an item of type `α` into another item of type `α`, whatever `α` is.",
+      "kind": "def",
+      "statement": "(α : Type) (f : α → α) (x : α) : α",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "values": [{ "α": "Nat", "f": "fun k => k + 1", "x": "3" }],
+      "outro": "Your build joins the Blocks panel as “twice”. Besides a tool and an item, it takes a type on {canvasLevel:1}.",
+      "showNames": ["f", "x"],
+      "solution": "f (f x)"
+    },
+    {
+      "id": "twice_both",
+      "title": "Use “twice” on a number and on a flag",
+      "intro": "The type wired to a “twice” block on {canvasLevel:1} says what it works on, so one can work on numbers and another on flags.",
+      "kind": "def",
+      "statement": "(f : Nat → Nat) (g : Bool → Bool) (n : Nat) (b : Bool) : Nat × Bool",
+      "allows": { "constants": ["twice", "Prod.mk", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["twice 0"],
+      "values": [{ "f": "fun k => k + 1", "g": "fun c => c", "n": "3", "b": "Bool.true" }],
+      "outro": "“twice” was built once, without knowing any type, and here it works on two.",
+      "showNames": ["f", "g", "n", "b"],
+      "solution": "Prod.mk (twice Nat f n) (twice Bool g b)"
+    },
+    {
+      "id": "compose",
+      "title": "Join two tools of any types",
+      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a tool that turns an `α` into a `γ`.",
+      "kind": "def",
+      "statement": "(α β γ : Type) (f : β → γ) (g : α → β) : α → γ",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "outro": "The types decide the order: only `g` takes an `α`, and only `f` makes a `γ`.",
+      "showNames": ["f", "g"],
+      "solution": "fun x => f (g x)"
+    },
+    {
+      "id": "flip",
+      "title": "Swap the order of a tool’s inputs",
+      "intro": "A tool zone takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
+      "kind": "def",
+      "statement": "(α β γ : Type) (f : α → β → γ) : β → α → γ",
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun b a => f a b"
+    },
+    {
+      "id": "uncurry",
+      "title": "Use a two-step tool on a pair of any types",
+      "kind": "def",
+      "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a b => f a b",
+      "values": [{ "α": "Nat", "β": "Nat", "γ": "Nat", "f": "fun a b => a + b", "x": "Prod.mk 1 3" }]
+    },
+    {
       "id": "split",
       "title": "Choose the claim to split on",
       "kind": "theorem",
