@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter } from '../../../campaign/read.mjs';
+import { readChapter, readChapters } from '../../../campaign/read.mjs';
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
+import { bubbleRoom } from './bubble.ts';
 import { drawBoard, stageBoard } from './draw.ts';
 
 test('fixture boards draw without a browser, and focus only adds classes', () => {
@@ -111,4 +112,41 @@ test('only a board that shows every layer draws the blocks above the floor, at f
   const blocks = (markup: string) => markup.match(/data-node=/g)?.length ?? 0;
   assert.ok(blocks(draw()) < blocks(draw(true)));
   assert.doesNotMatch(draw(true), /class="context"/);
+});
+
+test('a bubble points at each named port from outside it, and the board stays put', () => {
+  const shift = new Shift(readChapter('fixtures/scenes.json'));
+  const board = { statement: '(p q : Prop) (hp : p) (h : p → q) : q', term: 'h hp', play: 'run' as const };
+  const bubble = { text: 'Ports', ports: ['hp', 'h', 'output'] };
+  const room = bubbleRoom([{ id: 'a', text: '', board, bubble }]);
+  const said = drawBoard(shift, 0, board, PALETTES.light, { bubble, room });
+  const quiet = drawBoard(shift, 0, board, PALETTES.light, { room });
+  assert.equal(quiet.bubble, '');
+  assert.equal(said.viewBox, quiet.viewBox);
+  assert.equal(said.markup, quiet.markup);
+
+  const [vx, vy, vw, vh] = said.viewBox.split(' ').map(Number);
+  const tips = new Map([...said.bubble.matchAll(/data-points="([^"]*)">.*?<\/?path [^>]*\/><path d="M([\d.-]+) ([\d.-]+)/g)]
+    .map(([, name, x, y]) => [name, [+x, +y]]));
+  assert.deepEqual([...tips.keys()], bubble.ports);
+  // Each tip ends beside the drawn element of that name.
+  for (const [name, [x, y]] of tips) {
+    const [key] = [...said.names].find(([key, called]) => called === name && /^(outlet|socket):/.test(key))!;
+    const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    const element = said.markup.slice(said.markup.indexOf(`data-${kind}="${id}"`));
+    const xs = points(element.match(/<path[^>]* d="([^"]*)"/)![1]);
+    assert.ok(x >= Math.min(...xs.map((p) => p[0])) && x <= Math.max(...xs.map((p) => p[0])), name);
+    assert.ok(Math.min(...xs.map((p) => Math.abs(p[1] - y))) < 4, name);
+  }
+  const [bx, by, bw, bh] = said.bubble.match(/<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/)!.slice(1).map(Number);
+  assert.ok(bx >= vx && by >= vy && bx + bw <= vx + vw && by + bh <= vy + vh);
+});
+
+test('every campaign bubble finds its ports on its board', () => {
+  for (const chapter of [...readChapters(), readChapter('fixtures/scenes.json')]) {
+    const shift = new Shift(chapter);
+    for (const scene of chapter.scenes ?? []) for (const beats of [scene.beats, scene.short ?? []]) beats.forEach(({ bubble }, i) => {
+      if (bubble) assert.ok(drawBoard(shift, shift.anchor(scene.before), stageBoard(beats, i)!, PALETTES.light, { bubble }).bubble);
+    });
+  }
 });

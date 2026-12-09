@@ -100,8 +100,10 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   }
   for (const scene of chapter.scenes ?? []) {
     named({ scene: scene.id, field: 'title' }, scene.title);
-    scene.beats.forEach((beat, i) => plain({ scene: scene.id, beat: i, field: 'text' }, beat.text));
-    scene.short?.forEach((beat, i) => plain({ scene: scene.id, beat: scene.beats.length + i, field: 'text' }, beat.text));
+    [...scene.beats, ...scene.short ?? []].forEach((beat, i) => {
+      plain({ scene: scene.id, beat: i, field: 'text' }, beat.text);
+      if (beat.bubble) plain({ scene: scene.id, beat: i, field: 'bubble' }, beat.bubble.text);
+    });
   }
   return found;
 }

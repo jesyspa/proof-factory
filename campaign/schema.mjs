@@ -6,6 +6,7 @@
 // editor's board.
 import { CONTAINER_KINDS } from './container-implementations.mjs';
 import { parseNoInferEntry } from './no-infer.mjs';
+import { parseStatement } from './solution.mjs';
 
 /** @typedef {import('./container-implementations.mjs').ContainerKind} ContainerKind */
 /** @typedef {import('./container-implementations.mjs').ZoneConfigurations} ZoneConfigurations */
@@ -48,7 +49,9 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
  *   focus?: string[], play?: (typeof animations)[number], spelledOut?: boolean, values?: Record<string, string>, upper?: boolean,
  * }} SceneBoard
  * A beat's id is unique in its scene and stays when beats move: comments name it.
- * @typedef {{ id: string, text: string, board?: SceneBoard }} Beat
+ * A bubble points at ports of the board on the stage: inputs by name, and `output`.
+ * @typedef {{ text: string, ports: string[] }} Bubble
+ * @typedef {{ id: string, text: string, board?: SceneBoard, bubble?: Bubble }} Beat
  * A full-screen sequence shown before the job `before`, or after the last job
  * when `before` is `end`. Scenes in any shift with the same `introduces` key
  * introduce one thing: the first of them the player plays shows `beats`, and
@@ -342,13 +345,45 @@ function parseSceneBoard(value, at) {
   };
 }
 
+const bubbleLength = 48;
+
+/** @param {unknown} value @param {string} at @returns {Bubble} */
+function parseBubble(value, at) {
+  const { text: caption, ports, ...rest } = object(value, at);
+  for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown bubble field');
+  const words = text(caption, `${at}.text`);
+  if (!words.trim() || words.length > bubbleLength || words.includes('`')) invalid(`${at}.text`, `expected 1 to ${bubbleLength} characters of plain text`);
+  const names = list(ports, `${at}.ports`, text);
+  if (!names.length) invalid(`${at}.ports`, 'expected at least one port');
+  if (new Set(names).size < names.length) invalid(`${at}.ports`, 'a port appears twice');
+  return { text: words, ports: names };
+}
+
+// A bubble names ports of its beat's board, or of the one the beat keeps.
+/** @param {Beat[]} beats @param {string} at */
+function checkBubbles(beats, at) {
+  beats.forEach(({ bubble }, i) => {
+    if (!bubble) return;
+    const board = beats.slice(0, i + 1).findLast((beat) => beat.board)?.board;
+    if (!board) invalid(`${at}[${i}].bubble`, 'there is no board to point at');
+    const inputs = parseStatement(board.statement).parameters;
+    bubble.ports.forEach((name, n) => {
+      if (name !== 'output' && !inputs.includes(name)) invalid(`${at}[${i}].bubble.ports[${n}]`, `the board has no input ${name}`);
+    });
+  });
+}
+
 /** @param {unknown} value @param {string} at @returns {Beat} */
 function parseBeat(value, at) {
-  const { id, text: caption, board, ...rest } = object(value, at);
+  const { id, text: caption, board, bubble, ...rest } = object(value, at);
   for (const k of Object.keys(rest)) invalid(`${at}.${k}`, 'unknown beat field');
   const prose = text(caption, `${at}.text`);
   if (prose.includes('```')) invalid(`${at}.text`, 'a caption has no code blocks');
-  return { id: text(id, `${at}.id`), text: prose, ...(board === undefined ? {} : { board: parseSceneBoard(board, `${at}.board`) }) };
+  return {
+    id: text(id, `${at}.id`), text: prose,
+    ...(board === undefined ? {} : { board: parseSceneBoard(board, `${at}.board`) }),
+    ...(bubble === undefined ? {} : { bubble: parseBubble(bubble, `${at}.bubble`) }),
+  };
 }
 
 /** @param {unknown} value @param {string} at @param {Level[]} jobs @returns {Scene[]} */
@@ -377,6 +412,8 @@ function parseScenes(value, at, jobs) {
     if (twin >= 0) invalid(`${at}.${twin < frames.length ? `beats[${twin}]` : `short[${twin - frames.length}]`}.id`, `duplicate beat ${every[twin].id}`);
     if (card && frames[0].board) invalid(`${at}.beats[0].board`, 'a title card has no board');
     if (card && brief?.[0].board) invalid(`${at}.short[0].board`, 'a title card has no board');
+    checkBubbles(frames, `${at}.beats`);
+    if (brief) checkBubbles(brief, `${at}.short`);
     return {
       id: name, before: anchor,
       ...(title === undefined ? {} : { title: text(title, `${at}.title`) }),

@@ -6,6 +6,7 @@ import type { Beat, Chapter, Scene, SceneBoard } from '../../../campaign/schema.
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
+import { bubbleRoom } from '../scenes/bubble.ts';
 import { drawBoard, stageBoard } from '../scenes/draw.ts';
 import type { BoardDrawing } from '../scenes/draw.ts';
 import { edit, field, input, toggle, words } from './fields.ts';
@@ -47,13 +48,13 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
     return beats().map((_, i) => {
       const board = stageBoard(beats(), i, scene.card);
       if (!board) return null;
-      try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES[scheme()]); } catch (error) { return error as Error; }
+      try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES[scheme()], { bubble: beats()[i].bubble, room: bubbleRoom(beats()) }); } catch (error) { return error as Error; }
     });
   }
 
   // Each drawing clips by id, so each copy on the page needs its own.
   const svg = (drawing: BoardDrawing, id: string) =>
-    `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup.replaceAll('scene-frame', id)}</svg>`;
+    `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup.replaceAll('scene-frame', id)}${drawing.bubble}</svg>`;
 
   function paint() {
     const drawn = drawings();

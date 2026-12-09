@@ -4,6 +4,7 @@ import type { Shift } from '../../level.ts';
 import { esc } from '../canvas/render.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
+import { bubbleRoom } from './bubble.ts';
 import { drawBoard, stageBoard } from './draw.ts';
 
 export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
@@ -19,7 +20,7 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
 
   function show() {
     const { shift, number, scene, beat, last } = playing!;
-    const { text } = scene.beats[beat];
+    const { text, bubble } = scene.beats[beat];
     const board = stageBoard(scene.beats, beat, scene.card), card = scene.card && beat === 0;
     // With nothing for the stage, the text takes it.
     dialog.classList.toggle('boardless', !board && !card);
@@ -28,8 +29,8 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
     stage.classList.toggle('titled', !!card);
     stage.innerHTML = card ? `<div class="scene-card"><p>Topic</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
     if (board) {
-      const { viewBox, markup, animation } = drawBoard(shift, shift.anchor(scene.before), board, palette());
-      stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${markup}${animation}</svg>`);
+      const drawing = drawBoard(shift, shift.anchor(scene.before), board, palette(), { bubble, room: bubbleRoom(scene.beats) });
+      stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup}${drawing.animation}${drawing.bubble}</svg>`);
     }
     caption.innerHTML = prose(text);
     dots.innerHTML = scene.beats.map((_, i) => `<i${i === beat ? ' class="current"' : ''}></i>`).join('');

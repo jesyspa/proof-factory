@@ -189,6 +189,10 @@ test('a broken scene fails at the field that broke it', () => {
     fails((s) => { s[1].beats[1].board = board; }, /beats\[1\]\.board\.term: shows part of the solution of ready_made_function/);
   }
   fails((s) => { s[1].beats[0].board.focus = ['h', 'hz']; }, /beats\[0\]\.board\.focus\[1\]: the board has no hz/);
+  const bubble = (ports) => ({ text: 'Ports', ports });
+  fails((s) => { s[1].beats[0].bubble = bubble(['h', 'hz']); }, /beats\[0\]\.bubble\.ports\[1\]/);
+  fails((s) => { s[1].beats[0].bubble = bubble([]); }, /beats\[0\]\.bubble\.ports/);
+  fails((s) => { s[0].beats[0].bubble = bubble(['output']); }, /beats\[0\]\.bubble/);
 });
 
 test('a scene with a short version names what it introduces, and the version reads', () => {

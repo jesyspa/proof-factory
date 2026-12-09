@@ -147,11 +147,15 @@ A shift's `scenes` are short full-screen sequences of captions and boards, each 
 | `card` | Optional, opening scene only: draw the first beat, which then has no `board`, as a title card: the shift's title over the board the scene opens on. |
 | `introduces` | Optional, and only with `short`. A key naming what the scene introduces, such as `match`. Scenes with the same key, in this shift or another, introduce the same thing. |
 | `short` | Optional, and only with `introduces`. A shorter list of beats, written like `beats`, whose ids differ from the ids in `beats`. |
-| `beats` | The frames in order, each an `id` unique in the scene, a `text` and an optional `board`; a beat without one keeps the last board before it, standing still, or else gives its text the stage. Comments name a beat by its `id`, so keep it when the beat moves. |
+| `beats` | The frames in order, each an `id` unique in the scene, a `text` and an optional `board`; a beat without one keeps the last board before it, standing still, or else gives its text the stage. Comments name a beat by its `id`, so keep it when the beat moves. A beat may also have a `bubble`. |
 
 The first scene with a given `introduces` key that the player plays shows its `beats`, the full introduction, and each later scene with that key shows its `short`. Playing it counts even when the player skips it. A scene keeps the version it showed the first time, so the Jobs list replays that one. Saved progress records, for each scene, whether it showed `beats` or `short`, and each key played. Give a key to two or more scenes, each written so that either may come first; a test fails for a key used by one scene alone. A scene with `short` and a title card shows the card first in either version.
 
-A `text` is one or two sentences, without code blocks. A `board` has:
+A `text` is one or two sentences, without code blocks.
+
+A beat's `bubble`, such as `{ "text": "Input and output ports", "ports": ["c", "s", "output"] }`, is a speech bubble beside the board with a pointer to each port: `text` is up to 48 characters of plain text, and `ports` names inputs of the statement and `output`. It points at the beat's board, or the one the beat keeps. A pointed input must be on a layer the board shows (see `upper`).
+
+A `board` has:
 
 | field | meaning |
 | --- | --- |
