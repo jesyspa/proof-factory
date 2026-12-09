@@ -256,7 +256,8 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     connect(target: BoardDrop) { board = target; },
     // A new job: its blocks.
     reset() {
-      sections = paletteItems(ctx.game);
+      // A job that starts with its only block placed hides the palette and hotkeys.
+      sections = ctx.game.job.hideBlocks ? [] : paletteItems(ctx.game);
       items = new Map(sections.flatMap((s) => s.items).map((i) => [i.key, i]));
       renderBar();
       el.innerHTML = '';

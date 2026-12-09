@@ -122,6 +122,9 @@ body:has(#feedback-open) .side { bottom: 60px; }
 #selection-actions button { min-height: 24px; padding: 1px 6px; font-size: 12px; }
 #selection-actions > #selection-type, #selection-actions > #build-note { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 #brief:not(:has(> :not([hidden]))), .side > #lean-box:not([open]) { display: none; }
+#brief > #problems-box:not([hidden]) { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+#brief > #problems-box > summary { padding: 4px 0; }
+#brief > #problems-box > :not(summary) { margin: 0 0 4px; }
 #job-target:not([hidden]) + #job:not([hidden]) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 #job-title { font-size: 1.05em; margin: 0 0 6px; }
 #job-target { overflow-wrap: anywhere; }

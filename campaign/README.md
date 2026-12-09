@@ -30,6 +30,7 @@ Campaigns teach logic and programming through factory machines. They are plain J
 | `values` | Optional, `def` jobs only. Examples, each an expression for the job's inputs by name, such as `[{ "n": "3" }, { "n": "0" }]`. The board writes on each wire, and on each unwired input of a `match` arm, the value it carries for the one the player picks, the first to begin with, as a [scene board](#scenes) with `values` does. A `match` has values only in the arm the example takes; recursive calls have them once the build checks. |
 | `toolValues` | Optional, with `values`, for a job whose output is a tool: an expression for each input the tool takes, in order, such as `["1", "3"]`. Once the job is solved, the tool is fed them: the wire to the output reads `1, 3 → 4`, and a tool zone delivering it shows the values inside. |
 | `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and wires on a fresh board or restart. A saved board takes precedence. |
+| `hideBlocks` | Optional. `true` hides the Blocks panel and the Hotkeys bar, for a job whose only block is already on the board. Do not also highlight a palette block. |
 | `spelledOut` | Optional. `true` makes the job's board show `p → False` as written instead of `¬p`, as in a [scene board](#scenes). |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |
 | `outro` | Optional, up to four sentences shown after the job is solved. The last job's outro closes the shift. See [Writing job text](#writing-job-text). |
