@@ -1,6 +1,6 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
-import { K, hasRoom, inside, layerAt } from '../canvas/geometry.ts';
+import { K, hasRoom, holdAreas, inside, layerAt } from '../canvas/geometry.ts';
 import { samePort } from '../../graph.ts';
 import type { End, NodeId, Socket } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
@@ -112,9 +112,15 @@ export function placementOutcome(game: Game, view: View, pointer: Pt) {
   return { ...aimedAt, aim, held, blocked };
 }
 
-// A layer of a zone: its area, the part of it a drop is taken in, and whether
+// A layer of a zone: its area, the parts of it a drop is taken in, and whether
 // the layer accepts what is dragged.
-export type Area = { box: Rect; tint: Rect; shown: boolean; fits: boolean };
+export type Area = { box: Rect; tints: Rect[]; shown: boolean; fits: boolean };
+
+const overlap = (a: Rect, b: Rect): Rect[] => {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x, h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 0 && h > 0 ? [{ x, y, w, h }] : [];
+};
 
 // Paint in hit-test order: deeper holders win, and within each holder the
 // floor wins over islands, then higher islands win over lower ones.
@@ -127,8 +133,25 @@ export function placementAreas(game: Game, view: View): Area[] {
   const zones = full.nodes.filter(v => v.shape === 'zone' && !carried(v.id)).sort((a, b) => a.depth - b.depth);
   // A Match's own surface takes nothing, whatever the zone holding it accepts.
   const matches = full.nodes.filter(v => v.shape === 'match' && !carried(v.id));
-  const surfaces = matches.map((v): Area => ({ box: v, tint: v, shown: scene.byId.has(v.id), fits: false }));
+  const surfaces = matches.map((v): Area => ({ box: v, tints: [], shown: scene.byId.has(v.id), fits: false }));
   const out = zones.flatMap(v => {
+    // Where the pointer may let go on a layer, as `placementOutcome` and
+    // `moveAim` have it: anywhere for a part that feeds a socket.
+    const landing = (relative: number, layer: number): Rect[] => {
+      let part = moving, shape = scene.ctx;
+      if (moving === undefined) {
+        const made = !feeding && game.placementShape(placing!, v.id, { layer });
+        if (!made) return [v];
+        ({ id: part, ctx: shape } = made);
+      }
+      const { size, areas } = holdAreas(scene.ctx, v.id, relative, part!, shape);
+      if (!areas) return [v];
+      // From the corner the part is held by to the pointer.
+      const grabbed = view.moving && full.byId.get(moving!)!;
+      const off = grabbed ? { x: (view.moving!.pointer.x - grabbed.x - view.moving!.delta.x) / v.unit, y: (view.moving!.pointer.y - grabbed.y - view.moving!.delta.y) / v.unit }
+        : { x: size.w / 2, y: size.h / 2 };
+      return areas.map(a => ({ x: v.x + (a.x + off.x) * v.unit, y: v.y + (a.y + off.y) * v.unit, w: a.w * v.unit, h: a.h * v.unit }));
+    };
     const area = (box: Rect, relative: number): Area => {
       const layer = v.layer + relative;
       // Layer 1 takes nothing let go beside or under the floor.
@@ -136,7 +159,7 @@ export function placementAreas(game: Game, view: View): Area[] {
       const shown = scene.byId.has(v.id) && shows(scene.range, layer);
       const fits = shown && (moving !== undefined ? game.dropFits(moving, v.id, relative)
         : game.placementFits(placing!, v.id, { layer: targetLayer(game, feeding ?? undefined, layer), feeds: feeding ?? undefined }));
-      return { box, tint, shown, fits };
+      return { box, tints: fits ? landing(relative, layer).flatMap(r => overlap(r, tint)) : [], shown, fits };
     };
     const areas = [area(v, v.banded ? 1 : 0)];
     if (v.banded) {

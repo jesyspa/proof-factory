@@ -4,7 +4,7 @@ import test from 'node:test';
 import { samePort } from '../graph.ts';
 import { inside } from './canvas/geometry.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
-import { placementAim, placementAreas, placementOutcome } from './interact/placement.ts';
+import { NO_ROOM, placementAim, placementAreas, placementOutcome } from './interact/placement.ts';
 import { GRID } from './canvas/geometry.ts';
 import type { Placement } from './state.ts';
 import type { Template } from '../edit.ts';
@@ -149,4 +149,21 @@ test('a Match that opens on a pair case lets that case take a pair as it is, and
     if (inside(match, p) && !inside(arm, p)) assert.equal(fits(p), false, `${x},${y}`);
   }
   assert.equal(fits(middle), true);
+});
+
+test('the wash keeps off spots where a drop finds no room', () => {
+  const game = open('de_morgan');
+  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
+  const areas = placementAreas(game, view);
+  const root = game.scene.nodes[0];
+  let washed = 0, washedRefused = 0, keptOff = 0;
+  for (let x = root.x; x < root.x + root.w; x += 40) for (let y = root.y; y < root.y + root.h; y += 40) {
+    const p = { x, y }, area = areas.findLast((a) => inside(a.box, p));
+    if (!area?.fits) continue;
+    const refused = placementOutcome(game, view, p).aim.refusal === NO_ROOM;
+    if (area.tints.some((t) => inside(t, p))) { washed++; if (refused) washedRefused++; }
+    else if (refused) keptOff++;
+  }
+  assert.ok(washed > 0 && keptOff > 0, `${washed} ${keptOff}`);
+  assert.ok(washedRefused <= washed / 50, `${washedRefused} of ${washed}`);
 });

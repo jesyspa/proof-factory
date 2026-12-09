@@ -1065,6 +1065,40 @@ export function hasRoom(ctx: Ctx, zone: NodeId, r: number, id: NodeId, shape: Ct
   return [SPACE, 2].some(gap => !!nearestFit(obstaclesFor(gap), lo, hi, lo));
 }
 
+// Where on layer r a part may be held and still land close by (see
+// `movedAside`): areas for its corner, or undefined for anywhere, where the
+// layer has to grow for it. `shape` is as for `spotsFor`.
+export function holdAreas(ctx: Ctx, zone: NodeId, r: number, id: NodeId, shape: Ctx = ctx): { size: Size; areas?: Rect[] } {
+  const box = shape.p.boxes[id] ?? arrangePart({ ...shape, p: structuredClone(shape.p) }, id);
+  const f = factor(shape, id), size = { w: box.w * f, h: box.h * f };
+  if (!hasRoom(ctx, zone, r, id, shape)) return { size };
+  const { lo, hi, obstaclesFor } = spotsFor(ctx, zone, r, box, id, shape);
+  const dx = size.w / 2 + K.PILL - GRID, dy = size.h / 2 + K.PORTS + K.PILL - GRID;
+  // The free part of the corners between `lo` and `to`, cut at obstacle edges.
+  const free = (blocked: Rect[], to: Pt) => {
+    const cuts = (a: number, b: number, edges: number[]) => {
+      const at = [...new Set([a, b, ...edges.filter(v => v > a && v < b)])].sort((x, y) => x - y);
+      return at.length > 1 ? at.slice(1).map((v, i) => [at[i], v]) : [[a, a]];
+    };
+    if (to.x < lo.x || to.y < lo.y) return [];
+    const ys = cuts(lo.y, to.y, blocked.flatMap(b => [b.y, b.y + b.h]));
+    return cuts(lo.x, to.x, blocked.flatMap(b => [b.x, b.x + b.w])).flatMap(([x0, x1]) => ys.flatMap(([y0, y1]) => {
+      const x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+      return blocked.some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) ? [] : [{ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }];
+    }));
+  };
+  const gap = nearestFit(obstaclesFor(SPACE), lo, hi, lo) ? SPACE : 2;
+  const areas = free(obstaclesFor(gap), hi).map(c => grown(c, dx, dy));
+  // Over a zone's output, a part may stand lower than the zone now reaches.
+  if (r === 0 && ctx.parts.byId.get(zone)?.shape === 'zone') {
+    for (const c of free(obstaclesFor(2), { x: hi.x, y: Math.max(lo.y, hi.y) + dy })) {
+      const left = c.x <= lo.x ? dx : 0, right = c.x + c.w >= hi.x ? dx : 0;
+      areas.push({ x: c.x - left, y: c.y - dy, w: c.w + left + right, h: c.h + dy });
+    }
+  }
+  return { size, areas };
+}
+
 // Keep a placement in the space already available before growing the zone.
 export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip: NodeId, near?: Pt, above?: number): Pt {
   const { lo, hi, obstaclesFor } = spotsFor(ctx, zone, r, { w, h }, skip);

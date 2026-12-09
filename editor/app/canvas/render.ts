@@ -848,7 +848,7 @@ export function renderPlacementAreas(bounds: Rect, areas: readonly Area[]) {
   // Each layer paints over those under it: dimmed where it refuses, and tinted
   // where it accepts.
   return masked('placement-dim', a => fill(a.box, !a.fits)) +
-    masked('placement-fit', a => fill(a.box, false) + (a.fits ? fill(a.tint, true) : ''));
+    masked('placement-fit', a => fill(a.box, false) + a.tints.map(t => fill(t, true)).join(''));
 }
 
 // A part being moved, drawn `by` from where it stands with its wires following.
