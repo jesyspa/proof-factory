@@ -24,7 +24,7 @@
   "levels": [
     {
       "id": "negate",
-      "title": "Flip a Bool",
+      "title": "Not",
       "kind": "def",
       "statement": "(b : Bool) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -34,7 +34,7 @@
     },
     {
       "id": "both_true",
-      "title": "Test whether both Bools are true",
+      "title": "Both true",
       "kind": "def",
       "statement": "(a b : Bool) : Bool",
       "intro": "Each case of a Match is a zone: wires from outside can bring values into it. A value inside a case stays there, and only what the case sends to its output leaves the Match.",
@@ -49,7 +49,7 @@
     },
     {
       "id": "turn_if",
-      "title": "Turn a shape when the Bool is true",
+      "title": "Turn if true",
       "kind": "def",
       "statement": "(b : Bool) (s : Shape) : Shape",
       "allows": { "constants": ["Shape.turn"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -59,7 +59,7 @@
     },
     {
       "id": "is_red",
-      "title": "Test whether a color is red",
+      "title": "Red?",
       "kind": "def",
       "statement": "(c : Color) : Bool",
       "intro": "A `Color` is red, blue, or yellow, and nothing else, so a Match on a color has three cases.",
@@ -71,7 +71,7 @@
     },
     {
       "id": "swap_red_blue",
-      "title": "Swap red and blue",
+      "title": "Swap red, blue",
       "kind": "def",
       "statement": "(c : Color) : Color",
       "allows": { "constants": ["Color.red", "Color.blue", "Color.yellow"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -80,7 +80,7 @@
     },
     {
       "id": "wrap",
-      "title": "Put a shape into a sum",
+      "title": "Into a sum",
       "kind": "def",
       "statement": "(s : Shape) : Shape ⊕ Color",
       "intro": "“left” and “right” take their type from the input their output is wired to.",
@@ -91,7 +91,7 @@
     },
     {
       "id": "fill_part",
-      "title": "Paint with what the sum holds",
+      "title": "Part from either",
       "kind": "def",
       "statement": "(x : Shape ⊕ Color) (d : Color) (t : Shape) : Part",
       "intro": "The sum gives the shape or the color of the part. The `Color` input gives the color in the “left” case, and the `Shape` input gives the shape in the “right” case.",
@@ -105,7 +105,7 @@
     },
     {
       "id": "mirror",
-      "title": "Swap the sides of a sum",
+      "title": "Swap sides",
       "kind": "def",
       "statement": "(x : Shape ⊕ Color) : Color ⊕ Shape",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -115,7 +115,7 @@
     },
     {
       "id": "nothing",
-      "title": "Make a value that holds no shape",
+      "title": "No shape",
       "kind": "def",
       "statement": ": Unit ⊕ Shape",
       "intro": "Make a `Unit ⊕ Shape` that says there is no shape: put the value of `Unit`, from the “unit” block, on the left.",
@@ -125,7 +125,7 @@
     },
     {
       "id": "regroup",
-      "title": "Move the brackets of a sum inside a sum",
+      "title": "Regroup",
       "kind": "def",
       "statement": "(x : Shape ⊕ (Color ⊕ Nat)) : (Shape ⊕ Color) ⊕ Nat",
       "intro": "The right side holds a sum of its own: a color or a number. Place a Match inside the “right” case to take it apart, and send shapes and colors out on the left, numbers on the right.",
@@ -140,7 +140,7 @@
     },
     {
       "id": "same_side",
-      "title": "Test whether two sums hold the same side",
+      "title": "Same side?",
       "kind": "def",
       "statement": "(x y : Shape ⊕ Color) : Bool",
       "intro": "Send out `true` when both sums hold a shape or both hold a color, and `false` when they differ.",

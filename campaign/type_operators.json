@@ -7,9 +7,9 @@
   "levels": [
     {
       "id": "with_default",
-      "title": "Supply a fallback for a missing number",
+      "title": "Fallback",
       "kind": "def",
-      "intro": "This is “Supply a fallback for a missing number” again, now with an `Option`. Send out the number the option holds, or the number on the other input when it is empty.",
+      "intro": "Send out the number the option holds, or the number on the other input when it is empty.",
       "statement": "(d : Nat) (o : Option Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match o with\n  | Option.none => _\n  | Option.some a => a",
@@ -18,7 +18,7 @@
     },
     {
       "id": "safe_pred",
-      "title": "Step back only when possible",
+      "title": "Step back",
       "kind": "def",
       "intro": "A Match on a number has a “0” case and a “+1” case, and the “+1” case hands on the number one smaller: for 3 it hands on 2. Send out that smaller number, or an empty option when there is none.",
       "statement": "(n : Nat) : Option Nat",

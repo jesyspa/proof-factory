@@ -63,17 +63,17 @@
         "Functions"
       ],
       "levels": [
-        { "id": "order_part", "title": "Paint the part an order asks for" },
-        { "id": "turned_order", "title": "Turn the shape in an order" },
-        { "id": "double_order", "title": "Order twice as many" },
-        { "id": "pack", "title": "Pair a color with a shape" },
-        { "id": "with_turn", "title": "Pair a shape with its turn" },
-        { "id": "first_number", "title": "Take the number from a pair" },
-        { "id": "sum_pair", "title": "Add the numbers in a pair" },
-        { "id": "paint_pair", "title": "Paint the shape in a pair" },
-        { "id": "swap", "title": "Swap the two values in a pair" },
-        { "id": "uncurry", "title": "Use a two-input function on a pair" },
-        { "id": "curry", "title": "Turn a function on pairs into a two-input function" }
+        { "id": "order_part", "title": "Ordered part" },
+        { "id": "turned_order", "title": "Turned order" },
+        { "id": "double_order", "title": "Double order" },
+        { "id": "pack", "title": "Pair" },
+        { "id": "with_turn", "title": "With its turn" },
+        { "id": "first_number", "title": "The number" },
+        { "id": "sum_pair", "title": "Pair total" },
+        { "id": "paint_pair", "title": "Painted pair" },
+        { "id": "swap", "title": "Swap" },
+        { "id": "uncurry", "title": "Pair input" },
+        { "id": "curry", "title": "Two inputs" }
       ],
       "scenes": [
         { "id": "opening", "before": "order_part" },
@@ -88,17 +88,17 @@
         "Functions"
       ],
       "levels": [
-        { "id": "negate", "title": "Flip a Bool" },
-        { "id": "both_true", "title": "Test whether both Bools are true" },
-        { "id": "turn_if", "title": "Turn a shape when the Bool is true" },
-        { "id": "is_red", "title": "Test whether a color is red" },
-        { "id": "swap_red_blue", "title": "Swap red and blue" },
-        { "id": "wrap", "title": "Put a shape into a sum" },
-        { "id": "fill_part", "title": "Paint with what the sum holds" },
-        { "id": "mirror", "title": "Swap the sides of a sum" },
-        { "id": "nothing", "title": "Make a value that holds no shape" },
-        { "id": "regroup", "title": "Move the brackets of a sum inside a sum" },
-        { "id": "same_side", "title": "Test whether two sums hold the same side" }
+        { "id": "negate", "title": "Not" },
+        { "id": "both_true", "title": "Both true" },
+        { "id": "turn_if", "title": "Turn if true" },
+        { "id": "is_red", "title": "Red?" },
+        { "id": "swap_red_blue", "title": "Swap red, blue" },
+        { "id": "wrap", "title": "Into a sum" },
+        { "id": "fill_part", "title": "Part from either" },
+        { "id": "mirror", "title": "Swap sides" },
+        { "id": "nothing", "title": "No shape" },
+        { "id": "regroup", "title": "Regroup" },
+        { "id": "same_side", "title": "Same side?" }
       ],
       "scenes": [
         { "id": "choices", "before": "negate", "title": "One thing or another" },
@@ -113,16 +113,16 @@
         "Sums"
       ],
       "levels": [
-        { "id": "two", "title": "Make 2 from 0 and +1" },
-        { "id": "is_zero", "title": "Test whether a number is 0" },
-        { "id": "pred", "title": "Count one back, stopping at 0" },
-        { "id": "try_pred", "title": "Count one back, or say there is none" },
-        { "id": "try_pred_twice", "title": "Count two back, or say there is none" },
-        { "id": "double", "title": "Double a number" },
-        { "id": "add", "title": "Add by counting" },
-        { "id": "is_even", "title": "Test whether a number is even" },
-        { "id": "mul", "title": "Multiply by counting" },
-        { "id": "iterate", "title": "Use a function n times" }
+        { "id": "two", "title": "Two" },
+        { "id": "is_zero", "title": "Zero?" },
+        { "id": "pred", "title": "One back" },
+        { "id": "try_pred", "title": "Maybe one back" },
+        { "id": "try_pred_twice", "title": "Maybe two back" },
+        { "id": "double", "title": "Double" },
+        { "id": "add", "title": "Addition" },
+        { "id": "is_even", "title": "Even?" },
+        { "id": "mul", "title": "Multiplication" },
+        { "id": "iterate", "title": "Repeat" }
       ],
       "scenes": [
         { "id": "counting", "before": "two", "title": "What a number is made of" },
@@ -139,16 +139,16 @@
         "Sums"
       ],
       "levels": [
-        { "id": "same", "title": "Hand on a value of any type" },
-        { "id": "swap", "title": "Swap a pair of any two types" },
-        { "id": "swap_numbers", "title": "Swap a number and a Bool" },
-        { "id": "swap_back", "title": "Swap a pair that arrives the other way round" },
-        { "id": "mirror", "title": "Swap the sides of a sum of any two types" },
-        { "id": "twice", "title": "Use a function twice, on any type" },
-        { "id": "twice_both", "title": "Use “twice” on a number and on a Bool" },
-        { "id": "compose", "title": "Join two functions of any types" },
-        { "id": "flip", "title": "Swap the order of a function’s inputs" },
-        { "id": "uncurry", "title": "Use a two-step function on a pair of any types" }
+        { "id": "same", "title": "Identity" },
+        { "id": "swap", "title": "Swap" },
+        { "id": "swap_numbers", "title": "Number and Bool" },
+        { "id": "swap_back", "title": "Swap back" },
+        { "id": "mirror", "title": "Swap sides" },
+        { "id": "twice", "title": "Twice" },
+        { "id": "twice_both", "title": "Twice, two types" },
+        { "id": "compose", "title": "Chain" },
+        { "id": "flip", "title": "Flipped inputs" },
+        { "id": "uncurry", "title": "Pair input" }
       ],
       "scenes": [
         { "id": "type_labels", "before": "same" },
@@ -163,8 +163,8 @@
         "Polymorphism"
       ],
       "levels": [
-        { "id": "with_default", "title": "Supply a fallback for a missing number" },
-        { "id": "safe_pred", "title": "Step back only when possible" }
+        { "id": "with_default", "title": "Fallback" },
+        { "id": "safe_pred", "title": "Step back" }
       ],
       "scenes": [
         { "id": "maybe", "before": "with_default" }
@@ -178,18 +178,18 @@
         "TypeOperators"
       ],
       "levels": [
-        { "id": "two_list", "title": "A list of two numbers" },
+        { "id": "two_list", "title": "Two-number list" },
         { "id": "first_or", "title": "First value" },
-        { "id": "length", "title": "Count the values" },
-        { "id": "append", "title": "Join two lists" },
-        { "id": "map", "title": "Change every value" },
-        { "id": "reverse", "title": "Reverse a list" },
-        { "id": "single", "title": "A one-value tree" },
+        { "id": "length", "title": "Count" },
+        { "id": "append", "title": "Join" },
+        { "id": "map", "title": "Change all" },
+        { "id": "reverse", "title": "Reverse" },
+        { "id": "single", "title": "One-value tree" },
         { "id": "top_or", "title": "Top value" },
         { "id": "mirror", "title": "Mirror" },
-        { "id": "total", "title": "Add up a tree" },
-        { "id": "flatten", "title": "Flatten a tree" },
-        { "id": "zip", "title": "Zip two lists" }
+        { "id": "total", "title": "Tree total" },
+        { "id": "flatten", "title": "Flatten" },
+        { "id": "zip", "title": "Zip" }
       ],
       "scenes": [
         { "id": "opening", "before": "two_list" },
@@ -206,18 +206,18 @@
         "ListsAndTrees"
       ],
       "levels": [
-        { "id": "option_map", "title": "Use a function on what may be there" },
-        { "id": "and_then", "title": "Run a step on what may be there" },
-        { "id": "three_steps", "title": "Three steps that can fail" },
-        { "id": "add_maybe", "title": "Add two numbers that may be missing" },
-        { "id": "for_each", "title": "Gather a list from each value" },
-        { "id": "all_pairs", "title": "Make every pair from two lists" },
-        { "id": "tick", "title": "Read the count and add one" },
+        { "id": "option_map", "title": "Change what's there" },
+        { "id": "and_then", "title": "And then" },
+        { "id": "three_steps", "title": "Three steps" },
+        { "id": "add_maybe", "title": "Sum, if any" },
+        { "id": "for_each", "title": "For each" },
+        { "id": "all_pairs", "title": "Every pair" },
+        { "id": "tick", "title": "Tick" },
         { "id": "two_readings", "title": "Two readings" },
-        { "id": "pass_count", "title": "Run one State after another" },
+        { "id": "pass_count", "title": "State and then" },
         { "id": "count_twice", "title": "Two ticks" },
         { "id": "all_or_nothing", "title": "All or nothing" },
-        { "id": "number_all", "title": "Number every value" }
+        { "id": "number_all", "title": "Numbering" }
       ],
       "scenes": [
         { "id": "opening", "before": "and_then", "title": "A step that can fail" },
@@ -238,23 +238,23 @@
       "track": "proofs",
       "levels": [
         { "id": "use_rule", "title": "Use an if" },
-        { "id": "use_true", "title": "Use a rule that asks for True" },
-        { "id": "both", "title": "Put two proofs together" },
-        { "id": "swap_and", "title": "Swap the proofs in a pair" },
-        { "id": "either_left", "title": "Prove an or from its left side" },
-        { "id": "cases", "title": "Reach r either way" },
-        { "id": "compose", "title": "Join two ifs" },
-        { "id": "from_curried", "title": "Turn a two-step function into a both-function" },
-        { "id": "not_elim", "title": "Reach False from not p" },
-        { "id": "modus_tollens", "title": "Rule out the premise" },
-        { "id": "double_negation", "title": "Prove not not p" },
-        { "id": "explosion", "title": "Anything from False" },
-        { "id": "contradiction", "title": "Anything from a clash" },
-        { "id": "not_or_to_and_not", "title": "Rule out each side of an or" },
-        { "id": "or_not_to_not_and", "title": "Rule out both propositions together" },
-        { "id": "iff_make", "title": "Put both directions together" },
-        { "id": "and_or", "title": "Share a proof" },
-        { "id": "not_iff", "title": "Negate both sides" }
+        { "id": "use_true", "title": "If True" },
+        { "id": "both", "title": "Both" },
+        { "id": "swap_and", "title": "Swap" },
+        { "id": "either_left", "title": "Left side" },
+        { "id": "cases", "title": "Either way" },
+        { "id": "compose", "title": "Chained ifs" },
+        { "id": "from_curried", "title": "Both at once" },
+        { "id": "not_elim", "title": "p and not p" },
+        { "id": "modus_tollens", "title": "Not the premise" },
+        { "id": "double_negation", "title": "Not not" },
+        { "id": "explosion", "title": "From False" },
+        { "id": "contradiction", "title": "From a clash" },
+        { "id": "not_or_to_and_not", "title": "Neither" },
+        { "id": "or_not_to_not_and", "title": "Not both" },
+        { "id": "iff_make", "title": "Both directions" },
+        { "id": "and_or", "title": "Share" },
+        { "id": "not_iff", "title": "Negated sides" }
       ],
       "scenes": [
         { "id": "claims", "before": "use_rule" },
@@ -279,16 +279,16 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "pick_claim", "title": "Prove Q for 3" },
-        { "id": "generalize", "title": "Prove Q for every value" },
-        { "id": "forall_trans", "title": "Every P is a Q" },
-        { "id": "some_number", "title": "Find a number with Q" },
-        { "id": "witness", "title": "Show P holds somewhere" },
-        { "id": "match_exists_build", "title": "Get Q from some value" },
-        { "id": "match_exists", "title": "Keep the value for P" },
-        { "id": "not_exists", "title": "Show P holds nowhere" },
-        { "id": "forall_not", "title": "P fails everywhere" },
-        { "id": "moved_witness", "title": "Move the witness" }
+        { "id": "pick_claim", "title": "Q of 3" },
+        { "id": "generalize", "title": "Every Q" },
+        { "id": "forall_trans", "title": "P gives Q" },
+        { "id": "some_number", "title": "Some number" },
+        { "id": "witness", "title": "Somewhere" },
+        { "id": "match_exists_build", "title": "Q from some" },
+        { "id": "match_exists", "title": "Keep P" },
+        { "id": "not_exists", "title": "Nowhere" },
+        { "id": "forall_not", "title": "Everywhere not" },
+        { "id": "moved_witness", "title": "Moved witness" }
       ],
       "scenes": [
         { "id": "claim_from_number", "before": "pick_claim", "title": "A proposition about a number" },
@@ -305,13 +305,13 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "excluded_middle", "title": "Reach q whether p holds or not" },
-        { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
-        { "id": "de_morgan", "title": "At least one proposition is false" },
-        { "id": "not_not_elim", "title": "Use a ¬¬p as a p" },
-        { "id": "forall_em", "title": "Every number satisfies P, or not" },
+        { "id": "excluded_middle", "title": "Whether or not" },
+        { "id": "by_contrapositive", "title": "Reversed if" },
+        { "id": "de_morgan", "title": "One fails" },
+        { "id": "not_not_elim", "title": "Drop not not" },
+        { "id": "forall_em", "title": "All or not" },
         { "id": "no_counterexample", "title": "No counterexample" },
-        { "id": "exists_counterexample", "title": "Find a counterexample" }
+        { "id": "exists_counterexample", "title": "Counterexample" }
       ],
       "scenes": [
         { "id": "either_way", "before": "excluded_middle", "title": "Split on a proposition" },
@@ -326,14 +326,14 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "reflexive", "title": "Prove a equals itself" },
-        { "id": "symmetric", "title": "Reverse an equality" },
-        { "id": "substitute", "title": "Transfer P from a to b" },
-        { "id": "flip_rule", "title": "Turn a rule's equation around" },
-        { "id": "chain_two", "title": "Join two equalities" },
-        { "id": "equation_chain", "title": "Join equalities that face opposite ways" },
-        { "id": "congruence", "title": "Prove equal outputs" },
-        { "id": "congr_chain", "title": "Carry an equality through a function" },
+        { "id": "reflexive", "title": "Itself" },
+        { "id": "symmetric", "title": "Reversed equality" },
+        { "id": "substitute", "title": "Transfer P" },
+        { "id": "flip_rule", "title": "Reversed rule" },
+        { "id": "chain_two", "title": "Chain" },
+        { "id": "equation_chain", "title": "Opposite ends" },
+        { "id": "congruence", "title": "Equal outputs" },
+        { "id": "congr_chain", "title": "Through a function" },
         { "id": "both_arguments", "title": "Both arguments" },
         { "id": "through_witness", "title": "Through a witness" }
       ],
@@ -354,11 +354,11 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "two_plus_two", "title": "Two plus two is four" },
-        { "id": "both_false", "title": "Run both true" },
-        { "id": "both_same", "title": "Test one Bool against itself" },
+        { "id": "two_plus_two", "title": "2 + 2" },
+        { "id": "both_false", "title": "One false" },
+        { "id": "both_same", "title": "Same Bool twice" },
         { "id": "either_order", "title": "Either order" },
-        { "id": "use_the_result", "title": "Read the result" }
+        { "id": "use_the_result", "title": "From the result" }
       ],
       "scenes": [
         { "id": "running", "before": "two_plus_two" }
@@ -373,15 +373,15 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "add_succ", "title": "Add one more than n" },
-        { "id": "succ_congr", "title": "Add one to both sides" },
-        { "id": "zero_add", "title": "Zero plus n is n" },
-        { "id": "succ_add", "title": "Move a “+1” out of a sum" },
-        { "id": "add_assoc", "title": "Regroup a sum" },
-        { "id": "mul_one", "title": "Multiply by one" },
-        { "id": "add_comm", "title": "Swap the two numbers in a sum" },
+        { "id": "add_succ", "title": "One more" },
+        { "id": "succ_congr", "title": "+1 both sides" },
+        { "id": "zero_add", "title": "Zero plus" },
+        { "id": "succ_add", "title": "“+1” out" },
+        { "id": "add_assoc", "title": "Regroup" },
+        { "id": "mul_one", "title": "Times one" },
+        { "id": "add_comm", "title": "Swapped sum" },
         { "id": "add_right_comm", "title": "Swap later numbers" },
-        { "id": "double_is_sum", "title": "Doubling is adding" }
+        { "id": "double_is_sum", "title": "Double is sum" }
       ],
       "scenes": [
         { "id": "self_proof", "before": "zero_add", "title": "One case for each kind of number" },
@@ -397,10 +397,10 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "length_append", "title": "The length of a joined list" },
-        { "id": "append_nil", "title": "Joining an empty list on the right" },
-        { "id": "reverse_append_singleton", "title": "The last value comes out first" },
-        { "id": "reverse_reverse", "title": "Reversing twice restores the list" },
+        { "id": "length_append", "title": "Joined length" },
+        { "id": "append_nil", "title": "Join empty" },
+        { "id": "reverse_append_singleton", "title": "Last comes first" },
+        { "id": "reverse_reverse", "title": "Reverse twice" },
         { "id": "mirror_mirror", "title": "Mirror twice" },
         { "id": "length_reverse", "title": "Reversed length" }
       ],
@@ -419,9 +419,9 @@
       "track": "proofs",
       "levels": [
         { "id": "even_four", "title": "Four is even" },
-        { "id": "even_double", "title": "Doubles are even" },
-        { "id": "even_add", "title": "Add two even numbers" },
-        { "id": "even_half", "title": "Evens are doubles" },
+        { "id": "even_double", "title": "Even doubles" },
+        { "id": "even_add", "title": "Even sum" },
+        { "id": "even_half", "title": "Half an even" },
         { "id": "even_or_next", "title": "Even or next" },
         { "id": "even_iff_double", "title": "Even means double" }
       ],
@@ -438,16 +438,16 @@
         "InductionOnNumbers"
       ],
       "levels": [
-        { "id": "no_items", "title": "A row with no values" },
-        { "id": "one_item", "title": "A row with one value" },
-        { "id": "first_item", "title": "The first value" },
-        { "id": "copies", "title": "Copies of one value" },
-        { "id": "count", "title": "Count the values" },
-        { "id": "count_is_index", "title": "The count is the length in the type" },
-        { "id": "join", "title": "Join two rows" },
-        { "id": "pair_up", "title": "Pair up two rows" },
-        { "id": "unpair", "title": "Unpair a row" },
-        { "id": "flatten", "title": "Flatten rows" }
+        { "id": "no_items", "title": "Empty row" },
+        { "id": "one_item", "title": "One-value row" },
+        { "id": "first_item", "title": "First value" },
+        { "id": "copies", "title": "Copies" },
+        { "id": "count", "title": "Count" },
+        { "id": "count_is_index", "title": "Count is length" },
+        { "id": "join", "title": "Join" },
+        { "id": "pair_up", "title": "Paired rows" },
+        { "id": "unpair", "title": "Unpair" },
+        { "id": "flatten", "title": "Flatten" }
       ],
       "scenes": [
         { "id": "vec", "before": "no_items", "title": "Rows with a length" }

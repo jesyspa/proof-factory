@@ -7,7 +7,7 @@
   "levels": [
     {
       "id": "pick_claim",
-      "title": "Prove Q for 3",
+      "title": "Q of 3",
       "intro": "The output wants a proof of `Q 3`. The Build takes its number at `n`, on {canvasLevel:1}, where a Number block can supply it.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
@@ -19,7 +19,7 @@
     },
     {
       "id": "generalize",
-      "title": "Prove Q for every value",
+      "title": "Every Q",
       "intro": "The Build’s empty input on {canvasLevel:1} asks which value it works on. Inside a blueprint, that is the value that comes in through its wall.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
@@ -30,7 +30,7 @@
     },
     {
       "id": "forall_trans",
-      "title": "Every P is a Q",
+      "title": "P gives Q",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (hp : ∀ x, P x) : ∀ x, Q x",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -39,7 +39,7 @@
     },
     {
       "id": "some_number",
-      "title": "Find a number with Q",
+      "title": "Some number",
       "intro": "“witness” takes whichever value you give it, as long as the proof is about that same value. It has been given 7 here, and the `∀ n, Q n` proves `Q` of any number.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : ∃ n, Q n",
@@ -50,7 +50,7 @@
     },
     {
       "id": "witness",
-      "title": "Show P holds somewhere",
+      "title": "Somewhere",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -61,7 +61,7 @@
     },
     {
       "id": "match_exists_build",
-      "title": "Get Q from some value",
+      "title": "Q from some",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (he : ∃ x, P x) (h : ∀ x, P x → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -70,7 +70,7 @@
     },
     {
       "id": "match_exists",
-      "title": "Keep the value for P",
+      "title": "Keep P",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -79,7 +79,7 @@
     },
     {
       "id": "not_exists",
-      "title": "Show P holds nowhere",
+      "title": "Nowhere",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -88,7 +88,7 @@
     },
     {
       "id": "forall_not",
-      "title": "P fails everywhere",
+      "title": "Everywhere not",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ¬∃ x, P x) : ∀ x, ¬P x",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -98,7 +98,7 @@
     },
     {
       "id": "moved_witness",
-      "title": "Move the witness",
+      "title": "Moved witness",
       "kind": "theorem",
       "intro": "The value for “witness” can be one you make: a Build on {canvasLevel:1} can make it with the `α → α` input.",
       "statement": "(α : Type) (P Q : α → Prop) (f : α → α) (h : ∀ x, P x → Q (f x)) (he : ∃ x, P x) : ∃ y, Q y",

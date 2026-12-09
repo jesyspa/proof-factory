@@ -25,7 +25,7 @@
   "levels": [
     {
       "id": "order_part",
-      "title": "Paint the part an order asks for",
+      "title": "Ordered part",
       "kind": "def",
       "highlights": ["Order.shape"],
       "statement": "(o : Order) : Part",
@@ -37,7 +37,7 @@
     },
     {
       "id": "turned_order",
-      "title": "Turn the shape in an order",
+      "title": "Turned order",
       "kind": "def",
       "statement": "(o : Order) : Order",
       "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -47,7 +47,7 @@
     },
     {
       "id": "double_order",
-      "title": "Order twice as many",
+      "title": "Double order",
       "kind": "def",
       "statement": "(o : Order) : Order",
       "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -56,7 +56,7 @@
     },
     {
       "id": "pack",
-      "title": "Pair a color with a shape",
+      "title": "Pair",
       "kind": "def",
       "statement": "(c : Color) (s : Shape) : Color × Shape",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -67,7 +67,7 @@
     },
     {
       "id": "with_turn",
-      "title": "Pair a shape with its turn",
+      "title": "With its turn",
       "kind": "def",
       "statement": "(s : Shape) : Shape × Shape",
       "allows": { "constants": ["Prod.mk", "Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -77,7 +77,7 @@
     },
     {
       "id": "first_number",
-      "title": "Take the number from a pair",
+      "title": "The number",
       "kind": "def",
       "intro": "Send out the number the pair holds. A case’s wires can stay unused.",
       "statement": "(x : Nat × Shape) : Nat",
@@ -88,7 +88,7 @@
     },
     {
       "id": "sum_pair",
-      "title": "Add the numbers in a pair",
+      "title": "Pair total",
       "kind": "def",
       "statement": "(x : Nat × Nat) : Nat",
       "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -98,7 +98,7 @@
     },
     {
       "id": "paint_pair",
-      "title": "Paint the shape in a pair",
+      "title": "Painted pair",
       "kind": "def",
       "intro": "Paint the shape in the pair with the color in the pair. Place a Match from the Blocks panel and wire the pair to it.",
       "statement": "(x : Color × Shape) : Part",
@@ -109,7 +109,7 @@
     },
     {
       "id": "swap",
-      "title": "Swap the two values in a pair",
+      "title": "Swap",
       "kind": "def",
       "statement": "(x : Color × Shape) : Shape × Color",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -118,7 +118,7 @@
     },
     {
       "id": "uncurry",
-      "title": "Use a two-input function on a pair",
+      "title": "Pair input",
       "kind": "def",
       "statement": "(f : Color → Shape → Part) (x : Color × Shape) : Part",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -133,9 +133,9 @@
     },
     {
       "id": "curry",
-      "title": "Turn a function on pairs into a two-input function",
+      "title": "Two inputs",
       "kind": "def",
-      "intro": "Make a function that takes a color and then a shape, and gets its part from the function on the input. The example on that input, “paint pair”, is your block from “Paint the shape in a pair”.",
+      "intro": "Make a function that takes a color and then a shape, and gets its part from the function on the input. The example on that input, “paint pair”, is your block from “Painted pair”.",
       "statement": "(f : Color × Shape → Part) : Color → Shape → Part",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": { "detached": "fun c => f (Prod.mk c _)" },

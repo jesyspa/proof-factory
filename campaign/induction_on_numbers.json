@@ -8,7 +8,7 @@
     {
       "from": "NaturalNumbersAndRecursion",
       "id": "double",
-      "title": "Double a number",
+      "title": "Double",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))"
@@ -17,7 +17,7 @@
   "levels": [
     {
       "id": "add_succ",
-      "title": "Add one more than n",
+      "title": "One more",
       "intro": "`m + +1 n` adds `m` to the number after `n`. With a “+1” on its second number, `+` can run even while `m` and `n` are unknown.",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + Nat.succ n = Nat.succ (m + n)",
@@ -27,7 +27,7 @@
     },
     {
       "id": "succ_congr",
-      "title": "Add one to both sides",
+      "title": "+1 both sides",
       "intro": "“congrArg” needs a function here too. Selecting the “+1” block on {canvasLevel:1} brings up Make blueprint, which turns it into one.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
@@ -40,7 +40,7 @@
     },
     {
       "id": "zero_add",
-      "title": "Zero plus n is n",
+      "title": "Zero plus",
       "intro": "Self works in proofs too. Fed `k` on {canvasLevel:1}, it hands you a proof of `0 + k = k`, the same proposition about the smaller number.",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
@@ -53,7 +53,7 @@
     },
     {
       "id": "succ_add",
-      "title": "Move a “+1” out of a sum",
+      "title": "“+1” out",
       "intro": "This time the “+1” is on the first number, where running `+` can’t move it.",
       "kind": "theorem",
       "statement": "(m n : Nat) : Nat.succ m + n = Nat.succ (m + n)",
@@ -65,7 +65,7 @@
     },
     {
       "id": "add_assoc",
-      "title": "Regroup a sum",
+      "title": "Regroup",
       "intro": "Neither side can run yet. `+` takes a step only once it sees how its second number was made.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : (a + b) + c = a + (b + c)",
@@ -76,8 +76,8 @@
     },
     {
       "id": "mul_one",
-      "title": "Multiply by one",
-      "intro": "`*` multiplies, as in “Multiply by counting”. `n * 0` is 0, and each “+1” on the second number adds one more `n`.",
+      "title": "Times one",
+      "intro": "`*` multiplies, as in “Multiplication”. `n * 0` is 0, and each “+1” on the second number adds one more `n`.",
       "kind": "theorem",
       "statement": "(n : Nat) : n * 1 = n",
       "allows": { "constants": ["Eq.refl", "zero_add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -87,7 +87,7 @@
     },
     {
       "id": "add_comm",
-      "title": "Swap the two numbers in a sum",
+      "title": "Swapped sum",
       "intro": "The “+1” case has the first of two steps for “trans”. The second can come from “∀ m n, m + 1 + n = m + n + 1”, your proof about a “+1” on the first number.",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + n = n + m",
@@ -110,8 +110,8 @@
     },
     {
       "id": "double_is_sum",
-      "title": "Doubling is adding",
-      "intro": "“double” is your level “Double a number”, ready to use. In the “+1” case, what Self proves needs more work before it fits the output.",
+      "title": "Double is sum",
+      "intro": "“double” is your level “Double”, ready to use. In the “+1” case, what Self proves needs more work before it fits the output.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = n + n",
       "allows": { "constants": ["double", "Eq.refl", "succ_congr", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },

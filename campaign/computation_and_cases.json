@@ -8,7 +8,7 @@
     {
       "from": "Sums",
       "id": "both_true",
-      "title": "Test whether both Bools are true",
+      "title": "Both true",
       "kind": "def",
       "statement": "(a b : Bool) : Bool",
       "solution": "match a with\n  | Bool.false => Bool.false\n  | Bool.true => b"
@@ -17,7 +17,7 @@
   "levels": [
     {
       "id": "two_plus_two",
-      "title": "Two plus two is four",
+      "title": "2 + 2",
       "kind": "theorem",
       "statement": ": 2 + 2 = 4",
       "intro": "“refl” proves that the number on its `a` input equals itself. That input is on {canvasLevel:1}, because the number changes what “refl” proves.",
@@ -29,8 +29,8 @@
     },
     {
       "id": "both_false",
-      "title": "Run both true",
-      "intro": "“both true” is your level “Test whether both Bools are true”, ready to use. Prove what it gives for these two Bools.",
+      "title": "One false",
+      "intro": "“both true” is your level “Both true”, ready to use. Prove what it gives for these two Bools.",
       "kind": "theorem",
       "statement": ": both_true Bool.true Bool.false = Bool.false",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -39,7 +39,7 @@
     },
     {
       "id": "both_same",
-      "title": "Test one Bool against itself",
+      "title": "Same Bool twice",
       "intro": "“both true” cannot run while `b` is unknown, but a Match on `b` has a case for each Bool.",
       "kind": "theorem",
       "statement": "(b : Bool) : both_true b b = b",
@@ -60,7 +60,7 @@
     },
     {
       "id": "use_the_result",
-      "title": "Read the result",
+      "title": "From the result",
       "intro": "The input’s type has blocks to run too. In each case of a Match on `a`, see what the input now says.",
       "kind": "theorem",
       "statement": "(a b : Bool) (h : both_true a b = Bool.true) : a = Bool.true",

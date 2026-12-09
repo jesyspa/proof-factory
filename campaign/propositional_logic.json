@@ -23,7 +23,7 @@
     },
     {
       "id": "use_true",
-      "title": "Use a rule that asks for True",
+      "title": "If True",
       "kind": "theorem",
       "intro": "`True`, written `⊤`, is the proposition that always holds, and the “trivial” block makes a proof of it from nothing. The `True → p` input asks for such a proof before it gives a `p`.",
       "statement": "(p : Prop) (h : True → p) : p",
@@ -33,7 +33,7 @@
     },
     {
       "id": "both",
-      "title": "Put two proofs together",
+      "title": "Both",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ∧ q",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -43,18 +43,18 @@
     },
     {
       "id": "swap_and",
-      "title": "Swap the proofs in a pair",
+      "title": "Swap",
       "highlights": ["And.intro"],
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "This is the wiring of “Swap the two values in a pair”: proofs follow the same rules as values, so you make, open and wire them the same way.",
+      "outro": "This is the wiring of “Swap”: proofs follow the same rules as values, so you make, open and wire them the same way.",
       "start": "match h with\n  | And.intro a b => _"
     },
     {
       "id": "either_left",
-      "title": "Prove an or from its left side",
+      "title": "Left side",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) : p ∨ q",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -65,7 +65,7 @@
     },
     {
       "id": "cases",
-      "title": "Reach r either way",
+      "title": "Either way",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -75,7 +75,7 @@
     },
     {
       "id": "compose",
-      "title": "Join two ifs",
+      "title": "Chained ifs",
       "kind": "theorem",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -85,7 +85,7 @@
     },
     {
       "id": "from_curried",
-      "title": "Turn a two-step function into a both-function",
+      "title": "Both at once",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -96,7 +96,7 @@
     },
     {
       "id": "not_elim",
-      "title": "Reach False from not p",
+      "title": "p and not p",
       "kind": "theorem",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -106,7 +106,7 @@
     },
     {
       "id": "modus_tollens",
-      "title": "Rule out the premise",
+      "title": "Not the premise",
       "kind": "theorem",
       "intro": "In an if such as `p → q`, `p` is called the premise: what has to be proved before the if gives `q`. An output of type `¬p` wants a function that turns a proof of `p` into `False`.",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
@@ -117,7 +117,7 @@
     },
     {
       "id": "double_negation",
-      "title": "Prove not not p",
+      "title": "Not not",
       "kind": "theorem",
       "intro": "`¬¬p` is `¬` in front of `¬p`, so it is the same type as `¬p → False`.",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
@@ -126,7 +126,7 @@
     },
     {
       "id": "explosion",
-      "title": "Anything from False",
+      "title": "From False",
       "kind": "theorem",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -136,7 +136,7 @@
     },
     {
       "id": "contradiction",
-      "title": "Anything from a clash",
+      "title": "From a clash",
       "kind": "theorem",
       "intro": "A Match can open what a Build hands on, as well as an input.",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
@@ -146,7 +146,7 @@
     },
     {
       "id": "not_or_to_and_not",
-      "title": "Rule out each side of an or",
+      "title": "Neither",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∨ q)) : ¬p ∧ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -156,7 +156,7 @@
     },
     {
       "id": "or_not_to_not_and",
-      "title": "Rule out both propositions together",
+      "title": "Not both",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -167,7 +167,7 @@
     },
     {
       "id": "iff_make",
-      "title": "Put both directions together",
+      "title": "Both directions",
       "intro": "Each direction wants a function. You already hold both `p` and `q`, so a function can leave its input unused, as the one already built does.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ↔ q",
@@ -178,7 +178,7 @@
     },
     {
       "id": "and_or",
-      "title": "Share a proof",
+      "title": "Share",
       "kind": "theorem",
       "statement": "(p q r : Prop) (h : p ∧ (q ∨ r)) : (p ∧ q) ∨ (p ∧ r)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -187,7 +187,7 @@
     },
     {
       "id": "not_iff",
-      "title": "Negate both sides",
+      "title": "Negated sides",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : p ↔ q) : ¬p ↔ ¬q",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

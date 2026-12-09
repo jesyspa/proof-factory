@@ -13,7 +13,7 @@
   "levels": [
     {
       "id": "no_items",
-      "title": "A row with no values",
+      "title": "Empty row",
       "intro": "The output’s type, `Vec α 0`, asks for a row with no values.",
       "kind": "def",
       "statement": "(α : Type) : Vec α 0",
@@ -25,7 +25,7 @@
     },
     {
       "id": "one_item",
-      "title": "A row with one value",
+      "title": "One-value row",
       "intro": "“cons” takes the length of a row, a new value and that row. Make a row that holds only the value from the input.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : Vec α 1",
@@ -37,7 +37,7 @@
     },
     {
       "id": "first_item",
-      "title": "The first value",
+      "title": "First value",
       "intro": "A list may be empty, so it has no first value to count on. The type of `v`, `Vec α (n + 1)`, says it holds at least one: send out the first.",
       "kind": "def",
       "statement": "(α : Type) (n : Nat) (v : Vec α (n + 1)) : α",
@@ -49,7 +49,7 @@
     },
     {
       "id": "copies",
-      "title": "Copies of one value",
+      "title": "Copies",
       "intro": "Make a row with as many copies of the value as the number says. The output’s type is `Vec α n`, so no other length fits.",
       "kind": "def",
       "statement": "(α : Type) (x : α) (n : Nat) : Vec α n",
@@ -61,7 +61,7 @@
     },
     {
       "id": "count",
-      "title": "Count the values",
+      "title": "Count",
       "intro": "Count the values by going through the row, as you did with a list.",
       "kind": "def",
       "statement": "(α : Type) (n : Nat) (v : Vec α n) : Nat",
@@ -73,7 +73,7 @@
     },
     {
       "id": "count_is_index",
-      "title": "The count is the length in the type",
+      "title": "Count is length",
       "intro": "“count” is the block you made in the level before. Prove that what it counts is always `n`, the length in the row’s type.",
       "kind": "theorem",
       "statement": "(α : Type) (n : Nat) (v : Vec α n) : count α n v = n",
@@ -85,7 +85,7 @@
     },
     {
       "id": "join",
-      "title": "Join two rows",
+      "title": "Join",
       "intro": "Join the rows, with the values of `xs` in front. The output asks for `n + m` values: `ys` brings `n` and `xs` brings `m`.",
       "kind": "def",
       "statement": "(α : Type) (m n : Nat) (xs : Vec α m) (ys : Vec α n) : Vec α (n + m)",
@@ -97,7 +97,7 @@
     },
     {
       "id": "pair_up",
-      "title": "Pair up two rows",
+      "title": "Paired rows",
       "intro": "Pair the first value of `xs` with the first value of `ys`, then do the same with the rest.",
       "kind": "def",
       "statement": "(α β : Type) (n : Nat) (xs : Vec α n) (ys : Vec β n) : Vec (α × β) n",
@@ -109,7 +109,7 @@
     },
     {
       "id": "unpair",
-      "title": "Unpair a row",
+      "title": "Unpair",
       "kind": "def",
       "intro": "Split a row of pairs into two rows, one of first values and one of second values. Self splits the rest of the row, and a Match takes its two rows apart.",
       "statement": "(α β : Type) (n : Nat) (v : Vec (α × β) n) : Vec α n × Vec β n",
@@ -120,7 +120,7 @@
     },
     {
       "id": "flatten",
-      "title": "Flatten rows",
+      "title": "Flatten",
       "kind": "def",
       "intro": "`v` is a row of `n` rows, each with `m` values: put all the values in one row. With `k + 1` rows there are `m * k + m` values, which is what joining one row to the other `k` gives.",
       "statement": "(α : Type) (m n : Nat) (v : Vec (Vec α m) n) : Vec α (m * n)",

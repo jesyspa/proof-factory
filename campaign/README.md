@@ -52,6 +52,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 - Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and wires; the "board" is where a level's blocks go.
 - The campaign is made of topics, and a topic of levels.
+- A level title is a short name, usually one to three words, for what the player builds, such as “Identity”, “Regroup”, “Red?” or “Not both”. The goal line says what to do, so the title need not. A title uses only words the player has met by then.
 - Level text says what the player can do and what to achieve, and every sentence helps the player.
 - Text reads as written by a person for a person: plain, specific and connected, with every phrase meaning something in plain English.
 - Text names things concretely: "red, green, or blue" rather than "one of three colors".

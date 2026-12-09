@@ -8,7 +8,7 @@
     {
       "from": "Sums",
       "id": "negate",
-      "title": "Flip a Bool",
+      "title": "Not",
       "kind": "def",
       "statement": "(b : Bool) : Bool",
       "solution": "match b with\n  | Bool.false => Bool.true\n  | Bool.true => Bool.false"
@@ -17,7 +17,7 @@
   "levels": [
     {
       "id": "two",
-      "title": "Make 2 from 0 and +1",
+      "title": "Two",
       "kind": "def",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -28,7 +28,7 @@
     },
     {
       "id": "is_zero",
-      "title": "Test whether a number is 0",
+      "title": "Zero?",
       "kind": "def",
       "statement": "(n : Nat) : Bool",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -38,7 +38,7 @@
     },
     {
       "id": "pred",
-      "title": "Count one back, stopping at 0",
+      "title": "One back",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -49,8 +49,8 @@
     },
     {
       "id": "try_pred",
-      "title": "Count one back, or say there is none",
-      "intro": "Counting back and stopping at 0 cannot tell whether 0 came from 1 or from 0. For 0, say there is no number before it, with the left side as in “Supply a fallback for a missing number”.",
+      "title": "Maybe one back",
+      "intro": "Counting back and stopping at 0 cannot tell whether 0 came from 1 or from 0. For 0, say there is no number before it, with the left side as in “No shape”.",
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -60,7 +60,7 @@
     },
     {
       "id": "try_pred_twice",
-      "title": "Count two back, or say there is none",
+      "title": "Maybe two back",
       "intro": "The “−1 if possible” block comes from the level before. A Match can open the value a block sends out, as well as an input.",
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
@@ -72,7 +72,7 @@
     },
     {
       "id": "double",
-      "title": "Double a number",
+      "title": "Double",
       "kind": "def",
       "intro": "Doubling 3 is doubling 2 and then adding two. In the “+1” case, have Self double the smaller number.",
       "statement": "(n : Nat) : Nat",
@@ -86,7 +86,7 @@
     },
     {
       "id": "add",
-      "title": "Add by counting",
+      "title": "Addition",
       "kind": "def",
       "intro": "Add `n` to `m` without a “+” block, by counting `n` down to 0. Self takes `m` and then `n`, as your board does.",
       "statement": "(m n : Nat) : Nat",
@@ -101,9 +101,9 @@
     },
     {
       "id": "is_even",
-      "title": "Test whether a number is even",
+      "title": "Even?",
       "kind": "def",
-      "intro": "Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even. “not” is your block from “Flip a Bool”.",
+      "intro": "Even and odd numbers take turns: 0 is even, 1 is odd, 2 is even. “not” is your block from “Not”.",
       "statement": "(n : Nat) : Bool",
       "allows": { "constants": ["Bool.true", "negate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
@@ -114,7 +114,7 @@
     },
     {
       "id": "mul",
-      "title": "Multiply by counting",
+      "title": "Multiplication",
       "kind": "def",
       "intro": "Multiply `m` by `n`, which means adding up `n` copies of `m`.",
       "statement": "(m n : Nat) : Nat",
@@ -127,7 +127,7 @@
     },
     {
       "id": "iterate",
-      "title": "Use a function n times",
+      "title": "Repeat",
       "kind": "def",
       "intro": "Use the function on `x`, then on its result, `n` times in all.",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",

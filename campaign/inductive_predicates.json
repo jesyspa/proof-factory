@@ -26,7 +26,7 @@
     },
     {
       "id": "even_double",
-      "title": "Doubles are even",
+      "title": "Even doubles",
       "kind": "theorem",
       "intro": "Four took two steps up from 0, but how many `2 * n` needs depends on `n`. `2 * n` is 0 when `n` is 0, and each “+1” on `n` adds 2 to it.",
       "statement": "(n : Nat) : Even (2 * n)",
@@ -37,7 +37,7 @@
     },
     {
       "id": "even_add",
-      "title": "Add two even numbers",
+      "title": "Even sum",
       "kind": "theorem",
       "intro": "Self can run on a smaller proof, as it does on a smaller number. In the “n + 2 is even” case, `h'` is that smaller proof.",
       "statement": "(m n : Nat) (hm : Even m) (hn : Even n) : Even (m + n)",
@@ -50,7 +50,7 @@
     },
     {
       "id": "even_half",
-      "title": "Evens are doubles",
+      "title": "Half an even",
       "kind": "theorem",
       "intro": "Every even number is twice some number, and your proof has to say which. In the “n + 2 is even” case `n` is `m + 2`, while the `k` from Self doubles only to `m`.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",

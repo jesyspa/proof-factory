@@ -10,7 +10,7 @@
   "levels": [
     {
       "id": "option_map",
-      "title": "Use a function on what may be there",
+      "title": "Change what's there",
       "intro": "The function takes a number, but the option may be empty, so the function cannot take the option itself.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (o : Option Nat) : Option Nat",
@@ -22,7 +22,7 @@
     },
     {
       "id": "and_then",
-      "title": "Run a step on what may be there",
+      "title": "And then",
       "kind": "def",
       "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -33,7 +33,7 @@
     },
     {
       "id": "three_steps",
-      "title": "Three steps that can fail",
+      "title": "Three steps",
       "intro": "“and then” takes an option and a step, and runs the step only if the option holds a number; otherwise it hands on an empty option. The one on the board uses the step a second time.",
       "kind": "def",
       "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
@@ -45,7 +45,7 @@
     },
     {
       "id": "add_maybe",
-      "title": "Add two numbers that may be missing",
+      "title": "Sum, if any",
       "intro": "A step can be a blueprint: the number in the option arrives at the blueprint’s input.",
       "kind": "def",
       "statement": "(a b : Option Nat) : Option Nat",
@@ -57,7 +57,7 @@
     },
     {
       "id": "for_each",
-      "title": "Gather a list from each value",
+      "title": "For each",
       "intro": "“join” makes one list from two, with the values of the first in front.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
@@ -69,7 +69,7 @@
     },
     {
       "id": "all_pairs",
-      "title": "Make every pair from two lists",
+      "title": "Every pair",
       "intro": "A step for “for each” has to give a list, even when it makes only one pair.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
@@ -80,7 +80,7 @@
     },
     {
       "id": "tick",
-      "title": "Read the count and add one",
+      "title": "Tick",
       "intro": "The count arrives at the blueprint’s input. The pair’s first value is the reading, and its second is the new count.",
       "kind": "def",
       "statement": ": State Nat",
@@ -103,7 +103,7 @@
     },
     {
       "id": "pass_count",
-      "title": "Run one State after another",
+      "title": "State and then",
       "intro": "Running the first `State` gives a value and a new count. The function makes the next `State` from that value.",
       "kind": "def",
       "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
@@ -137,7 +137,7 @@
     },
     {
       "id": "number_all",
-      "title": "Number every value",
+      "title": "Numbering",
       "intro": "Pair each value of the list with a number of its own, counting up from the front of the list.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : State (List (Nat × α))",
@@ -153,7 +153,7 @@
       "beats": [
         {
           "id": "twice",
-          "text": "Here the step counts one back, as in “Step back only when possible”. From 1 its first use gives 0 and its second finds no number before 0, so the result is an empty option.",
+          "text": "Here the step counts one back, as in “Step back”. From 1 its first use gives 0 and its second finds no number before 0, so the result is an empty option.",
           "board": {
             "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
             "term": "match step n with\n  | Option.none => Option.none\n  | Option.some k => step k",

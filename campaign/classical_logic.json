@@ -7,7 +7,7 @@
   "levels": [
     {
       "id": "excluded_middle",
-      "title": "Reach q whether p holds or not",
+      "title": "Whether or not",
       "intro": "Each rule needs a proof you don’t have: one a `p`, the other a `¬p`. The Match on “excluded middle” hands you one of them in each case.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hpq : p → q) (hnpq : ¬p → q) : q",
@@ -19,7 +19,7 @@
     },
     {
       "id": "by_contrapositive",
-      "title": "Prove q when ¬q gives ¬p",
+      "title": "Reversed if",
       "intro": "“excluded middle” takes its proposition on {canvasLevel:1}. Pick one where knowing that it holds, and knowing that it fails, each help you reach the output.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
@@ -32,7 +32,7 @@
     },
     {
       "id": "de_morgan",
-      "title": "At least one proposition is false",
+      "title": "One fails",
       "intro": "To fill the output you have to know which of `p` and `q` fails, and `¬(p ∧ q)` does not say. With a proof of `p`, though, it turns any proof of `q` into `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
@@ -45,7 +45,7 @@
     },
     {
       "id": "not_not_elim",
-      "title": "Use a ¬¬p as a p",
+      "title": "Drop not not",
       "intro": "A `¬¬p` is a function that turns a `¬p` into `False`, so it holds no `p` to take out.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
@@ -58,7 +58,7 @@
     },
     {
       "id": "forall_em",
-      "title": "Every number satisfies P, or not",
+      "title": "All or not",
       "kind": "theorem",
       "intro": "“excluded middle” takes any proposition, even one nobody can settle, so all you have to make is `∀ n, P n`. The zone marked `Π` makes such a proposition about whatever number arrives inside it. Make `P n` from that number.",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
@@ -81,7 +81,7 @@
     },
     {
       "id": "exists_counterexample",
-      "title": "Find a counterexample",
+      "title": "Counterexample",
       "intro": "Not every value satisfies `P`, but nothing says which one fails. Where there is no counterexample, your level “No counterexample”, now a block, has something to say.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ¬(∀ x, P x)) : ∃ x, ¬P x",

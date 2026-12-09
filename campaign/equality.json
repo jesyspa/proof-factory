@@ -7,7 +7,7 @@
   "levels": [
     {
       "id": "reflexive",
-      "title": "Prove a equals itself",
+      "title": "Itself",
       "kind": "theorem",
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -16,7 +16,7 @@
     },
     {
       "id": "symmetric",
-      "title": "Reverse an equality",
+      "title": "Reversed equality",
       "intro": "The input proves `a = b`, but the output asks for `b = a`. Look at what the output asks for inside the case.",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
@@ -27,7 +27,7 @@
     },
     {
       "id": "substitute",
-      "title": "Transfer P from a to b",
+      "title": "Transfer P",
       "intro": "You have a proof of `P a`, and the output wants the same proposition about `b`.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
@@ -38,8 +38,8 @@
     },
     {
       "id": "flip_rule",
-      "title": "Turn a rule's equation around",
-      "intro": "The rule gives `f x = x` for any `x`, which is the wrong way around for the output. The “symm” block turns a proof of `a = b` into a proof of `b = a`, as you did in “Reverse an equality”.",
+      "title": "Reversed rule",
+      "intro": "The rule gives `f x = x` for any `x`, which is the wrong way around for the output. The “symm” block turns a proof of `a = b` into a proof of `b = a`, as you did in “Reversed equality”.",
       "kind": "theorem",
       "statement": "(α : Type) (f : α → α) (h : ∀ x, f x = x) (a : α) : a = f a",
       "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -48,7 +48,7 @@
     },
     {
       "id": "chain_two",
-      "title": "Join two equalities",
+      "title": "Chain",
       "intro": "The “trans” block joins two equalities that meet in the middle: the first ends at the value the second starts from.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
@@ -58,7 +58,7 @@
     },
     {
       "id": "equation_chain",
-      "title": "Join equalities that face opposite ways",
+      "title": "Opposite ends",
       "intro": "Both equalities end at `b`, but “trans” needs its second one to start there.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
@@ -67,7 +67,7 @@
     },
     {
       "id": "congruence",
-      "title": "Prove equal outputs",
+      "title": "Equal outputs",
       "intro": "The “congrArg” block uses one function on both sides of an equality, because equal inputs give equal results. The function goes in on {canvasLevel:1}, since it shows up in the type the block makes.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
@@ -78,7 +78,7 @@
     },
     {
       "id": "congr_chain",
-      "title": "Carry an equality through a function",
+      "title": "Through a function",
       "intro": "The output starts at `g a`, and neither equality does. Make one that does.",
       "kind": "theorem",
       "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",

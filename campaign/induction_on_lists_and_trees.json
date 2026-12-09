@@ -15,7 +15,7 @@
     {
       "from": "ListsAndTrees",
       "id": "length",
-      "title": "Count the values",
+      "title": "Count",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : Nat",
       "solution": "match xs with\n  | List.nil => Nat.zero\n  | List.cons _ t => Nat.succ (length α t)"
@@ -23,7 +23,7 @@
     {
       "from": "ListsAndTrees",
       "id": "append",
-      "title": "Join two lists",
+      "title": "Join",
       "kind": "def",
       "statement": "(α : Type) (xs ys : List α) : List α",
       "solution": "match xs with\n  | List.nil => ys\n  | List.cons h t => List.cons h (append α t ys)"
@@ -31,7 +31,7 @@
     {
       "from": "ListsAndTrees",
       "id": "map",
-      "title": "Change every value",
+      "title": "Change all",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)"
@@ -39,7 +39,7 @@
     {
       "from": "ListsAndTrees",
       "id": "reverse",
-      "title": "Reverse a list",
+      "title": "Reverse",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : List α",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => append α (reverse α t) (List.cons h List.nil)"
@@ -55,7 +55,7 @@
     {
       "from": "InductionOnNumbers",
       "id": "succ_congr",
-      "title": "Add one to both sides",
+      "title": "+1 both sides",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "solution": "congrArg (fun x => Nat.succ x) h"
@@ -63,7 +63,7 @@
     {
       "from": "InductionOnNumbers",
       "id": "zero_add",
-      "title": "Zero plus n is n",
+      "title": "Zero plus",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)"
@@ -71,7 +71,7 @@
     {
       "from": "InductionOnNumbers",
       "id": "succ_add",
-      "title": "Move a “+1” out of a sum",
+      "title": "“+1” out",
       "kind": "theorem",
       "statement": "(m n : Nat) : Nat.succ m + n = Nat.succ (m + n)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (succ_add m k)"
@@ -79,7 +79,7 @@
     {
       "from": "InductionOnNumbers",
       "id": "add_comm",
-      "title": "Swap the two numbers in a sum",
+      "title": "Swapped sum",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + n = n + m",
       "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (succ_congr _ _ (add_comm m k)) (Eq.symm (succ_add k m))"
@@ -88,8 +88,8 @@
   "levels": [
     {
       "id": "length_append",
-      "title": "The length of a joined list",
-      "intro": "“length” and “join” are your levels “Count the values” and “Join two lists”, ready to use. Prove that a joined list is as long as its two lists together; in the “cons” case, Self can prove this for the shorter list `t`.",
+      "title": "Joined length",
+      "intro": "“length” and “join” are your levels “Count” and “Join”, ready to use. Prove that a joined list is as long as its two lists together; in the “cons” case, Self can prove this for the shorter list `t`.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -100,7 +100,7 @@
     },
     {
       "id": "append_nil",
-      "title": "Joining an empty list on the right",
+      "title": "Join empty",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "intro": "Self proves the proposition about `t`, and “congrArg” needs a function on {canvasLevel:1} that puts `h` in front of both sides. Pick a “cons” block, click it onto that empty input to wire it there on the input’s layer, and wire `h` to its first input. Make blueprint turns it into a function of its empty input, while `h` stays wired in.",
@@ -112,7 +112,7 @@
     },
     {
       "id": "reverse_append_singleton",
-      "title": "The last value comes out first",
+      "title": "Last comes first",
       "intro": "To reverse `h :: t`, “reverse” reverses `t` and then joins `[h]` on the end. Give “congrArg” a function that does that last step to both sides of what Self proves.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) (x : α) : reverse α (append α xs (List.cons x List.nil)) = List.cons x (reverse α xs)",
@@ -124,7 +124,7 @@
     },
     {
       "id": "reverse_reverse",
-      "title": "Reversing twice restores the list",
+      "title": "Reverse twice",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
       "intro": "“∀ xs x, reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front. Use it for the first step into “trans”, with the list and the value that bring `h` to the front.",
