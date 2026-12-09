@@ -1,0 +1,14 @@
+# The host installs the pre-push hook into the shared hooks dir, which every
+# worktree uses. It chains with the other host hooks and sets no git config.
+default_install_hook_types: [pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: fast-suite
+        name: fast suite
+        entry: ./pre-push-suite.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [pre-push]

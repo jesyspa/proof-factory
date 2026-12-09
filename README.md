@@ -79,7 +79,7 @@ The script replays each saved To Lean program in isolation and prints disagreeme
 
 ## Tests
 
-Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.mjs` imports the `*.cases.*` files into one process, sharing fixtures and batching the Lean checks. `./worktree-setup.sh` installs the editor's dependencies. To rerun a file, use `./test.sh editor/level.cases.ts`. The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan.
+Run `./test.sh` (or `node --test`) for the fast suite. `proving-with-pipes.test.mjs` imports the `*.cases.*` files into one process, sharing fixtures and batching the Lean checks. `./worktree-setup.sh` installs the editor's dependencies. The pre-push hook, declared in `.pre-commit-config.yaml` and installed by the host into the shared hooks dir, runs `./pre-push-suite.sh` (the fast suite with `GIT_*` cleared) and refuses the push on failure; run `pre-commit install` once if the host has not. To rerun a file, use `./test.sh editor/level.cases.ts`. The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan.
 
 Run `BOTS_RUN_SLOW=1 ./test.sh` to include campaign sweeps, fuzzing, and the browser smoke test. Set the same variable when rerunning a file with nightly cases. Use `node editor/fuzz.ts [runs] [edits] [seed]` for a longer manual fuzz session.
 
