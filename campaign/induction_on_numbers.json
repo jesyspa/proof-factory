@@ -7,11 +7,11 @@
   "library": [
     {
       "from": "NaturalNumbersAndRecursion",
-      "id": "iterate",
-      "title": "Use a function n times",
+      "id": "double",
+      "title": "Double a number",
       "kind": "def",
-      "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
-      "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)"
+      "statement": "(n : Nat) : Nat",
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))"
     }
   ],
   "levels": [
@@ -28,7 +28,7 @@
     {
       "id": "succ_congr",
       "title": "Add one to both sides",
-      "intro": "“congrArg” needs a function to use on both sides. The “+1” block on {canvasLevel:1} makes a number, not a function. Selecting it brings up Make blueprint, which turns it into a function that takes the number left empty.",
+      "intro": "“congrArg” needs a function here too. Selecting the “+1” block on {canvasLevel:1} brings up Make blueprint, which turns it into one.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -97,15 +97,27 @@
       "outro": "The first step swaps the sum under the “+1”, and the second moves that “+1” back into the sum, onto `k`."
     },
     {
-      "id": "iterate_succ",
-      "title": "Using “+1” n times adds n",
-      "intro": "“repeat” is your level “Use a function n times”, ready to use. The output says that using “+1” `n` times on `x` gives the same number as `x + n`.",
+      "id": "add_right_comm",
+      "title": "Swap later numbers",
+      "intro": "`b` and `c` have to change places, but the left side adds `b` to `a` first. The given step regroups the sum so that `b + c` is on its own.",
       "kind": "theorem",
-      "statement": "(n x : Nat) : iterate (fun y => Nat.succ y) n x = x + n",
-      "allows": { "constants": ["Eq.refl", "succ_congr", "iterate"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "statement": "(a b c : Nat) : a + b + c = a + c + b",
+      "allows": { "constants": ["Nat.add", "add_assoc", "add_comm", "Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "noInfer": ["congrArg 4"],
+      "start": "Eq.trans (add_assoc a b c) _",
+      "solution": "Eq.trans (add_assoc a b c) (Eq.trans (congrArg (fun x => a + x) (add_comm b c)) (Eq.symm (add_assoc a c b)))",
+      "outro": "Your earlier proofs did all the work: regroup, swap inside the parentheses, and group back."
+    },
+    {
+      "id": "double_is_sum",
+      "title": "Doubling is adding",
+      "intro": "“double” is your level “Double a number”, ready to use. In the “+1” case, what Self proves needs more work before it fits the output.",
+      "kind": "theorem",
+      "statement": "(n : Nat) : double n = n + n",
+      "allows": { "constants": ["double", "Eq.refl", "succ_congr", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
-      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (iterate_succ k x)",
-      "outro": "“repeat” and `+` both count down `n` and put one “+1” on `x` for each step."
+      "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (Eq.trans (succ_congr _ _ (double_is_sum k)) (Eq.symm (succ_add k k)))",
+      "outro": "“double” puts two “+1”s on for each step down, and `n + n` has one on each of its numbers. “∀ m n, m + 1 + n = m + n + 1” moved the second one out to match."
     }
   ],
   "scenes": [
@@ -127,7 +139,7 @@
     },
     {
       "id": "closing",
-      "before": "end",
+      "before": "add_right_comm",
       "title": "Every number",
       "beats": [
         {

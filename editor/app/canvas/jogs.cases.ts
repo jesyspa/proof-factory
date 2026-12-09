@@ -19,7 +19,6 @@ function jogs(path: Pt[]): number[] {
 // lower one that shrinks.
 const CROWDED: Record<string, number> = {
   'PredicateLogic/match_exists_build reference': 3,
-  'Equality/substitute_back reference': 2,
   'Equality/congr_chain fresh': 1,
   'Polymorphism/swap_numbers fresh': 4,
   'Polymorphism/twice_both reference': 1,
@@ -34,6 +33,12 @@ const CROWDED: Record<string, number> = {
   'Equality/symmetric reference': 1,
   'Equality/substitute fresh': 1,
   'Equality/substitute reference': 1,
+  'Equality/both_arguments fresh': 2,
+  'Equality/both_arguments reference': 3,
+  'Equality/through_witness fresh': 3,
+  'Equality/through_witness reference': 3,
+  'ComputationAndCases/both_false reference': 1,
+  'ComputationAndCases/use_the_result reference': 1,
   'ComputationAndCases/both_same fresh': 1,
   'InductionOnNumbers/add_succ reference': 1,
   'InductionOnNumbers/succ_congr reference': 1,
@@ -42,7 +47,6 @@ const CROWDED: Record<string, number> = {
   'InductionOnNumbers/add_assoc fresh': 1,
   'InductionOnNumbers/add_assoc reference': 1,
   'InductionOnNumbers/add_comm reference': 1,
-  'InductionOnNumbers/iterate_succ reference': 1,
   'InductivePredicates/even_add reference': 1,
   'IndexedData/first_item fresh': 1,
   'IndexedData/copies fresh': 1,

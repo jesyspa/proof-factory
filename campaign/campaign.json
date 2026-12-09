@@ -311,7 +311,9 @@
         { "id": "by_contrapositive", "title": "Prove q when ¬q gives ¬p" },
         { "id": "de_morgan", "title": "At least one proposition is false" },
         { "id": "not_not_elim", "title": "Use a ¬¬p as a p" },
-        { "id": "forall_em", "title": "Every number satisfies P, or not" }
+        { "id": "forall_em", "title": "Every number satisfies P, or not" },
+        { "id": "no_counterexample", "title": "No counterexample" },
+        { "id": "exists_counterexample", "title": "Find a counterexample" }
       ],
       "scenes": [
         { "id": "either_way", "before": "excluded_middle", "title": "Split on a proposition" },
@@ -329,12 +331,13 @@
         { "id": "reflexive", "title": "Prove a equals itself" },
         { "id": "symmetric", "title": "Reverse an equality" },
         { "id": "substitute", "title": "Transfer P from a to b" },
-        { "id": "substitute_back", "title": "Transfer P from b to a" },
         { "id": "flip_rule", "title": "Turn a rule's equation around" },
         { "id": "chain_two", "title": "Join two equalities" },
         { "id": "equation_chain", "title": "Join equalities that face opposite ways" },
         { "id": "congruence", "title": "Prove equal outputs" },
-        { "id": "congr_chain", "title": "Carry an equality through a function" }
+        { "id": "congr_chain", "title": "Carry an equality through a function" },
+        { "id": "both_arguments", "title": "Both arguments" },
+        { "id": "through_witness", "title": "Through a witness" }
       ],
       "scenes": [
         { "id": "same", "before": "reflexive", "title": "Equal values" },
@@ -354,7 +357,10 @@
       "track": "proofs",
       "levels": [
         { "id": "two_plus_two", "title": "Two plus two is four" },
-        { "id": "both_same", "title": "Test one Bool against itself" }
+        { "id": "both_false", "title": "Run both true" },
+        { "id": "both_same", "title": "Test one Bool against itself" },
+        { "id": "either_order", "title": "Either order" },
+        { "id": "use_the_result", "title": "Read the result" }
       ],
       "scenes": [
         { "id": "running", "before": "two_plus_two" }
@@ -376,11 +382,12 @@
         { "id": "add_assoc", "title": "Regroup a sum" },
         { "id": "mul_one", "title": "Multiply by one" },
         { "id": "add_comm", "title": "Swap the two numbers in a sum" },
-        { "id": "iterate_succ", "title": "Using “+1” n times adds n" }
+        { "id": "add_right_comm", "title": "Swap later numbers" },
+        { "id": "double_is_sum", "title": "Doubling is adding" }
       ],
       "scenes": [
         { "id": "self_proof", "before": "zero_add", "title": "One case for each kind of number" },
-        { "id": "closing", "before": "end", "title": "Every number" }
+        { "id": "closing", "before": "add_right_comm", "title": "Every number" }
       ]
     },
     {

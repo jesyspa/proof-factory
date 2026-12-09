@@ -28,15 +28,45 @@
       "outro": "`2 + 2` runs to 4, so a proof of `4 = 4` is a proof of `2 + 2 = 4`."
     },
     {
+      "id": "both_false",
+      "title": "Run both true",
+      "intro": "“both true” is your level “Test whether both Bools are true”, ready to use. Prove what it gives for these two Bools.",
+      "kind": "theorem",
+      "statement": ": both_true Bool.true Bool.false = Bool.false",
+      "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Eq.refl 1"],
+      "solution": "Eq.refl Bool.false"
+    },
+    {
       "id": "both_same",
       "title": "Test one Bool against itself",
-      "intro": "“both true” is your level “Test whether both Bools are true”, ready to use. It cannot run while `b` is unknown, but a Match on `b` has a case for each Bool.",
+      "intro": "“both true” cannot run while `b` is unknown, but a Match on `b` has a case for each Bool.",
       "kind": "theorem",
       "statement": "(b : Bool) : both_true b b = b",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => _",
       "solution": "match b with\n  | Bool.false => Eq.refl _\n  | Bool.true => Eq.refl _",
       "outro": "Each case knows which Bool `b` is, so “both true” can run there. One proof for each case covers every Bool."
+    },
+    {
+      "id": "either_order",
+      "title": "Either order",
+      "intro": "The two sides give “both true” the same Bools in opposite orders. Knowing one Bool is not enough for both sides to run.",
+      "kind": "theorem",
+      "statement": "(a b : Bool) : both_true a b = both_true b a",
+      "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match a with\n  | Bool.false =>\n    match b with\n    | Bool.false => Eq.refl _\n    | Bool.true => Eq.refl _\n  | Bool.true =>\n    match b with\n    | Bool.false => Eq.refl _\n    | Bool.true => Eq.refl _",
+      "outro": "A Match inside each case gives four cases, one for each pair of Bools."
+    },
+    {
+      "id": "use_the_result",
+      "title": "Read the result",
+      "intro": "The input’s type has blocks to run too. In each case of a Match on `a`, see what the input now says.",
+      "kind": "theorem",
+      "statement": "(a b : Bool) (h : both_true a b = Bool.true) : a = Bool.true",
+      "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match a with\n  | Bool.false => h\n  | Bool.true => Eq.refl _",
+      "outro": "Where `a` is false, “both true” runs to false, so the input says `false = true`. That is what the output asks for in that case."
     }
   ],
   "scenes": [
