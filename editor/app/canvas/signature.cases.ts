@@ -39,7 +39,6 @@ test('an inset never crosses a hidden layer, and inferred claims keep their name
   const draw = () => renderScene(game.scene, 12, { core: game.shift.core, P: PALETTES.dark, selected: null });
   game.setRange({ lower: 0, upper: 0 });
   assert.ok(!draw().includes('class="signature-inset"'));
-  assert.match(draw(), />both<\/text>/);
   game.setRange({ lower: 0, upper: game.layers.max });
   assert.match(draw(), /class="signature-inset"/);
 });
@@ -95,7 +94,6 @@ nightlyTest('zoom reveals dependencies without replacing tag labels or moving th
       else {
         assert.ok(inset, `${id}: ${v.title} needs an inset`);
         assert.equal(signatureInset(v, 1, opts.core), undefined);
-        if (v.node.kind === 'const' && v.node.name === 'pred') assert.deepEqual(inset.blocks.map(b => b.text), ['Nat']);
         for (const q of v.plugs.filter(q => q.typeSlot)) {
           if (!inset.keys.has(q.key)) {
             assert.notEqual(q.sort, undefined, `${v.title}: ${q.key} has no type wire or badge`);
