@@ -67,6 +67,8 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 ### Topics
 
 - The campaign is a graph of topics. Each topic declares the topics it needs, and the player chooses among the open ones.
+- Each level in a topic asks for something the earlier levels did not; a level that repeats an earlier move at other types is cut.
+- A topic ends with a level or two that combine its new idea with itself or with earlier topics, such as a Match inside a Match case or a pair inside a sum.
 - Functions teaches that ports give values of various types, that a block has fixed types and transforms the values fed into it, and that a zone organizes part of a board or becomes a blueprint to use as a block elsewhere. Its examples use values of several types.
 - Polymorphism is motivated by reusing the same functions in different contexts.
 
