@@ -261,6 +261,12 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     if (uncap(t)) return;
     const addPort = t.closest('[data-addport]')?.getAttribute('data-addport');
     if (addPort) { game.addPort(addPort); ctx.refresh(); return; }
+    const stepper = t.closest('[data-stepnumber]');
+    if (stepper) {
+      const id = stepper.getAttribute('data-stepnumber')!, delta = Number(stepper.getAttribute('data-delta')) < 0 ? -1 : 1;
+      if (game.numberSteps(id)?.[delta < 0 ? 'less' : 'more']) { cancelWire(); game.stepNumber(id, delta); ctx.refresh(); }
+      return;
+    }
     const pending = pendingPlug(view.wiring);
     const nid = t.closest('[data-node]')?.getAttribute('data-node');
     const part = nid ? game.scene.byId.get(nid) : undefined;

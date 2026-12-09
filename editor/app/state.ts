@@ -822,6 +822,12 @@ export class Game {
     n.applyCount = this.analysis.applications.get(id)!.count + delta;
   });
 
+  // Whether the Number block `id` can step down or up, or undefined if it is no Number block.
+  numberSteps(id: NodeId): { less: boolean; more: boolean } | undefined {
+    const n = this.machine.nodes.find((x) => x.id === id);
+    if (!this.job.allows.numerals || n?.kind !== 'const' || isLocked(n) || !numeral(n.name)) return;
+    return { less: n.name !== '0', more: true };
+  }
   stepNumber = (id: NodeId, delta: -1 | 1) => this.edit((m) => {
     const n = m.nodes.find((x) => x.id === id);
     if (!this.job.allows.numerals || n?.kind !== 'const' || isLocked(n) || !numeral(n.name) || (delta < 0 && n.name === '0')) return 'This number cannot change';

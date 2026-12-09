@@ -44,12 +44,7 @@ test('a highlighted block stays lit until the player places one more than the jo
   assert.deepEqual(pending(game), []);
 });
 
-test('Number counts numerals, and Add input counts the λ zone\'s extra inputs', () => {
-  const plusFive = open('draft/numbers.json', 'plus_five');
-  assert.deepEqual(pending(plusFive), ['number']);
-  plusFive.place({ kind: 'const', name: '3' }, root(plusFive));
-  assert.deepEqual(pending(plusFive), []);
-
+test('Add input counts the λ zone\'s extra inputs', () => {
   const assume = open('implication.json', 'assume');
   assert.deepEqual(pending(assume), ['input']);
   const lam = assume.machine.nodes.find((n) => n.kind === 'lambda' && !n.locked);

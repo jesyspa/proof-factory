@@ -44,6 +44,7 @@ export interface DrawOpts {
   core?: Core;
   highlightInput?: boolean;
   canAddPort?: (id: string) => boolean;
+  canStepNumber?: (id: string) => { less: boolean; more: boolean } | undefined; // the −/+ on a Number block
   addPortRefusal?: (id: string) => string | undefined; // why the control is disabled
   canResize?: (id: string) => boolean;
   canDivide?: boolean;
@@ -610,6 +611,14 @@ function addPort(v: Part, o: DrawOpts) {
     label('+', x + w / 2, y + w / 2, w, { fill: o.P.text, size: 14, anchor: 'middle' }) + '</g>';
 }
 
+function stepButtons(v: Part, o: DrawOpts, can: { less: boolean; more: boolean }) {
+  const w = 18, gap = 4, x = v.x + v.w / 2 - w - gap / 2, y = v.y - w - 3;
+  const one = (delta: -1 | 1, dx: number, text: string, on: boolean, name: string) =>
+    `<g data-stepnumber="${esc(v.id)}" data-delta="${delta}" class="add-port"${on ? '' : ' aria-disabled="true" opacity="0.45"'}><title>${name}</title>${rect({ x: x + dx, y, w, h: w }, `fill="${o.P.plugFill}" stroke="${o.P.edge}" stroke-width="1.5" rx="4"`)}` +
+    label(text, x + dx + w / 2, y + w / 2, w, { fill: o.P.text, size: 14, anchor: 'middle' }) + '</g>';
+  return one(-1, 0, '−', can.less, 'Decrease number') + one(1, w + gap, '+', can.more, 'Increase number');
+}
+
 function armDivider(left: Part, right: Part, P: Palette) {
   const id = esc(left.id), x = left.x + left.w + K.ARM_GUTTER / 2, y = left.y + 13;
   const value = Math.round(100 * left.w / (left.w + right.w));
@@ -735,6 +744,8 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     if (v.shape === 'block') {
       const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset, seen));
       blocks += at(body + (inset ? drawInset(v, inset, o.P) : ''));
+      const stepper = !shade && v.kind === 'const' ? o.canStepNumber?.(v.id) : undefined;
+      if (stepper) plugs += at(stepButtons(v, o, stepper));
     }
     else if (v.shape === 'match') {
       // The arms, in the coordinates the Match is drawn in.

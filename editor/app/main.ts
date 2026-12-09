@@ -162,7 +162,7 @@ function main() {
         drawn = shown;
         board.scene(renderScene(game.scene, scale, {
           P, core, values, labelOpen, nameNote: game.job.nameNote, selected: view.selected, highlightInput: firstUse.inputPending,
-          canAddPort: (id) => !busy && game.canAddPort(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
+          canAddPort: (id) => !busy && game.canAddPort(id), canStepNumber: (id) => busy ? undefined : game.numberSteps(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
         }));
         markTargets();
         gripScale = scale;

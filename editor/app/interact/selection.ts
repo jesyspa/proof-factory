@@ -1,4 +1,3 @@
-import { numeral } from '../../../core/notation.ts';
 import { isLocked, nodeDeleteRefusal, portDeleteRefusal } from '../../edit.ts';
 import { isAbstracted, isZone, portKey } from '../../graph.ts';
 import type { End, Outlet } from '../../graph.ts';
@@ -119,7 +118,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
   function steps() {
     const n = selectedNode();
     if (!n || isLocked(n)) return;
-    if (n.kind === 'const') return game.job.allows.numerals && numeral(n.name) ? { number: true, less: n.name !== '0', more: true } : undefined;
+    if (n.kind === 'const') { const c = game.numberSteps(n.id); return c && { number: true, ...c }; }
     if (n.kind !== 'build' || !game.job.allows.build) return;
     const less = !!game.buildStep(n.id, -1), more = !!game.buildStep(n.id, 1);
     return more || (game.analysis.applications.get(n.id)?.count ?? 0) > 1 ? { number: false, less, more } : undefined;

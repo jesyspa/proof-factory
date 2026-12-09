@@ -59,6 +59,16 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
   }
   const later = () => { clearTimeout(leaving); leaving = window.setTimeout(hide, 500); };
 
+  // Runs an action. Stepping is repeated, so its actions stay up beside the redrawn item.
+  function act(s: NonNullable<typeof subject>, id: Action['id']) {
+    const again = id === 'less' || id === 'more';
+    const node = s.sel.kind === 'node' ? s.sel.id : undefined;
+    hide();
+    actions.run(s.sel, id);
+    const el = again && node ? svg.querySelector(`[data-node="${CSS.escape(node)}"]`) : null;
+    if (el) show(s.sel.kind === 'node' && s.sel.outlet?.kind === 'out' ? { kind: 'node', id: node! } : s.sel, el, from);
+  }
+
   svg.addEventListener('pointermove', (e) => {
     if (e.buttons || busy()) { if (subject) hide(); return; }
     const t = e.target as Element, pointer = { x: e.clientX, y: e.clientY };
@@ -94,8 +104,7 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     const id = (e.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action as Action['id'] | undefined;
     const s = subject;
     if (!id || !s) return;
-    hide();
-    actions.run(s.sel, id);
+    act(s, id);
   });
 
   return {
@@ -104,9 +113,7 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     key(k: string) {
       const action = subject?.list.find((a) => a.press === k || (k === 'backspace' && a.id === 'delete'));
       if (!action || !subject) return false;
-      const { sel } = subject;
-      hide();
-      actions.run(sel, action.id);
+      act(subject, action.id);
       return true;
     },
   };
