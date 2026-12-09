@@ -1,0 +1,88 @@
+{
+  "id": "HigherKinds",
+  "title": "Higher kinds",
+  "intro": "A test fixture for type operators; no campaign lists it.",
+  "levels": [
+    {
+      "id": "Pair",
+      "title": "Pair",
+      "intro": "Type.",
+      "outro": "Type.",
+      "kind": "def",
+      "statement": "(α : Type) : Type",
+      "allows": {
+        "constants": [
+          "Prod"
+        ],
+        "build": true,
+        "lambda": true
+      },
+      "solution": "α × α"
+    },
+    {
+      "id": "Comp",
+      "title": "Comp",
+      "intro": "Type.",
+      "outro": "Type.",
+      "kind": "def",
+      "statement": "(F G : Type → Type) : Type → Type",
+      "allows": {
+        "constants": [],
+        "build": true,
+        "lambda": true
+      },
+      "solution": "fun α => F (G α)"
+    },
+    {
+      "id": "Twice",
+      "title": "Twice",
+      "intro": "Type.",
+      "outro": "Type.",
+      "kind": "def",
+      "statement": "(F : Type → Type) : Type → Type",
+      "allows": {
+        "constants": [
+          "Comp"
+        ],
+        "build": true,
+        "lambda": true
+      },
+      "solution": "Comp F F"
+    },
+    {
+      "id": "ListLists",
+      "title": "ListLists",
+      "intro": "Type.",
+      "outro": "Type.",
+      "kind": "def",
+      "statement": ": Type → Type",
+      "allows": {
+        "constants": [
+          "Twice",
+          "List"
+        ],
+        "build": true
+      },
+      "solution": "Twice List"
+    },
+    {
+      "id": "swapAll",
+      "title": "swapAll",
+      "intro": "Type.",
+      "outro": "Type.",
+      "kind": "def",
+      "statement": ": (α β : Type) → α × β → β × α",
+      "allows": {
+        "constants": [
+          "Prod.mk",
+          "Prod.fst",
+          "Prod.snd"
+        ],
+        "build": true,
+        "lambda": true,
+        "pi": true
+      },
+      "solution": "fun α β p => Prod.mk (Prod.snd p) (Prod.fst p)"
+    }
+  ]
+}

@@ -460,7 +460,22 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   // A blueprint abstracts its node's capped sockets.
   function wrap(n: Node, v: Val): Val {
     const vs = caps.get(n.id) ?? [];
-    return vs.length ? { term: M.lams(vs, v.term), type: M.pis(vs, v.type) } : v;
+    if (!vs.length) return v;
+    return { term: etaContractedFormer(v.term, vs) ?? M.lams(vs, v.term), type: M.pis(vs, v.type) };
+  }
+
+  // A type former applied to the abstracted inputs and nothing else of them,
+  // such as `List x0`, is the former itself: `List`, not `x0 ↦ List x0`.
+  function etaContractedFormer(term: Term, vs: Var[]): Term | undefined {
+    const [head, args] = spine(term);
+    if (head.tag !== 'const' || args.length < vs.length) return;
+    const fixed = args.slice(0, args.length - vs.length);
+    if (!vs.every((v, i) => args[fixed.length + i] === v) || fixed.some((a) => vs.some((v) => occurs(v, a)))) return;
+    try {
+      let type = boardDeclaration(core, head.name).type;
+      while (type.tag === 'pi') type = type.body;
+      return type.tag === 'sort' ? app(head, ...fixed) : undefined;
+    } catch { return; }
   }
 
   // ---------- values ----------

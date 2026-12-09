@@ -12,7 +12,8 @@ import { behaviorGoal } from './behavior-goals.mjs';
 /**
  * A closed example applies the player's definition and the reference to the
  * same arguments; an open equation states two sides about the player's alone.
- * @typedef {{ args: Term[], observe: (value: Term) => Term }
+ * A type former has no cases of its own: they apply both sides to library types.
+ * @typedef {{ args: Term[], observe: (value: Term) => Term, former?: boolean }
  *   | { scope: Scope, equation: (f: Term) => [Term, Term] }} Case
  */
 
@@ -320,11 +321,11 @@ function installReference(core, ref) {
 
 /**
  * @param {string} chapter @param {string} job @param {Core} core @param {string} name
- * @param {Definition | null} reference
+ * @param {Definition | null} reference @param {number} [inputs]
  * @returns {'not-tested' | 'passed' | 'failed'}
  */
-export function behaviorVerdict(chapter, job, core, name, reference) {
-  const cases = casesFor(chapter, job);
+export function behaviorVerdict(chapter, job, core, name, reference, inputs) {
+  const cases = reference ? casesOf(chapter, job, reference, inputs) : [];
   if (!cases.length || !reference) return 'not-tested';
   const player = constant(name);
   const ref = installReference(core, reference);
@@ -333,6 +334,43 @@ export function behaviorVerdict(chapter, job, core, name, reference) {
     if (differs(core, a, b, scope)) return 'failed';
   }
   return 'passed';
+}
+
+// Library types to try for a binder of the given kind: a type, or a type operator.
+/** @param {Term} domain @returns {Term[] | undefined} */
+function typeChoices(domain) {
+  if (domain.tag === 'sort' && domain.level === 1) return [nat, bool];
+  if (domain.tag === 'pi' && domain.domain.tag === 'sort' && domain.domain.level === 1 && domain.body.tag === 'sort' && domain.body.level === 1)
+    return [constant('Option'), constant('List')];
+  return undefined;
+}
+
+// Cases for a definition whose value is a type or a type operator: each of its
+// inputs, and the arguments the result takes, are library types, tried in
+// every combination. `inputs` counts the statement's own inputs.
+/** @param {Definition} reference @param {number} [inputs] @returns {Case[]} */
+function formerCases(reference, inputs = Infinity) {
+  /** @type {Term[][]} */
+  const choices = [];
+  let type = reference.type;
+  for (; type.tag === 'pi'; type = type.body) {
+    const options = typeChoices(type.domain);
+    if (!options) return [];
+    choices.push(options);
+  }
+  if (type.tag !== 'sort' || !choices.length) return [];
+  const given = Math.min(inputs, choices.length);
+  return Array.from({ length: Math.min(2 ** choices.length, 8) }, (_, k) => {
+    const picked = choices.map((options, p) => options[(k >> p) & 1]);
+    const rest = picked.slice(given);
+    return { args: picked.slice(0, given), observe: (/** @type {Term} */ v) => app(v, ...rest), former: true };
+  });
+}
+
+/** The job's own cases, or those a type former gets without any. @param {string} chapter @param {string} job @param {Definition} reference @param {number} [inputs] @returns {Case[]} */
+function casesOf(chapter, job, reference, inputs) {
+  const own = casesFor(chapter, job);
+  return own.length ? own : formerCases(reference, inputs);
 }
 
 /** @param {string} chapter @param {string} job @returns {Case[]} */
@@ -370,9 +408,9 @@ export function evaluate(core, term, fuel = { left: 512 }) {
   return t;
 }
 
-/** @param {string} chapter @param {string} job @param {Core} core @param {Definition} reference */
-export function behaviorExamples(chapter, job, core, reference) {
-  const cases = (chapter === 'Lists' && job === 'map' ? mapExamples : casesFor(chapter, job))
+/** @param {string} chapter @param {string} job @param {Core} core @param {Definition} reference @param {number} [inputs] */
+export function behaviorExamples(chapter, job, core, reference, inputs) {
+  const cases = (chapter === 'Lists' && job === 'map' ? mapExamples : casesOf(chapter, job, reference, inputs))
     .filter((c) => 'args' in c);
   const shown = cases.length > 3 ? [cases[0], cases[cases.length - 2], cases[cases.length - 1]] : cases;
   const ref = constant(reference.name);
@@ -400,6 +438,8 @@ function size(t) {
 /** @param {Extract<Case, { args: Term[] }>} c @param {Definition} reference
  *  @param {import('../core/show.ts').ShowHooks} hooks */
 function caseInput(c, reference, hooks) {
+  // A type former reads as the application: `Comp Option List Nat`.
+  if (c.former) return show(c.observe(app(constant(reference.name), ...c.args)), hooks);
   const parts = [];
   let type = reference.type;
   for (const arg of c.args) {
@@ -425,9 +465,9 @@ export const behaviorCopy = {
 };
 
 /** @param {string} chapter @param {string} job @param {Core} core @param {string} name
- *  @param {Definition} reference */
-export function behaviorCounterexample(chapter, job, core, name, reference) {
-  const cases = casesFor(chapter, job).map((c) => ({ c, rank: 'args' in c
+ *  @param {Definition} reference @param {number} [inputs] */
+export function behaviorCounterexample(chapter, job, core, name, reference, inputs) {
+  const cases = casesOf(chapter, job, reference, inputs).map((c) => ({ c, rank: 'args' in c
     ? c.args.reduce((sum, a) => sum + size(a), 0) : Infinity }));
   cases.sort((a, b) => a.rank - b.rank);
   const player = constant(name), ref = installReference(core, reference);

@@ -7,7 +7,7 @@ import { leanCore } from '../core/prelude.ts';
 import { behaviorGoal } from './behavior-goals.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { hiddenMentions } from './names.mjs';
-import { floorOf, parseSolution, requirements } from './solution.mjs';
+import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
 /** @typedef {import('./schema.mjs').Level} Level */
@@ -77,10 +77,22 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   return found;
 }
 
+// Whether a statement's type ends in a sort, like `Type → Type`.
+/** @param {import('./solution.mjs').Ast} type @returns {boolean} */
+function formsTypes(type) {
+  if (type.tag === 'binop' && type.op === '→') return formsTypes(type.right);
+  if (type.tag === 'forall') return formsTypes(type.body);
+  return type.tag === 'ident' && (type.name === 'Type' || type.name === 'Prop');
+}
+
 /** @param {Level} job @returns {Problem[]} The allows block, and the connective machines a proof needs. */
-export function paletteShapeProblems({ id, statement, solution, allows }) {
+export function paletteShapeProblems({ id, kind, statement, solution, allows }) {
   /** @type {Problem[]} */
   const found = [];
+  // A theorem proves a proposition; a type former is a value, so it is a def.
+  if (kind === 'theorem' && formsTypes(parseStatement(statement).type)) {
+    found.push({ job: id, field: 'kind', message: 'a theorem cannot have a type former as its type: make it a def' });
+  }
   const keys = Object.keys(allows);
   const missing = ['constants', ...features].filter((k) => !keys.includes(k));
   if (missing.length) found.push({ job: id, field: 'allows', message: `does not say whether ${missing.join(', ')} is allowed` });

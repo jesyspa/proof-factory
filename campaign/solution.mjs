@@ -126,6 +126,16 @@ class Parser {
         const quantifier = this.next() === '∀' ? 'forall' : 'exists';
         return { tag: quantifier, binders: this.binders(','), body: this.term() };
       }
+      case '(': {
+        // `(α β : Type) → B` is the dependent arrow, as `∀ (α β : Type), B`.
+        let k = 1;
+        while (isName(this.peek(k))) k++;
+        if (k === 1 || this.peek(k) !== ':') return this.application();
+        const binders = [];
+        while (this.peek() === '(') binders.push(...this.binderGroup());
+        this.expect('→');
+        return { tag: 'forall', binders, body: this.term(25) };
+      }
       case '¬':
         this.next();
         return { tag: 'not', arg: this.term(40) };
@@ -157,13 +167,14 @@ class Parser {
       case 'nomatch':
         this.next();
         return { tag: 'nomatch', scrutinee: this.term() };
-      default: {
-        const fn = this.atom();
-        const args = [];
-        while (this.peek() === '(' || isName(this.peek())) args.push(this.argument());
-        return args.length ? { tag: 'app', fn, args } : fn;
-      }
+      default: return this.application();
     }
+  }
+  application() {
+    const fn = this.atom();
+    const args = [];
+    while (this.peek() === '(' || isName(this.peek())) args.push(this.argument());
+    return args.length ? { tag: 'app', fn, args } : fn;
   }
   argument() {
     if (this.peek() === '(' && isName(this.peek(1)) && this.peek(2) === ':=') {

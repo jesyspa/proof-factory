@@ -172,7 +172,7 @@ export class Shift extends ChapterJobs {
     const { definition, lean, errors } = machines.at(-1)!.verdict;
     if (!definition || !lean || errors.length) return { goal, examples: [] };
     const examples = values ? valueExamples(this, i, core, definition.name)
-      : behaviorExamples(this.chapter.id, id, core, definition);
+      : behaviorExamples(this.chapter.id, id, core, definition, this.statementInputs(i));
     return { goal, examples };
   }
 
@@ -184,7 +184,7 @@ export class Shift extends ChapterJobs {
     const { core } = result;
     try {
       if (reference && core.convertible(verdict.definition.type, reference.type)) {
-        return behaviorCounterexample(this.chapter.id, id, core, verdict.definition.name, reference);
+        return behaviorCounterexample(this.chapter.id, id, core, verdict.definition.name, reference, this.statementInputs(i));
       }
     } catch { /* Without a reliable comparison there is no example to show. */ }
     return null;

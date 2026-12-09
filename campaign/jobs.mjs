@@ -147,7 +147,7 @@ export class ChapterJobs {
     const { kind, id } = this.chapter.levels[i];
     try {
       if (!core.convertible(definition.type, reference.type)) return false;
-      return kind !== 'def' || behaviorVerdict(this.chapter.id, id, core, definition.name, reference) === 'passed';
+      return kind !== 'def' || behaviorVerdict(this.chapter.id, id, core, definition.name, reference, this.statementInputs(i)) === 'passed';
     } catch { return false; }
   }
 }
