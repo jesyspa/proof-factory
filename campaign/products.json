@@ -16,23 +16,23 @@
       "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
     },
     {
-      "name": "Part",
+      "name": "Image",
       "signature": ": Type",
-      "constructors": { "paint": "(c : Color) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+      "constructors": { "paint": "(c : Color) (s : Shape) : Image", "stack": "(top bottom : Image) : Image" }
     },
     { "name": "Order", "signature": ": Type", "fields": { "color": "Color", "shape": "Shape", "count": "Nat" } }
   ],
   "levels": [
     {
       "id": "order_part",
-      "title": "Ordered part",
+      "title": "Ordered image",
       "kind": "def",
       "highlights": ["Order.shape"],
-      "statement": "(o : Order) : Part",
-      "allows": { "constants": ["Order.color", "Order.shape", "Order.count", "Part.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "statement": "(o : Order) : Image",
+      "allows": { "constants": ["Order.color", "Order.shape", "Order.count", "Image.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "values": [{ "o": "Order.mk Color.red Shape.arrow 3" }, { "o": "Order.mk Color.blue Shape.triangle 1" }],
-      "start": "Part.paint (Order.color o) _",
-      "solution": "Part.paint (Order.color o) (Order.shape o)",
+      "start": "Image.paint (Order.color o) _",
+      "solution": "Image.paint (Order.color o) (Order.shape o)",
       "leanNote": "Lean calls a type like `Order` a structure. The blocks that read a field are projections, and `o.color` is short for `Order.color o`."
     },
     {
@@ -101,11 +101,11 @@
       "title": "Painted pair",
       "kind": "def",
       "intro": "Paint the shape in the pair with the color in the pair. Place a Match from the Blocks panel and wire the pair to it.",
-      "statement": "(x : Color × Shape) : Part",
-      "allows": { "constants": ["Part.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "statement": "(x : Color × Shape) : Image",
+      "allows": { "constants": ["Image.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match"],
       "values": [{ "x": "Prod.mk Color.yellow Shape.square" }, { "x": "Prod.mk Color.blue Shape.arrow" }],
-      "solution": "match x with\n  | Prod.mk c s => Part.paint c s"
+      "solution": "match x with\n  | Prod.mk c s => Image.paint c s"
     },
     {
       "id": "swap",
@@ -120,12 +120,12 @@
       "id": "uncurry",
       "title": "Pair input",
       "kind": "def",
-      "statement": "(f : Color → Shape → Part) (x : Color × Shape) : Part",
+      "statement": "(f : Color → Shape → Image) (x : Color × Shape) : Image",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "values": [
-        { "f": "fun c s => Part.paint c (Shape.turn s)", "x": "Prod.mk Color.red Shape.arrow" },
+        { "f": "fun c s => Image.paint c (Shape.turn s)", "x": "Prod.mk Color.red Shape.arrow" },
         {
-          "f": "fun c s => Part.stack (Part.paint c s) (Part.paint c (Shape.turn s))",
+          "f": "fun c s => Image.stack (Image.paint c s) (Image.paint c (Shape.turn s))",
           "x": "Prod.mk Color.blue Shape.triangle"
         }
       ],
@@ -135,8 +135,8 @@
       "id": "curry",
       "title": "Two inputs",
       "kind": "def",
-      "intro": "Make a function that takes a color and then a shape, and gets its part from the function on the input. The example on that input, “paint pair”, is your block from “Painted pair”.",
-      "statement": "(f : Color × Shape → Part) : Color → Shape → Part",
+      "intro": "Make a function that takes a color and then a shape, and gets its image from the function on the input. The example on that input, “paint pair”, is your block from “Painted pair”.",
+      "statement": "(f : Color × Shape → Image) : Color → Shape → Image",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": { "detached": "fun c => f (Prod.mk c _)" },
       "solution": "fun c s => f (Prod.mk c s)",

@@ -90,7 +90,7 @@ test('seal closes the λ zone into a block at its output and takes the wires ins
 
 test('a sealed zone takes the values inside it along', () => {
   const pictures = new Shift(readChapter('fixtures/pictures.json'));
-  const { animation } = drawBoard(pictures, 0, { statement: '(s : Shape) : Part', term: 'let f := fun x => Part.paint Color.blue x; f s', play: 'seal', values: { s: 'Shape.arrow' } }, PALETTES.light);
+  const { animation } = drawBoard(pictures, 0, { statement: '(s : Shape) : Image', term: 'let f := fun x => Image.paint Color.blue x; f s', play: 'seal', values: { s: 'Shape.arrow' } }, PALETTES.light);
   const box = /<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/;
   const [zx, zy, zw, zh] = animation.slice(animation.indexOf('data-sealed')).match(box)!.slice(1).map(Number);
   const values = animation.split('data-value=').slice(1).map((v) => v.match(box)!.slice(1).map(Number));

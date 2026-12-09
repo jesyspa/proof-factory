@@ -39,7 +39,7 @@ test('each highlight names its page control', () => {
 test('a job block takes its statement\'s inputs and hands on a function its job returns', () => {
   const chapter = readChapter('fixtures/boards.json');
   const shift = new Shift({ ...chapter, levels: [...chapter.levels, {
-    id: 'paint_in_steps', title: 'Paint in two steps', kind: 'def', statement: '(c : Color) (s : Shape) : Part',
+    id: 'paint_in_steps', title: 'Paint in two steps', kind: 'def', statement: '(c : Color) (s : Shape) : Image',
     allows: { constants: ['paint_with'], match: false, self: false, blueprint: false, build: true, lambda: false },
     solution: 'paint_with c s',
   }] });

@@ -188,7 +188,7 @@ const [red, blue, yellow] = ['red', 'blue', 'yellow'].map((n) => constant(`Color
 /** @param {Term} s */
 const turn = (s) => call('Shape.turn', s);
 /** @param {Term} c @param {Term} s */
-const paint = (c, s) => call('Part.paint', c, s);
+const paint = (c, s) => call('Image.paint', c, s);
 /** @param {Term} c */
 const paintWith = (c) => fn(shapeType, (s) => paint(c, s));
 /** @param {Term} c */
@@ -202,7 +202,7 @@ const colorRight = (c) => right(shapeType, colorType, c);
 const regroupLeft = (s) => left(shapeType, sumType(colorType, nat), s);
 /** @param {Term} y */
 const regroupRight = (y) => right(shapeType, sumType(colorType, nat), y);
-const stackBoth = fn(colorType, (c) => fn(shapeType, (s) => call('Part.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
+const stackBoth = fn(colorType, (c) => fn(shapeType, (s) => call('Image.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
 const paintAnyFn = fn(colorType, (c) => fn(shapeType, (s) => paint(c, s), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
 /** @param {Term} c @param {Term} s @param {Term} n */

@@ -128,7 +128,7 @@ test('a blueprint input takes a wire after the blueprint is made', () => {
   game.open(0, shifts[0].index.get('paint_with')!);
   const root = () => game.machine.nodes.find((n) => n.kind === 'machine')!;
   const paint = () => game.machine.nodes.find((n) => n.kind === 'const' && n.name.endsWith('paint'))!;
-  assert.equal(game.place({ kind: 'const', name: shifts[0].blockName(game.i, 'Part.paint'), apply: 2 }, root().id), undefined);
+  assert.equal(game.place({ kind: 'const', name: shifts[0].blockName(game.i, 'Image.paint'), apply: 2 }, root().id), undefined);
   assert.equal(game.blueprint(paint().id), undefined);
   const input = root();
   assert.ok(input.kind === 'machine');

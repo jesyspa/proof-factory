@@ -1,5 +1,5 @@
-// Pictures for values of the types Shape, Color and Part. A value arrives as
-// the text the board writes for it, such as `Part.paint Color.red (Shape.turn Shape.arrow)`;
+// Pictures for values of the types Shape, Color and Image. A value arrives as
+// the text the board writes for it, such as `Image.paint Color.red (Shape.turn Shape.arrow)`;
 // this reads that text back and draws it. No DOM here.
 // The constructor names are reserved: no other shift declares a type with them.
 
@@ -7,14 +7,14 @@ export type Base = 'triangle' | 'square' | 'arrow';
 export type PaintName = 'red' | 'blue' | 'yellow';
 export interface Shape { type: 'shape'; base: Base; turns: number }
 export interface Color { type: 'color'; paint: PaintName }
-export type Part = { type: 'paint'; paint: PaintName; shape: Shape } | { type: 'stack'; top: Part; bottom: Part };
-export type Picture = Shape | Color | Part;
+export type Image = { type: 'paint'; paint: PaintName; shape: Shape } | { type: 'stack'; top: Image; bottom: Image };
+export type Picture = Shape | Color | Image;
 
 // The constructors each reserved type has.
 export const RESERVED_TYPES: Record<string, string[]> = {
   Shape: ['triangle', 'square', 'arrow', 'turn'],
   Color: ['red', 'blue', 'yellow'],
-  Part: ['paint', 'stack'],
+  Image: ['paint', 'stack'],
 };
 
 const BASES = ['triangle', 'square', 'arrow'], PAINTS = ['red', 'blue', 'yellow'];
@@ -25,7 +25,7 @@ const WORDS: Record<string, string> = Object.fromEntries(Object.entries(RESERVED
 // The picture a piece of board text stands for; undefined when the whole text is anything else.
 export function parsePicture(text: string): Picture | undefined {
   const tokens = text.match(/[()]|[^\s()]+/g)?.map((token) => WORDS[token] ?? token);
-  if (!tokens || !/^(Shape|Color|Part)\./.test(tokens[0])) return undefined;
+  if (!tokens || !/^(Shape|Color|Image)\./.test(tokens[0])) return undefined;
   let at = 0;
   const bad = Symbol();
   const atom = (): Picture | typeof bad => {
@@ -42,14 +42,14 @@ export function parsePicture(text: string): Picture | undefined {
     if (type === 'Shape' && BASES.includes(ctor) && !args.length) return { type: 'shape', base: ctor as Base, turns: 0 };
     if (type === 'Color' && PAINTS.includes(ctor) && !args.length) return { type: 'color', paint: ctor as PaintName };
     if (name === 'Shape.turn' && args.length === 1 && a?.type === 'shape') return { ...a, turns: (a.turns + 1) % 4 };
-    if (name === 'Part.paint' && args.length === 2 && a?.type === 'color' && b?.type === 'shape') return { type: 'paint', paint: a.paint, shape: b };
-    if (name === 'Part.stack' && args.length === 2 && a && b && isPart(a) && isPart(b)) return { type: 'stack', top: a, bottom: b };
+    if (name === 'Image.paint' && args.length === 2 && a?.type === 'color' && b?.type === 'shape') return { type: 'paint', paint: a.paint, shape: b };
+    if (name === 'Image.stack' && args.length === 2 && a && b && isImage(a) && isImage(b)) return { type: 'stack', top: a, bottom: b };
     return bad;
   }
   function term(): Picture | typeof bad {
     const head = tokens![at++];
     if (head === undefined || head === '(' || head === ')') return bad;
-    const arity = head === 'Shape.turn' ? 1 : head === 'Part.paint' || head === 'Part.stack' ? 2 : 0;
+    const arity = head === 'Shape.turn' ? 1 : head === 'Image.paint' || head === 'Image.stack' ? 2 : 0;
     const args: Picture[] = [];
     for (let k = 0; k < arity; k++) {
       const a = atom();
@@ -62,7 +62,7 @@ export function parsePicture(text: string): Picture | undefined {
   return result === bad || at !== tokens.length ? undefined : result;
 }
 
-const isPart = (p: Picture): p is Part => p.type === 'paint' || p.type === 'stack';
+const isImage = (p: Picture): p is Image => p.type === 'paint' || p.type === 'stack';
 
 // The picture in the words of the board: `paint blue (turn arrow)`.
 export function pictureWords(p: Picture, nested = false): string {

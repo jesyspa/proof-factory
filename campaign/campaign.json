@@ -28,7 +28,7 @@
         { "id": "pick_shape", "title": "Send the shape out" },
         { "id": "turn_shape", "title": "Turn a shape" },
         { "id": "turn_twice", "title": "Turn twice" },
-        { "id": "first_floor", "title": "Find the way to a part" },
+        { "id": "first_floor", "title": "Find the way to an image" },
         { "id": "blue_arrow", "title": "Make a blue arrow pointing right" },
         { "id": "shape_and_turn", "title": "The shape above the same shape turned" },
         { "id": "two_colors", "title": "Two colors, one turned shape" },
@@ -63,7 +63,7 @@
         "Functions"
       ],
       "levels": [
-        { "id": "order_part", "title": "Ordered part" },
+        { "id": "order_part", "title": "Ordered image" },
         { "id": "turned_order", "title": "Turned order" },
         { "id": "double_order", "title": "Double order" },
         { "id": "pack", "title": "Pair" },
@@ -94,7 +94,7 @@
         { "id": "is_red", "title": "Red?" },
         { "id": "swap_red_blue", "title": "Swap red, blue" },
         { "id": "wrap", "title": "Into a sum" },
-        { "id": "fill_part", "title": "Part from either" },
+        { "id": "fill_part", "title": "Image from either" },
         { "id": "mirror", "title": "Swap sides" },
         { "id": "nothing", "title": "No shape" },
         { "id": "regroup", "title": "Regroup" },

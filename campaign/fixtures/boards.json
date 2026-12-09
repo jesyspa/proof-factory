@@ -197,10 +197,10 @@
       "intro": "Wires from outside can run into a blueprint. The function it hands out uses what they carry every time it is used.",
       "outro": "The wire to the output shows the function at work: it paints an arrow red. Each color makes a different block, so your board takes a color and sends out a block.",
       "kind": "def",
-      "statement": "(c : Color) : Shape → Part",
-      "solution": "fun s => Part.paint c s",
-      "allows": { "constants": ["Part.paint"], "match": false, "self": false, "build": false, "lambda": false, "blueprint": true },
-      "start": "fun s => Part.paint _ s",
+      "statement": "(c : Color) : Shape → Image",
+      "solution": "fun s => Image.paint c s",
+      "allows": { "constants": ["Image.paint"], "match": false, "self": false, "build": false, "lambda": false, "blueprint": true },
+      "start": "fun s => Image.paint _ s",
       "values": [{ "c": "Color.red" }, { "c": "Color.blue" }],
       "toolValues": ["Shape.arrow"]
     },
@@ -209,10 +209,10 @@
       "title": "Use the badge zone",
       "intro": "This zone makes a badge, red over blue, from the shape that arrives at the zone’s input, and sends it out of its output. The `+` in a zone’s corner gives the zone another input.",
       "kind": "def",
-      "statement": "(s : Shape) : Part",
-      "solution": "(fun x => Part.stack (Part.paint Color.red x) (Part.paint Color.blue x)) (Shape.turn s)",
-      "allows": { "constants": ["Color.red", "Color.blue", "Shape.turn", "Part.paint", "Part.stack"], "match": false, "self": false, "build": false, "lambda": true, "blueprint": false },
-      "start": { "detached": "(fun x => Part.stack (Part.paint Color.red x) (Part.paint Color.blue x)) _" },
+      "statement": "(s : Shape) : Image",
+      "solution": "(fun x => Image.stack (Image.paint Color.red x) (Image.paint Color.blue x)) (Shape.turn s)",
+      "allows": { "constants": ["Color.red", "Color.blue", "Shape.turn", "Image.paint", "Image.stack"], "match": false, "self": false, "build": false, "lambda": true, "blueprint": false },
+      "start": { "detached": "(fun x => Image.stack (Image.paint Color.red x) (Image.paint Color.blue x)) _" },
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }]
     }
   ],
@@ -238,9 +238,9 @@
       "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
     },
     {
-      "name": "Part",
+      "name": "Image",
       "signature": ": Type",
-      "constructors": { "paint": "(c : Color) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+      "constructors": { "paint": "(c : Color) (s : Shape) : Image", "stack": "(top bottom : Image) : Image" }
     }
   ],
   "library": [

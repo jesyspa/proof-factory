@@ -16,9 +16,9 @@
       "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
     },
     {
-      "name": "Part",
+      "name": "Image",
       "signature": ": Type",
-      "constructors": { "paint": "(c : Color) (s : Shape) : Part", "stack": "(top bottom : Part) : Part" }
+      "constructors": { "paint": "(c : Color) (s : Shape) : Image", "stack": "(top bottom : Image) : Image" }
     }
   ],
   "levels": [
@@ -91,13 +91,13 @@
     },
     {
       "id": "fill_part",
-      "title": "Part from either",
+      "title": "Image from either",
       "kind": "def",
-      "statement": "(x : Shape ⊕ Color) (d : Color) (t : Shape) : Part",
-      "intro": "The sum gives the shape or the color of the part. The `Color` input gives the color in the “left” case, and the `Shape` input gives the shape in the “right” case.",
-      "allows": { "constants": ["Part.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match x with\n  | Sum.inl s => Part.paint d s\n  | Sum.inr c => _",
-      "solution": "match x with\n  | Sum.inl s => Part.paint d s\n  | Sum.inr c => Part.paint c t",
+      "statement": "(x : Shape ⊕ Color) (d : Color) (t : Shape) : Image",
+      "intro": "The sum gives the shape or the color of the image. The `Color` input gives the color in the “left” case, and the `Shape` input gives the shape in the “right” case.",
+      "allows": { "constants": ["Image.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match x with\n  | Sum.inl s => Image.paint d s\n  | Sum.inr c => _",
+      "solution": "match x with\n  | Sum.inl s => Image.paint d s\n  | Sum.inr c => Image.paint c t",
       "values": [
         { "x": "Sum.inr Color.yellow", "d": "Color.red", "t": "Shape.triangle" },
         { "x": "Sum.inl Shape.arrow", "d": "Color.red", "t": "Shape.triangle" }
@@ -167,8 +167,8 @@
           "id": "s1",
           "text": "A Match on a Bool has a case for `false` and one for `true`. Only the case that fits the Bool runs, and it fills the output.",
           "board": {
-            "statement": "(b : Bool) (s : Shape) : Part",
-            "term": "match b with\n  | Bool.false => Part.paint Color.blue s\n  | Bool.true => Part.paint Color.red s",
+            "statement": "(b : Bool) (s : Shape) : Image",
+            "term": "match b with\n  | Bool.false => Image.paint Color.blue s\n  | Bool.true => Image.paint Color.red s",
             "play": "run",
             "values": { "b": "Bool.true", "s": "Shape.arrow" }
           }
@@ -188,8 +188,8 @@
           "id": "b2",
           "text": "A Match takes a value apart by its cases. A Match on a Bool has a case for `false` and a case for `true`, and each case fills the output by itself.",
           "board": {
-            "statement": "(b : Bool) (s : Shape) : Part",
-            "term": "match b with\n  | Bool.false => Part.paint Color.blue s\n  | Bool.true => Part.paint Color.red s",
+            "statement": "(b : Bool) (s : Shape) : Image",
+            "term": "match b with\n  | Bool.false => Image.paint Color.blue s\n  | Bool.true => Image.paint Color.red s",
             "focus": ["b"]
           }
         },
@@ -197,8 +197,8 @@
           "id": "b3",
           "text": "Only the case that fits the Bool runs. With `true` this one paints the arrow red, and with `false` it would paint it blue.",
           "board": {
-            "statement": "(b : Bool) (s : Shape) : Part",
-            "term": "match b with\n  | Bool.false => Part.paint Color.blue s\n  | Bool.true => Part.paint Color.red s",
+            "statement": "(b : Bool) (s : Shape) : Image",
+            "term": "match b with\n  | Bool.false => Image.paint Color.blue s\n  | Bool.true => Image.paint Color.red s",
             "play": "run",
             "values": { "b": "Bool.true", "s": "Shape.arrow" }
           }
@@ -224,8 +224,8 @@
           "id": "b3",
           "text": "A Match on it has a case for each side. One case gets the shape and the other the color, and whichever runs fills the output.",
           "board": {
-            "statement": "(x : Shape ⊕ Color) : Part",
-            "term": "match x with\n  | Sum.inl s => Part.paint Color.red s\n  | Sum.inr c => Part.paint c Shape.square",
+            "statement": "(x : Shape ⊕ Color) : Image",
+            "term": "match x with\n  | Sum.inl s => Image.paint Color.red s\n  | Sum.inr c => Image.paint c Shape.square",
             "play": "run",
             "values": { "x": "Sum.inr Color.blue" }
           }

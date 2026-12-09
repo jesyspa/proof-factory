@@ -118,7 +118,7 @@ const goals = {
     shape_and_turn: 'Paint the shape in the color, above the same shape turned and painted in the color.',
     two_colors: 'Turn the shape, then paint it in c, above the same turned shape painted in d.',
     badge_zone: 'Paint the shape yellow, above the same shape turned and painted blue.',
-    two_badges: 'Turn each shape and paint it yellow, with the part for the first shape above the part for the second.',
+    two_badges: 'Turn each shape and paint it yellow, with the image for the first shape above the image for the second.',
     apply: 'Return the result of using the function on the shape.',
     twice: 'Use the function on the shape, then use it on the result.',
     paint_red: 'Return the function that paints a shape red.',
