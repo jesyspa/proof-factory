@@ -11,6 +11,9 @@ unset _scratch_lib
 cd "$SCRIPT_DIR"
 
 # The timeouts only stop hung runs; the time budget is in AGENTS.md.
+# A hung fast run must fail within 20 s; the slow sweeps need longer.
+limit=18s
+[[ ${BOTS_RUN_SLOW:-} != 1 ]] || limit=120s
 # --browser runs only the browser smoke, on a fresh build.
 browser=(timeout --kill-after=1s 60s node test-support/browser-smoke.mjs)
 if [[ ${1:-} == --browser ]]; then
@@ -22,10 +25,13 @@ if [[ ${1:-} == --browser ]]; then
     exec "${browser[@]}"
 fi
 
-unit=(timeout --kill-after=1s 120s node --no-opt --test --test-concurrency=8)
+unit=(timeout --verbose --kill-after=1s "$limit" node --no-opt --test --test-concurrency=8)
 if (( $# )); then
     exec "${unit[@]}" "$@"
 fi
+
+# The tests strip types without checking them.
+timeout --verbose --kill-after=1s "$limit" npm --prefix editor run typecheck
 
 selection=$(python3 -m substrate.test_scope select --match '*.mjs' --match '*.ts')
 case "$selection" in

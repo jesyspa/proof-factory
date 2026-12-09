@@ -1,6 +1,6 @@
 # Logic core
 
-Use `core/` to check a term or export a checked definition to Lean. Nothing here depends on the editor. Run `node --test` from the repository root with Lean `leanprover/lean4:v4.33.0` installed via elan.
+Use `core/` to check a term or export a checked definition to Lean. Nothing here depends on the editor. [The root README](../README.md#tests) covers the tests.
 
 - `terms.ts` provides term constructors, substitution, `spine`, and the traversal helpers `children`, `anyTerm` and `occurs`. Reuse the variable object, not its display name, to refer to a binder. Give each binding site a fresh variable within its scope.
 - `prelude.ts::leanCore` builds a `Core` with the Lean signatures used by the editor.

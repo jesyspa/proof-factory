@@ -1,14 +1,8 @@
 # editor/
 
-The game, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the level layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. `npm run typecheck` checks `editor/` and all of `core/`; shared term shapes live in `core/terms.ts`. Imported `campaign/` modules marked `// @ts-check` are checked from their JSDoc. `campaign/solution.mjs` uses JSDoc to type its parsed syntax without checking its body.
+The game, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the level layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. The type check covers `editor/` and all of `core/`; shared term shapes live in `core/terms.ts`. Imported `campaign/` modules marked `// @ts-check` are checked from their JSDoc. `campaign/solution.mjs` uses JSDoc to type its parsed syntax without checking its body.
 
-Node 26 runs the `.ts` files directly. From `editor/`:
-
-```sh
-npm install         # TypeScript, for type checking only
-npm run typecheck   # tsc
-node --test         # needs Lean leanprover/lean4:v4.33.0 through elan
-```
+Node 26 runs the `.ts` files directly. [The root README](../README.md#tests) covers type checking and tests.
 
 Write erasable TypeScript only (no enums, namespaces or parameter properties): Node strips the types and runs the rest.
 

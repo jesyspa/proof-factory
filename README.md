@@ -59,7 +59,7 @@ The handler runs `./test.sh` and then [deploy.sh](deploy.sh), and the host reins
 
 The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan; `./worktree-setup.sh` installs the editor's dependencies.
 
-- `./test.sh` runs the fast suite; `./test.sh editor/level.cases.ts` reruns one file.
+- `./test.sh` type-checks the editor and runs the fast suite, failing a hung run within 20 s; `./test.sh editor/level.cases.ts` reruns one file.
 - `BOTS_RUN_SLOW=1 ./test.sh` adds the campaign sweeps, fuzzing and the browser smoke test.
 - `./test.sh --browser` builds the browser modules and runs only the smoke test. It needs Playwright and system Chromium, or `CHROMIUM` set to a browser binary.
 

@@ -194,8 +194,8 @@ The agent loop:
 1. Wait for `comments.jsonl` to change (a file-change wake), or be started by hand, and `list --queued` and `list --accepted`.
 2. `claim` a comment, then `show` it.
 3. In the agent's own worktree, on branch `authoring/<id>` from `origin/main`, edit the campaign file, or the code for a display bug. A comment queued again after a reply continues the same branch.
-4. Run `node --test`, commit, and `resolve` with the commit's sha.
-5. Once a comment you resolved is `accepted`, fetch, rebase its branch onto `origin/main`, run `node --test`, push with `git push origin HEAD:main`, and record the pushed commit with `landed`. If it cannot land (a conflict, a failing test, a refused push that retrying does not fix), `reply` with the reason, which queues the comment again.
+4. Run `./test.sh`, commit, and `resolve` with the commit's sha.
+5. Once a comment you resolved is `accepted`, fetch, rebase its branch onto `origin/main`, run `./test.sh`, push with `git push origin HEAD:main`, and record the pushed commit with `landed`. If it cannot land (a conflict, a failing test, a refused push that retrying does not fix), `reply` with the reason, which queues the comment again.
 
 Nothing is pushed before the comment is accepted.
 
