@@ -4,6 +4,7 @@
 import { armLabel, blockLabel, blockSymbol, shownName } from '../../../core/notation.ts';
 import type { Core } from '../../../core/checker.ts';
 import { app, constant, occurs, spine } from '../../../core/terms.ts';
+import { implicitInfo } from '../../../core/lean.ts';
 import type { Term, Var } from '../../../core/terms.ts';
 import { askedNow, boardDeclaration } from '../../elaborate.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
@@ -199,6 +200,64 @@ export function hasSignature(type: Term, count: number, requireDependency: boole
 
 export const sortName = (level: number) => level === 0 ? 'Prop' : level === 1 ? 'Type' : `Type ${level - 1}`;
 
+// Whether the board has a name for a value: a variable, a constant, a numeral,
+// or any type or claim, which is written out. Other values are workings.
+function isNamed(elab: BoardAnalysis, core: Core, value: Term): boolean {
+  const t = elab.metas.instantiate(value);
+  if (elab.metas.hasMeta(t) || t.tag === 'lam') return false;
+  if (t.tag === 'var' || t.tag === 'const' || t.tag === 'sort') return true;
+  let [head, args] = spine(t);
+  while (head.tag === 'const' && head.name === 'Nat.succ' && args.length === 1) [head, args] = spine(args[0]);
+  if (head.tag === 'const' && head.name === 'Nat.zero') return true;
+  try {
+    const [h, a] = spine(t);
+    if (h.tag === 'const' && (implicitInfo(core, h.name)?.skip ?? 0) >= a.length) return true;
+    return core.whnf(core.infer(t, elab.metas.scope(t))).tag === 'sort';
+  } catch { return false; }
+}
+
+// The labels of a block that applies a function: its signature's types, with
+// each input the board names put in. The other inputs keep the signature's own
+// names, and `referenced` says which of those some label writes. A type letter
+// the board `taken` for its own gets a prime. A socket a flat board leaves out
+// cannot show a name, so its input is written with whatever is known of it.
+function signatureLabels(elab: BoardAnalysis, core: Core, n: Node, sockets: readonly PlugInfo[], taken: ReadonlySet<string>, flat: boolean) {
+  const M = elab.metas;
+  let type: Term | undefined = elab.signatures.get(n.id);
+  if (n.kind === 'const') {
+    try { type = boardDeclaration(core, n.name).type; } catch { /* unknown constant */ }
+  }
+  if (!type) return;
+  const inputs: { plug: PlugInfo; name: string; domain: Term }[] = [];
+  const caps: Var[] = [];
+  for (const plug of sockets) {
+    const socket = plug.socket!;
+    if (socket.kind !== 'arg') continue;
+    const binder: Term = M.whnf(type);
+    if (binder.tag !== 'pi') break;
+    const info = elab.sockets.get(n.id)?.find(s => samePort(s.socket, socket));
+    const hidden = flat && plug.layer > 0;
+    const value = plug.capped || plug.missing || plug.error ? undefined : info?.fed ?? info?.filled ?? (hidden ? info?.value : undefined);
+    const written = !!value && (hidden ? !M.isUnsolved(M.instantiate(value)) : isNamed(elab, core, value));
+    let name = (plug.capped && abstractedName(n, socket)) || binder.v.hint;
+    if (!plug.capped && M.whnf(binder.domain).tag === 'sort') while (taken.has(name)) name += '′';
+    // A marker stands for the name while printing, so that a use of it is told
+    // from a board variable spelled alike, or from an argument left unwritten.
+    const own = written ? undefined : M.local(`\u0001${inputs.length}\u0001`, binder.domain);
+    if (own && plug.capped) caps.push(own);
+    inputs.push({ plug, name, domain: binder.domain });
+    type = M.instantiateBinder(binder, own ?? M.instantiate(value!));
+  }
+  const referenced = new Set<number>();
+  const write = (t: Term) => M.show(t).replace(/\u0001(\d+)\u0001/g, (_, i) => {
+    referenced.add(+i);
+    return inputs[+i].name;
+  });
+  const domains = inputs.map(({ domain }) => write(domain));
+  const out = write(caps.length ? M.pis(caps, type) : type);
+  return { inputs, domains, out, referenced };
+}
+
 const TYPE_SOCKETS = new Set(['type', 'resultType', 'domain', 'codomain', 'motive', 'index']);
 
 function carries(elab: BoardAnalysis, core: Core, to: Socket, type: Term | undefined): WireInfo['carries'] {
@@ -218,6 +277,7 @@ function isTool(elab: BoardAnalysis, core: Core, type: Term): boolean {
 
 export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false, zones: ReadonlyMap<string, string> = new Map(), declared: ReadonlyMap<string, readonly string[]> = new Map()): Parts {
   const own = shownInputs(machine, elab, declared.get(machine.name) ?? []);
+  const taken = new Set(machine.nodes.flatMap((n) => isZone(n) ? n.ports.map((p) => p.name) : []));
   // A λ zone's input shows its name only where a type on the board mentions it; the board draws no name the player did not give it.
   const typed = typeWords(elab);
   const errorAt = new Map<string, string>();
@@ -326,32 +386,18 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       }
       outs[0].typeSlot = true;
     }
-    // A type socket shows the type wired to it or read there, never the
-    // declaration's letter, which may name another of the job's types.
-    for (const q of args) {
-      if (q.sort === undefined || q.capped) continue;
-      if (q.wired) {
-        const fed = elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.fed;
-        const text = fed && elab.metas.show(fed);
-        if (text && text !== '?') q.label = text;
-        q.showName = !!text && text !== '?';
-        continue;
+    const labels = zone ? undefined : signatureLabels(elab, core, n, sockets, taken, flat);
+    if (labels) {
+      const jobs = declared.get(n.kind === 'const' ? shownName(n.name) : n.kind === 'self' ? machine.name : '') ?? [];
+      for (const [i, { plug, name }] of labels.inputs.entries()) {
+        if (labels.domains[i] !== '?') plug.type = labels.domains[i];
+        // A name shows where a label writes it, and where a job declares it.
+        plug.showName = plug.capped ? !!plug.label : labels.referenced.has(i) || plug.sort === undefined && jobs.includes(name);
+        if (labels.referenced.has(i)) plug.label = name;
       }
-      if (q.filled) q.label = q.filled;
-      // The block's own letter means nothing among the job's types.
-      else if ([...q.label].length === 1 || elab.sockets.get(n.id)?.find(s => portKey(s.socket) === q.key)?.inferable) q.showName = false;
-      // A solved implicit data type is already named on its value's inlet. A
-      // claim is named on both: `∧ both` would otherwise show two blank tags.
-      if (q.sort !== 0 && q.filled && args.some(s => s !== q && s.type === q.filled)) q.showName = false;
-    }
-    // The claim sockets of `∨ left` and `∨ right` name their claims, not the declaration's letters.
-    if (n.kind === 'const' && (n.name === 'Or.inl' || n.name === 'Or.inr')) {
-      const claims = disjuncts(elab, n);
-      for (const [i, q] of args.slice(0, 2).entries()) {
-        const p = q.missing ? undefined : claims[i];
-        q.label = p ? elab.metas.show(p) : 'proposition';
-        q.showName = true;
-      }
+      // An unwired “same” reads as the claim it proves (see elaboration).
+      const claim = n.kind === 'const' && n.name === 'Eq.refl' && !sockets.some(q => q.wired) && !outs[0].type?.includes('?');
+      if (!claim && labels.out !== '?') outs[0].type = labels.out;
     }
     // A theorem's block has no title: its output shows what it proves.
     const theorem = n.kind === 'const' && !zoned && isTheorem(core, n.name);

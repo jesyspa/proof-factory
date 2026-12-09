@@ -93,6 +93,8 @@ export interface BoardAnalysis {
   sockets: Map<NodeId, SocketInfo[]>;
   outlets: Map<NodeId, OutletInfo[]>;
   applications: Map<NodeId, { count: number; more: boolean }>;
+  // The function type whose inputs a Self's or a Build's sockets are.
+  signatures: Map<NodeId, Term>;
   errors: ElabError[];
   mentions: Mention[];
   // Constructors ruled out by the scrutinee's indices, by Match node.
@@ -190,6 +192,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   const sockets = new Map<NodeId, SocketInfo[]>();
   const outletInfo = new Map<NodeId, OutletInfo[]>();
   const applications = new Map<NodeId, { count: number; more: boolean }>();
+  const signatures: BoardAnalysis['signatures'] = new Map();
   const constraints: Constraint[] = [];
   const fmt = M.show;
   const fail = (at: At, message: string, code?: ElabError['code']) => errors.push(code ? { at, message, code } : { at, message });
@@ -448,6 +451,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
 
   // Applies sockets arg:0… to a signature.
   function applySignature(n: Node, type: Term, count: number) {
+    signatures.set(n.id, type);
     const args: Term[] = [];
     for (let i = 0; i < count; i++) {
       const b = M.whnf(type);
@@ -673,6 +677,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
         break;
       }
       if (args.length) applications.set(n.id, { count: args.length, more: M.whnf(type).tag === 'pi' });
+      signatures.set(n.id, fn.type);
       // Apply a blueprinted Self in place, so the recursion check sees the
       // decreasing argument at the call.
       let f = M.instantiate(fn.term);
@@ -979,7 +984,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   }
 
   const result: Elaboration = {
-    name: machine.name, sockets, outlets: outletInfo, applications, errors, metas: M, refinements, impossibleArms,
+    name: machine.name, sockets, outlets: outletInfo, applications, signatures, errors, metas: M, refinements, impossibleArms,
     mentions: mentions(),
     waiting: machine.nodes.filter((n) => !ready(n)).map((n) => n.id),
     unused: machine.nodes.filter((n) => n.kind !== 'machine' && !used.has(n.id)).map((n) => n.id),
