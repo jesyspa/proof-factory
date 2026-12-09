@@ -28,6 +28,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - Tell the player why: text connects each statement to the task.
 - A zone or blueprint appears where the player can see what it does for them.
 - Example values make the lesson visible: they differ where the difference matters, and they vary from level to level.
+- Levels, examples and claims are set in the game's world of shapes, colors and parts wherever a concrete reading exists, so that the player can read a claim as a statement about something; bare letters such as p and q come once the idea has a concrete case.
 - A level points out each new control when it first appears, a hint shows while it is still new to the player, and a highlight marks what the text is talking about.
 
 ### Scenes
