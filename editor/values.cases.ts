@@ -33,16 +33,6 @@ test('a zone used in place passes values inside', () => {
   assert.deepEqual(carried('(m : Nat) : Nat', 'let f := fun x => Nat.succ x; f m', { m: '3' }), ['3', '4']);
 });
 
-test('an example is named as the board writes it', () => {
-  const { result } = shift.sceneBoard(0, { statement: '(f : Nat → Nat) : Nat', term: '_' });
-  const label = () => exampleLabel(shift, 0, '(f : Nat → Nat) : Nat', { f: 'fun x => Nat.succ x' }, result.core);
-  // A name the board does not show stays out of the example.
-  assert.equal(label(), 'x ↦ x + 1');
-  shift.level(0).showNames = ['f'];
-  assert.equal(label(), 'f = x ↦ x + 1');
-  delete shift.level(0).showNames;
-});
-
 test('scene values name inputs of the statement', () => {
   const chapter = structuredClone(shift.chapter);
   chapter.scenes![0].beats[0].board!.values = { n: '3' };

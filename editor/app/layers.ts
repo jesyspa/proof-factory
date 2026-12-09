@@ -47,7 +47,7 @@ export function assignLayers(machine: Machine, elab: BoardAnalysis, chosen: Read
   };
   // A value wired into a type socket raises no input: the zone would gain a layer
   // for a mistake.
-  const faulted = new Set(elab.errors.flatMap((e) => e.at.kind === 'wire' && /^This input takes a (type|proposition),/.test(e.message) ? [e.at.wire] : []));
+  const faulted = new Set(elab.errors.flatMap((e) => e.at.kind === 'wire' && e.code === 'sort-wanted' ? [e.at.wire] : []));
   const mistyped = new Set(machine.wires.filter((w) => w.from.port.kind === 'port' && faulted.has(w.id))
     .map((w) => portLayerKey(w.to.node, w.to.port)));
   const layers: Layers = { node, port, max: 0, mistyped };

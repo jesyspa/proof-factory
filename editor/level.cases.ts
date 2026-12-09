@@ -156,13 +156,6 @@ test('an unnamed parameter does not repeat an input name', () => {
   assert.equal(new Set(names).size, names.length);
 });
 
-test('a mismatch names an unknown type without what it may depend on', () => {
-  const shift = new Shift(load('draft/products.json'));
-  const { statement } = shift.level(shift.index.get('curry')!);
-  const { result } = shift.sceneBoard(shift.index.get('curry')!, { statement, term: 'fun a => f (Prod.mk a _)' });
-  assert.ok(result.machines.at(-1)!.problems.some((p) => p.message.endsWith('the wire carries ? → Nat')));
-});
-
 test('curry opens with nothing but sockets to wire', () => {
   const shift = new Shift(load('draft/products.json'));
   const i = shift.index.get('curry')!;

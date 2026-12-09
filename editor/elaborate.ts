@@ -40,7 +40,7 @@ export type At =
   | { kind: 'node'; node: NodeId }
   | { kind: 'machine' };
 
-export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' | 'layer' }
+export interface ElabError { at: At; message: string; gap?: true; code?: 'wire-scope' | 'layer' | 'sort-wanted' }
 export const isGapError = (error: ElabError) => error.gap === true;
 
 // The empty sockets to ask for now: those inference cannot fill, then one whose
@@ -127,9 +127,11 @@ function noArms(head: Term, scrutinee: string, type: string) {
 
 class Fault extends Error {
   at: At;
-  constructor(at: At, message: string) {
+  code?: ElabError['code'];
+  constructor(at: At, message: string, code?: ElabError['code']) {
     super(message);
     this.at = at;
+    this.code = code;
   }
 }
 
@@ -190,7 +192,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   const applications = new Map<NodeId, { count: number; more: boolean }>();
   const constraints: Constraint[] = [];
   const fmt = M.show;
-  const fail = (at: At, message: string) => errors.push({ at, message });
+  const fail = (at: At, message: string, code?: ElabError['code']) => errors.push(code ? { at, message, code } : { at, message });
 
   const wiresTo = new Map<string, Wire>();
   for (const w of machine.wires) {
@@ -259,7 +261,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const [expected, actual] = c.check ? [fmt(c.check.meta), fmt(c.b)] : M.showDifference(c.b, c.a);
     // Where a type itself is wanted, a wire of anything else says what it holds.
     const carried = sortWords(actual) ?? (sortWords(expected) ? `something of type ${actual}` : actual);
-    fail(c.at, `This input takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`);
+    fail(c.at, `This input takes ${sortWords(expected) ?? expected}, but the wire carries ${carried}`, sortWords(expected) ? 'sort-wanted' : undefined);
   }
 
   function attempt(c: Constraint): boolean {
@@ -325,7 +327,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   }
 
   function report(e: unknown, at: At) {
-    if (e instanceof Fault) fail(e.at, e.message);
+    if (e instanceof Fault) fail(e.at, e.message, e.code);
     else fail(at, e instanceof Error ? e.message : String(e));
   }
 
@@ -436,7 +438,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       const t = M.whnf(v.type);
       const [h] = spine(t);
       if (M.isUnsolved(h)) return 'stuck';
-      if (t.tag !== 'sort') throw new Fault(at, `This input takes a type, but the wire carries ${fmt(v.term)} : ${fmt(v.type)}`);
+      if (t.tag !== 'sort') throw new Fault(at, `This input takes a type, but the wire carries ${fmt(v.term)} : ${fmt(v.type)}`, 'sort-wanted');
       return 'done';
     });
   }

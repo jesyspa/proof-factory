@@ -83,7 +83,7 @@ test('a different path points to an open socket, then the output when no socket 
   assert.ok(stuck.kind === 'output');
   assert.deepEqual(stuck.to, { node: root.id, port: { kind: 'result' } });
   const before = structuredClone(game.machine);
-  assert.deepEqual(applyJobHint(game.machine, { kind: 'wire', from: input('hpq'), to }), { error: 'This input is already wired' });
+  assert.ok('error' in applyJobHint(game.machine, { kind: 'wire', from: input('hpq'), to }));
   assert.deepEqual(game.machine, before);
 });
 

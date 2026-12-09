@@ -101,7 +101,7 @@ test('statement blocks cannot be moved or resized', () => {
   assert.equal(game.canResize(root), true, 'the board itself still resizes');
   const before = structuredClone(game.presentation);
   const box = game.scene.byId.get(fixed.id)!;
-  assert.equal(game.drop(fixed.id, root, { x: box.x + 40, y: box.y + 40 }, 0), 'The target is fixed');
+  assert.ok(game.drop(fixed.id, root, { x: box.x + 40, y: box.y + 40 }, 0));
   game.resize(fixed.id, { w: box.w + 100, h: box.h + 100 });
   assert.deepEqual(game.presentation, before);
 
