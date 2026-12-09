@@ -250,19 +250,31 @@ function main() {
   const markTargets = wireTargets(ctx);
   new ResizeObserver(() => { if (game.opened) { toolbar.resize(); toolbar.point(); } }).observe(svg);
 
+  // Title and target stand in the centre when a level opens, until the player acts or a few seconds pass.
+  const intro = $('level-intro');
+  let introTimer = 0;
+  const hideIntro = () => { intro.classList.remove('shown'); clearTimeout(introTimer); };
+  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, hideIntro, true);
+  function showIntro() {
+    const goal = $('job-target').querySelector('p');
+    if (!goal || authoring || game.job.title === 'Sandbox') return hideIntro();
+    intro.querySelector('h2')!.textContent = game.job.title;
+    intro.querySelectorAll('p')[1].textContent = goal.textContent;
+    intro.classList.add('shown');
+    clearTimeout(introTimer);
+    introTimer = window.setTimeout(hideIntro, 6000);
+  }
   function resetBoardPanel(opening = false) {
     if (opening) leanPanel.close();
     toolbar.reset(); palette.reset(); palette.draw(); $('job-title').textContent = game.job.title; renderJob(game, $('job')); behavior.open();
     layerRange.draw();
     // Framing measures the panels, so they show this job first.
     ctx.refresh(); toolbar.frame(); ctx.draw();
+    if (opening) showIntro(); else hideIntro();
   }
   // The corner row wraps where a job's examples are long; the left column starts under it.
   const corner = $('corner');
   new ResizeObserver(() => document.documentElement.style.setProperty('--corner-h', `${corner.offsetHeight}px`)).observe(corner);
-  // The solved card stands under the goal card.
-  const brief = $('brief');
-  new ResizeObserver(() => document.documentElement.style.setProperty('--brief-h', `${brief.offsetHeight}px`)).observe(brief);
   if (authoring) authoring.start({ ctx, reset: () => resetBoardPanel(true) });
   else campaign.start();
   (window as unknown as { __next: unknown }).__next = {

@@ -25,6 +25,14 @@ export function setupDialog(dialog: HTMLDialogElement) {
     else close();
   });
 
+  // A click outside the card of an aside dialog acts as Esc.
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog || !dialog.classList.contains('aside')) return;
+    const r = dialog.getBoundingClientRect();
+    if (event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom) return;
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+  });
+
   function show(title: string, html: string, choices: Choice[], options: {
     primary?: boolean; stacked?: boolean; screen?: boolean; aside?: boolean; below?: boolean; escape?: typeof onEscape; focus?: string;
   } = {}) {

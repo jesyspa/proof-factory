@@ -19,6 +19,19 @@ async function center(locator) {
   return [box.x + box.width / 2, box.y + box.height / 2];
 }
 
+// Set SMOKE_SHOTS to a directory to keep screenshots of the level screen.
+async function shot(page, name) {
+  if (!process.env.SMOKE_SHOTS) return;
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(process.env.SMOKE_SHOTS, `${name}-${page.viewportSize().width}.png`) });
+}
+
+// SMOKE_VIEWPORT=WxH runs the game page in another window size.
+function smokeViewport() {
+  const [width, height] = (process.env.SMOKE_VIEWPORT ?? '900x650').split('x').map(Number);
+  return { width, height };
+}
+
 async function play(page, origin) {
   // Headless Chromium has no share picker. Exercise the page image fallback.
   await page.addInitScript(() => { navigator.mediaDevices.getDisplayMedia = undefined; });
@@ -54,6 +67,14 @@ async function play(page, origin) {
 
   // A job that one wire solves.
   await openJob(page, 'same');
+  // The title and target stand in the centre when the level opens.
+  const intro = page.locator('#level-intro.shown');
+  await intro.waitFor();
+  assert.ok(await intro.locator('h2').textContent());
+  const vw = page.viewportSize();
+  const mid = async loc => { const b = await loc.boundingBox(); return Math.abs(b.x + b.width / 2 - vw.width / 2) < 2 && Math.abs(b.y + b.height / 2 - vw.height / 2) < 2; };
+  assert.ok(await mid(intro.locator('> div')), 'The level intro is not centred');
+  await shot(page, 'level');
   const board = page.locator('#board');
   const proof = await center(board.getByRole('button', { name: 'Outlet, parameter x' }).locator('circle'));
   const goal = await center(board.locator('[data-socket$="|result"] circle'));
@@ -62,7 +83,13 @@ async function play(page, origin) {
   await page.mouse.move(...goal);
   await page.mouse.up();
   assert.equal(await page.locator('html').getAttribute('data-solved'), 'true');
-  await button('Stay here').press('Enter');
+  const card = page.locator('#dialog.aside[open]');
+  assert.ok(await mid(card), 'The solved card is not centred');
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector('#dialog'), '::backdrop').backgroundColor), 'rgba(0, 0, 0, 0)');
+  await shot(page, 'solved');
+  // A click outside the card is 'Stay here'.
+  await page.mouse.click(4, vw.height / 2);
+  assert.equal(await card.count(), 0);
 
   assert.equal(await page.locator('.side pre:visible').count(), 0);
   await button('Lean').press('Enter');
@@ -156,7 +183,7 @@ try {
   const session = await launchChromium();
   try {
     const errors = [];
-    const page = await session.browser.newPage({ viewport: { width: 900, height: 650 } });
+    const page = await session.browser.newPage({ viewport: smokeViewport() });
     page.on('pageerror', error => errors.push(error.message));
     const authorPage = await session.browser.newPage();
     authorPage.on('pageerror', error => errors.push(error.message));
