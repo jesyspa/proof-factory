@@ -1,3 +1,4 @@
+import { stepsOf } from './canvas/scene.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addWire } from '../edit.ts';
@@ -26,7 +27,7 @@ test('a value wired into a type socket gives no new layer', () => {
   assert.equal(game.analysis.errors.filter(e => e.at.kind === 'wire').length, 1);
 });
 
-test('an input above its block\'s layer stands right before the input it types', () => {
+test('a block\'s inputs above its own layer stand on steps that rise to the left', () => {
   const shifts = shiftFixtures('fixtures/boards.json');
   const game = deferredGame(shifts);
   game.open(0, shifts[0].index.get('swap')!, true);
@@ -34,8 +35,16 @@ test('an input above its block\'s layer stands right before the input it types',
   assert.equal(game.place(template, game.machine.nodes[0].id), undefined);
   const pair = game.scene.full!.byId.get(game.machine.nodes.at(-1)!.id)!;
   const tags = pair.plugs.filter(q => q.side === 'top').toSorted((a, b) => a.pill!.x - b.pill!.x);
-  assert.deepEqual(tags.map(q => q.layer - pair.layer), [1, 0, 1, 0]);
-  for (const i of [0, 2]) assert.ok(tags[i + 1].pill!.x - (tags[i].pill!.x + tags[i].pill!.w) < 16);
+  assert.deepEqual(tags.map(q => q.layer - pair.layer), [1, 1, 0, 0]);
+  assert.deepEqual(tags.map(q => q.socket?.kind === 'arg' && q.socket.index), [0, 1, 2, 3]);
+  const [step, ...more] = stepsOf(pair);
+  assert.equal(more.length, 0);
+  assert.equal(step.box.y + step.box.h, pair.y);
+  for (const q of tags) {
+    const raised = q.layer > pair.layer;
+    assert.equal(q.pill!.y + q.pill!.h, raised ? step.box.y : pair.y);
+    assert.equal(q.pill!.x + q.pill!.w <= step.box.x + step.box.w, raised);
+  }
 });
 
 test("the player's blocks on layer 1 stand between the statement and the floor", () => {

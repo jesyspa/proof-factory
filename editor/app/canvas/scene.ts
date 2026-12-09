@@ -59,24 +59,18 @@ export interface Scene {
 // A world point in a part's own coordinates.
 export const local = (part: Part, at: Pt): Pt => ({ x: (at.x - part.x) / part.unit, y: (at.y - part.y) / part.unit });
 
-// The steps under a block's or Match's inputs above its own layer: one for each
-// run of neighbors on a layer, wide enough to name it.
+// The steps of a block's or Match's outline, the lowest first: one for each
+// layer above its own up to its highest input's, each reaching from the left
+// wall past the tags that stand on it or higher.
 export function stepsOf(v: Part): { box: Rect; layer: number }[] {
   if (v.shape === 'zone') return [];
-  const runs: Plug[][] = [];
-  let last: Plug | undefined;
-  for (const q of v.plugs.filter(q => q.side === 'top' && q.pill && !q.badge).toSorted((a, b) => a.pill!.x - b.pill!.x)) {
-    if (q.layer > v.layer) {
-      if (last?.layer === q.layer) runs.at(-1)!.push(q); else runs.push([q]);
-    }
-    last = q;
-  }
-  return runs.map(run => {
-    const first = run[0].pill!, end = run.at(-1)!.pill!, unit = first.h / K.PILL;
-    const w = Math.min(v.w, Math.max(end.x + end.w - first.x + 4 * unit, K.STEP_W * unit));
-    const x = Math.max(v.x, Math.min((first.x + end.x + end.w - w) / 2, v.x + v.w - w));
-    const y = first.y + first.h;
-    return { box: { x, y, w, h: v.y - y }, layer: run[0].layer };
+  const tags = v.plugs.filter(q => q.side === 'top' && q.pill && !q.badge);
+  const top = Math.max(v.layer, ...tags.map(q => q.layer));
+  return Array.from({ length: top - v.layer }, (_, i) => {
+    const layer = v.layer + i + 1, on = tags.filter(q => q.layer >= layer);
+    const unit = on[0].pill!.h / K.PILL, h = K.STEP * unit;
+    const end = Math.max(...on.map(q => q.pill!.x + q.pill!.w)) + K.STEP_ROOM * unit;
+    return { box: { x: v.x, y: v.y - (i + 1) * h, w: Math.min(v.w, end - v.x), h }, layer };
   });
 }
 

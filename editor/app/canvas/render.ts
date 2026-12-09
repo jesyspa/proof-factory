@@ -72,6 +72,21 @@ function layerFill(box: Rect, fill: string, holes: Rect[]) {
   return `<path d="${[box, ...holes].map(outline).join('')}" fill="${fill}" fill-rule="evenodd" clip-rule="evenodd"/>`;
 }
 
+const darker = (hex: string, by: number) =>
+  `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - by)).toString(16).padStart(2, '0')).join('')}`;
+
+// A block's or Match's body. Inputs above its own layer stand on steps, part of
+// its one outline, each a shade darker than the one below.
+function body(v: Part, fill: string, frame: string): string {
+  const steps = stepsOf(v);
+  if (!steps.length) return rect(v, `fill="${fill}" ${frame} rx="3"`);
+  const d = `M${n(v.x)} ${n(v.y + v.h)}H${n(v.x + v.w)}V${n(v.y)}` +
+    steps.map(({ box }) => `H${n(box.x + box.w)}V${n(box.y)}`).join('') + `H${n(v.x)}Z`;
+  return `<path d="${d}" fill="${fill}"/>` +
+    steps.map(({ box }, i) => rect(box, `class="step" fill="${darker(fill, .06 * (i + 1))}"`)).join('') +
+    `<path d="${d}" fill="none" ${frame} stroke-linejoin="round"/>`;
+}
+
 function obscured(markup: string, shade: ReturnType<typeof shadeOf>) {
   return shade ? `<g class="layer-obscured layer-${shade}" aria-hidden="true">${markup}</g>` : markup;
 }
@@ -133,7 +148,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
   const { P } = o;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   if (v.shape === 'match') {
-    let s = rect(v, `fill="${P.floor[1]}" stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}" rx="3"`);
+    let s = body(v, P.floor[1], `stroke="${sel ? P.select : P.match}" stroke-width="${sel ? 3.5 : 3}"`);
     s += rect({ x: v.x + 1.5, y: v.y + 1.5, w: v.w - 3, h: K.TITLE - 1.5 }, `data-move-face="" fill="${P.floor[2]}"`);
     s += matchFlow(v, arms, P);
     s += label('Match', v.x + 10, v.y + K.TITLE / 2 + 1, v.w - 20, { fill: P.text, font: SANS, size: 13, weight: 750 });
@@ -226,56 +241,10 @@ function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
   const c = blockColors(P, v);
   let s = '';
-  const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}" rx="3"`;
-  s += rect(v, `fill="${c.fill}" ${frame}`);
+  const frame = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${sel ? 3 : 2}"`;
+  s += body(v, c.fill, frame);
   if (!opened) s += blockTitle(v, o, scale);
   return `<g data-node="${esc(v.id)}" class="part block ${v.kind}">${v.title !== '' ? `<title>${esc(v.title)}</title>` : ''}${s}</g>`;
-}
-
-// Give each elevated plug a section of the body at the edge it attaches to,
-// and elevated inputs on top a step above it. These are geometry, not a zoom-dependent detail of the signature.
-function layeredBody(v: Part, o: DrawOpts, range: Range, base: string): string {
-  const sections: { box: Rect; layer: number }[] = [];
-  const depth = Math.min(4, v.h / 6, v.w / 4); // clear of the block's name
-  for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-    const horizontal = side === 'top' || side === 'bottom';
-    const start = horizontal ? v.x : v.y + depth;
-    const end = horizontal ? v.x + v.w : v.y + v.h - depth;
-    const along = (q: Plug) => horizontal ? q.at.x : q.at.y;
-    const plugs = v.plugs.filter(q => q.side === side).toSorted((a, b) => along(a) - along(b));
-    plugs.forEach((q, i) => {
-      // Top inputs stand on their own steps; a Match's badge, on its band.
-      if (q.layer <= v.layer || side === 'top' || q.badge) return;
-      const p = along(q), lo = Math.max(start, p - 26, i ? (p + along(plugs[i - 1])) / 2 : start);
-      const hi = Math.min(end, p + 26, i + 1 < plugs.length ? (p + along(plugs[i + 1])) / 2 : end);
-      if (hi <= lo) return;
-      const box = horizontal ? { x: lo, y: v.y + v.h - depth, w: hi - lo, h: depth }
-        : { x: side === 'left' ? v.x : v.x + v.w - depth, y: lo, w: depth, h: hi - lo };
-      sections.push({ box, layer: q.layer });
-    });
-  }
-  const shade = shadeOf(range, v.layer);
-  const { fill, stroke } = v.shape === 'match' ? { fill: o.P.band, stroke: o.P.match } : blockColors(o.P, v);
-  const detail = (layer: number, markup: string) => obscured(
-    `<g data-node="${esc(v.id)}" class="part ${v.shape}" data-body-layer="${layer}">${markup}</g>`, shadeOf(range, layer));
-  // A step is in its layer's color and says which layer that is, legibly even
-  // while that layer is out of view and its inputs are faint.
-  const steps = stepsOf(v).map(({ box, layer }) => {
-    const hidden = !shade && !!shadeOf(range, layer);
-    const caption = `<g class="step-caption" pointer-events="none">${label(`layer ${layer}`, box.x + box.w / 2, box.y + box.h / 2 + .5, box.w,
-      { size: 10, fill: hidden ? o.P.muted : o.P.text, anchor: 'middle', font: SANS, weight: 700 })}</g>`;
-    const step = detail(layer, rect(box, `fill="${o.P.floor[1]}" stroke="${o.P.edge}" stroke-width="1.5"`));
-    return step + (hidden ? caption : obscured(caption, shadeOf(range, layer)));
-  }).join('');
-  if (!sections.length) return obscured(base, shade) + steps;
-  // An obscured section should tint a visible base, not cut a hole in it.
-  const cutouts = shade ? sections : sections.filter(s => !shadeOf(range, s.layer));
-  const id = `body-${esc(encodeURIComponent(v.id))}`;
-  const margin = 10;
-  const clip = { x: v.x - margin, y: v.y - margin, w: v.w + 2 * margin, h: v.h + 2 * margin };
-  const details = sections.map(({ box, layer }) => detail(layer, rect(box, `fill="${fill}" stroke="${stroke}" stroke-width="1.5"`))).join('');
-  return `<clipPath id="${id}">${layerFill(clip, 'white', cutouts.map(s => s.box))}</clipPath>` +
-    obscured(`<g clip-path="url(#${id})">${base}</g>`, shade) + details + steps;
 }
 
 function wireColor(P: Palette, w: WireView) {
@@ -408,7 +377,13 @@ function drawInset(v: Part, inset: Inset, P: Palette): string {
     for (const q of b.inputs) body += dot(q.at, P.belt);
     body += dot(b.output.at, P.type);
   }
-  for (const q of inset.values) body += dot(q.at, P.edge, 4);
+  for (const q of inset.values) {
+    // An input on a step is further from the diagram: bring its lead down.
+    const x = v.x + q.at.x * inset.unit;
+    const tag = v.plugs.find(p => p.side === 'top' && p.pill && p.pill.y + p.pill.h < v.y - .5 && Math.abs(p.at.x - x) < .5);
+    if (tag) body += `<path d="M${n(q.at.x)} ${n((tag.pill!.y + tag.pill!.h - v.y) / inset.unit)}V${n(q.at.y)}" stroke="${P.type}" stroke-width="${wireWidth('type')}"/>`;
+    body += dot(q.at, P.edge, 4);
+  }
   return `<g class="signature-inset" transform="translate(${v.x} ${v.y}) scale(${inset.unit})" pointer-events="none">${body}</g>`;
 }
 
@@ -798,8 +773,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     // Under the wires, which cross it to reach what stands on it.
     if (v.sheet) zones += obscured(at(drawSheet(v, opts)), partShade(scene, v));
     if (v.shape === 'block') {
-      const body = layeredBody(v, o, scene.range, drawBlock(v, opts, !!inset, seen));
-      blocks += at(body + (inset ? drawInset(v, inset, o.P) : ''));
+      blocks += at(obscured(drawBlock(v, opts, !!inset, seen), partShade(scene, v)) + (inset ? drawInset(v, inset, o.P) : ''));
       const stepper = !shade && v.kind === 'const' ? o.canStepNumber?.(v.id) : undefined;
       if (stepper) plugs += at(stepButtons(v, o, stepper));
     }
@@ -810,7 +784,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
         return { ...arm, ...pt(arm), w: arm.w / part.unit, h: arm.h / part.unit,
           chip: arm.chip && { ...arm.chip, ...pt(arm.chip), w: arm.chip.w / part.unit }, plugs: arm.plugs.map(q => ({ ...q, at: pt(q.at) })) };
       });
-      zones += at(layeredBody(v, o, scene.range, drawZone(v, opts, false, scene.range, seen, 0, arms)));
+      zones += at(obscured(drawZone(v, opts, false, scene.range, seen, 0, arms), partShade(scene, v)));
     }
     else {
       const hasAddPort = !shade && v.shape === 'zone' && (o.canAddPort?.(v.id) ?? false);

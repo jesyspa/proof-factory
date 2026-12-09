@@ -59,7 +59,7 @@ export function setupBoardFocus({ game, view, svg, draw }: Ctx, layer: SVGGEleme
     job = game.jobKey();
     layer.innerHTML = markup;
     for (const el of layer.querySelectorAll<SVGElement>(targets)) {
-      if (el.closest('.layer-obscured') || el.hasAttribute('data-body-layer')) continue;
+      if (el.closest('.layer-obscured')) continue;
       const cap = el.getAttribute('data-cap');
       const plug = plugAt(el);
       const node = game.scene.byId.get(plug?.node ?? cap?.split('|')[0] ?? el.getAttribute('data-node')!);
