@@ -13,7 +13,7 @@ const out = (node: string): End<Outlet> => ({ node, port: { kind: 'out' } });
 const into = (node: string, index: number): End<Socket> => ({ node, port: { kind: 'arg', index } });
 
 test('a value wired into a type socket gives no new layer', () => {
-  const game = deferredGame(layered(shiftFixtures('stamps.json')));
+  const game = deferredGame(layered(shiftFixtures('polymorphism.json')));
   game.open(0, 7, true);
   const root = game.machine.nodes.find(n => n.kind === 'machine')!;
   const h = { node: root.id, port: { kind: 'port', port: root.ports.at(-1)!.id } } as const;
@@ -26,7 +26,7 @@ test('a value wired into a type socket gives no new layer', () => {
 });
 
 test('an input above its block\'s layer stands right before the input it types', () => {
-  const shifts = shiftFixtures('stamps.json');
+  const shifts = shiftFixtures('polymorphism.json');
   const game = deferredGame(shifts);
   game.open(0, shifts[0].index.get('swap')!, true);
   const template = paletteItems(game).flatMap(s => s.items).find(i => i.key === 'const:Prod.mk')!.template!;

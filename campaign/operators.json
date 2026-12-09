@@ -2,7 +2,7 @@
   "id": "Operators",
   "title": "Type operators",
   "intro": "A value of type `Option α` holds one value of type `α`, or nothing.",
-  "needs": ["Choices", "Stamps"],
+  "needs": ["Choices", "Polymorphism"],
   "layers": false,
   "levels": [
     {

@@ -5,7 +5,7 @@
     "products.json",
     "choices.json",
     "recursion.json",
-    "stamps.json",
+    "polymorphism.json",
     "operators.json",
     "lists.json",
     "chains.json",
@@ -130,7 +130,7 @@
       ]
     },
     {
-      "id": "Stamps",
+      "id": "Polymorphism",
       "title": "Polymorphism",
       "needs": [
         "Machines",
@@ -150,8 +150,8 @@
         { "id": "uncurry", "title": "Use a two-step function on a pair of any types" }
       ],
       "scenes": [
-        { "id": "stamps", "before": "same" },
-        { "id": "stamp_sockets", "before": "swap_numbers", "title": "Inputs for types" }
+        { "id": "type_labels", "before": "same" },
+        { "id": "type_inputs", "before": "swap_numbers", "title": "Inputs for types" }
       ]
     },
     {
@@ -159,7 +159,7 @@
       "title": "Type operators",
       "needs": [
         "Choices",
-        "Stamps"
+        "Polymorphism"
       ],
       "levels": [
         { "id": "with_default", "title": "Supply a fallback for a missing number" },
@@ -268,7 +268,7 @@
       "id": "Predicate",
       "title": "Predicate logic",
       "needs": [
-        "Stamps",
+        "Polymorphism",
         "Reasons"
       ],
       "track": "proofs",

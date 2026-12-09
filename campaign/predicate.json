@@ -2,7 +2,7 @@
   "id": "Predicate",
   "title": "Predicate logic",
   "intro": "Propositions can be about every value, or about some value.",
-  "needs": ["Stamps", "Reasons"],
+  "needs": ["Polymorphism", "Reasons"],
   "track": "proofs",
   "levels": [
     {

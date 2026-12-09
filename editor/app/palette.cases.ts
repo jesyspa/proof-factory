@@ -15,7 +15,7 @@ import type { Game } from './state.ts';
 import { readChapter } from '../../campaign/read.mjs';
 import { Shift } from '../level.ts';
 
-const files = ['numbers.json', 'stamps.json', 'predicate.json', 'classical.json'];
+const files = ['numbers.json', 'polymorphism.json', 'predicate.json', 'classical.json'];
 const shifts = layered(shiftFixtures(...files));
 const game = deferredGame(shifts);
 function open(file: string, id: string) {
@@ -135,7 +135,7 @@ test('the placement areas take nothing on a Match outside its arms and the arms 
 });
 
 test('the polymorphic swap starts with a Match whose case takes a pair as it is, and only that case takes one inside the Match', () => {
-  const game = open('stamps.json', 'swap');
+  const game = open('polymorphism.json', 'swap');
   const match = game.scene.nodes.find((v) => v.kind === 'match')!;
   const arm = game.scene.nodes.find((v) => v.holder === match.id)!;
   const pair: Placement = { kind: 'const', name: 'Prod.mk' };

@@ -96,7 +96,7 @@ const goals = {
   },
   Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(numbers, 'two', 'double', 'iterate') },
 
-  Stamps: {
+  Polymorphism: {
     same: 'Return the value unchanged.',
     swap: 'Swap the two parts of the pair.',
     swap_numbers: 'Swap the number and the flag in the pair.',

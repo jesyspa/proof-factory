@@ -26,7 +26,7 @@
       "before": "first_delivery",
       "card": true,
       "beats": [
-        { "id": "b1", "text": "Every crate on this floor is stamped with what it holds." },
+        { "id": "b1", "text": "Every crate on this floor is labelled with what it holds." },
         {
           "id": "b2",
           "text": "An order wants a `p`.",
@@ -34,7 +34,7 @@
         },
         {
           "id": "b3",
-          "text": "A crate stamped `p` fills any order for `p`.",
+          "text": "A crate labelled `p` fills any order for `p`.",
           "board": { "statement": "(p : Prop) (hp : p) : p", "term": "hp", "play": "deliver" }
         }
       ]

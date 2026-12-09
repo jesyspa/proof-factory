@@ -230,7 +230,7 @@ const choices = {
 const only = (table, ...ids) => Object.fromEntries(ids.map((id) => [id, table[id]]));
 
 const flip = fn(bool, (b) => match(b, [], fn(bool, () => bool), [arm('Bool.false', [], yes), arm('Bool.true', [], no)]), 'b');
-const stamps = {
+const polymorphism = {
   same: examples([[nat, three], [bool, yes]]),
   swap: examples([[nat, bool, pair(nat, bool, two, yes)], [nat, nat, pair(nat, nat, zero, three)]]),
   swap_numbers: examples([[pair(nat, bool, two, yes)], [pair(nat, bool, zero, no)]]),
@@ -291,7 +291,7 @@ const suiteTable = {
     take_shape: examples([[shapeLeft(arrow)], [colourRight(red)], [shapeLeft(triangle)]]),
   },
   Recursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'two', 'double', 'iterate') },
-  Stamps: stamps,
+  Polymorphism: polymorphism,
   Naturals: naturals,
   Lists: {
     ...lists,
