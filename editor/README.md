@@ -82,12 +82,14 @@ Follow these when changing how the board looks or responds to the player.
 - Zooming out removes detail smoothly: at a middle zoom a block shows its input and output types, and further out only its output.
 - A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards.
 - Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
+- The board uses few text sizes. Blocks on layer 1 and above are drawn smaller on purpose, and their text shrinks with them.
 
 ### Interaction
 
 - Feedback appears where the player is looking: test results, example values and the expected output sit on the board, by the wires and ports they belong to.
 - A dragged part follows the pointer and shows any conflict while it moves. When a dialog blocks the board, the screen shows that it does.
 - The player draws a Match, blueprint or zone at the size they want while placing it.
+- The interface keeps little standing guidance: it explains a control once, while the control is new, and keeps no instructions on screen after that.
 
 ### Code
 
