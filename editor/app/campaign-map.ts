@@ -6,10 +6,10 @@ import type { ChapterOutline, Track } from '../../campaign/schema.mjs';
 
 export const NODE_W = 164;
 export const NODE_H = 78;
-const COLUMN_GAP = 52; // the channel between two columns, where edges run upright
+const COLUMN_GAP = 68; // the channel between two columns, where edges run upright
 const ROW_GAP = 30;
 const LANE_TOP = 40; // room for the lane's label
-const LANE_BOTTOM = 16;
+const LANE_BOTTOM = 30; // as far under the last row as the gap between rows is deep, so a corridor there stays clear of the border
 const LANE_GAP = 12;
 const SIDE = 12;
 const RADIUS = 7;
@@ -139,24 +139,55 @@ export function layoutMap(shifts: readonly ChapterOutline[]): MapLayout {
     return y;
   });
 
-  // Where the upright runs stand within each channel.
-  type Run = { link: number; end: 'from' | 'to'; lo: number; hi: number };
-  const channels = new Map<number, Run[]>();
+  // Where the upright runs stand within each channel. The edges leaving one
+  // shift share a run, as do those arriving at one; each channel orders its
+  // runs to cross as few of the sideways strokes as it can.
+  type Trunk = { lo: number; hi: number; left: number[]; right: number[]; x: number };
+  const channels = new Map<number, Map<string, Trunk>>();
+  const trunkOf = new Map<string, Trunk>();
   links.forEach(({ from, to }, link) => {
     const y1 = mid(from), y2 = mid(to), yc = corridor[link];
-    const add = (gap: number, end: Run['end'], a: number, b: number) => channels.set(gap, [...channels.get(gap) ?? [], { link, end, lo: Math.min(a, b), hi: Math.max(a, b) }]);
-    if (yc === undefined) add(nodes[from].column, 'from', y1, y2);
-    else { add(nodes[from].column, 'from', y1, yc); add(nodes[to].column - 1, 'to', yc, y2); }
+    const add = (gap: number, end: 'from' | 'to', node: number, a: number, b: number, left: number, right: number) => {
+      const group = channels.get(gap) ?? channels.set(gap, new Map()).get(gap)!;
+      const id = `${end}${node}`;
+      const t = group.get(id) ?? { lo: Infinity, hi: -Infinity, left: [], right: [], x: 0 };
+      t.lo = Math.min(t.lo, a, b); t.hi = Math.max(t.hi, a, b);
+      t.left.push(left); t.right.push(right);
+      group.set(id, t);
+      trunkOf.set(`${link}/${end}`, t);
+    };
+    if (yc === undefined) add(nodes[from].column, 'from', from, y1, y2, y1, y2);
+    else { add(nodes[from].column, 'from', from, y1, yc, y1, yc); add(nodes[to].column - 1, 'to', to, yc, y2, yc, y2); }
   });
-  const runX = new Map<string, number>();
-  for (const [gap, runs] of channels) {
-    const { track, count } = tracksOf(runs.map(({ lo, hi }) => [lo, hi]));
-    const step = Math.min(7, (COLUMN_GAP - 16) / Math.max(1, count - 1));
+  const inside = (y: number, t: Trunk) => y > t.lo + 0.5 && y < t.hi - 0.5;
+  for (const [gap, group] of channels) {
+    const all = [...group.values()];
+    const { track, count } = tracksOf(all.map((t) => [t.lo, t.hi]));
+    const step = Math.min(9, (COLUMN_GAP - 20) / Math.max(1, count - 1));
     const left = SIDE + gap * (NODE_W + COLUMN_GAP) + NODE_W + COLUMN_GAP / 2 - step * (count - 1) / 2;
-    runs.forEach((run, i) => runX.set(`${run.link}/${run.end}`, left + track[i] * step));
+    // Try the orders of the slots (all of them when there are few) and keep the one with fewest crossings.
+    const crossings = (slotOf: number[]) => {
+      let sum = 0;
+      for (const [i, t] of all.entries()) for (const [j, u] of all.entries()) {
+        if (i === j || slotOf[track[i]] === slotOf[track[j]]) continue;
+        const uLeftOfT = slotOf[track[j]] < slotOf[track[i]];
+        sum += (uLeftOfT ? t.left : t.right).filter((y) => inside(y, u)).length;
+      }
+      return sum;
+    };
+    let best = [...Array(count).keys()], bestCost = crossings(best);
+    if (count <= 7) {
+      const permute = (rest: number[], done: number[]) => {
+        if (!rest.length) { const cost = crossings(done.map((_, i) => done.indexOf(i))); if (cost < bestCost) { best = done.map((_, i) => done.indexOf(i)); bestCost = cost; } return; }
+        for (const r of rest) permute(rest.filter((q) => q !== r), [...done, r]);
+      };
+      permute([...Array(count).keys()], []);
+    }
+    all.forEach((t, i) => { t.x = left + best[track[i]] * step; });
   }
+  const runX = (link: number, end: 'from' | 'to') => trunkOf.get(`${link}/${end}`)!.x;
   // Corridors that overlap in length and height run side by side.
-  const lines = links.flatMap(({ from, to }, link) => corridor[link] === undefined ? [] : [{ link, y: corridor[link]!, lo: runX.get(`${link}/from`)!, hi: runX.get(`${link}/to`)! }]);
+  const lines = links.flatMap(({ from, to }, link) => corridor[link] === undefined ? [] : [{ link, y: corridor[link]!, lo: runX(link, 'from'), hi: runX(link, 'to') }]);
   const apart = new Map<number, number>();
   for (const y of new Set(lines.map((l) => l.y))) {
     const same = lines.filter((l) => l.y === y);
@@ -168,9 +199,9 @@ export function layoutMap(shifts: readonly ChapterOutline[]): MapLayout {
     const x1 = nodes[from].x + NODE_W, y1 = mid(from), x2 = nodes[to].x, y2 = mid(to);
     const yc = corridor[link];
     const points: Point[] = yc === undefined
-      ? [[x1, y1], [runX.get(`${link}/from`)!, y1], [runX.get(`${link}/from`)!, y2], [x2, y2]]
-      : [[x1, y1], [runX.get(`${link}/from`)!, y1], [runX.get(`${link}/from`)!, yc + apart.get(link)!],
-        [runX.get(`${link}/to`)!, yc + apart.get(link)!], [runX.get(`${link}/to`)!, y2], [x2, y2]];
+      ? [[x1, y1], [runX(link, 'from'), y1], [runX(link, 'from'), y2], [x2, y2]]
+      : [[x1, y1], [runX(link, 'from'), y1], [runX(link, 'from'), yc + apart.get(link)!],
+        [runX(link, 'to'), yc + apart.get(link)!], [runX(link, 'to'), y2], [x2, y2]];
     return { from, to, path: rounded(points) };
   });
   return { nodes, lanes, edges, width, height: Math.max(0, top - LANE_GAP) };

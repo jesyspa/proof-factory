@@ -54,3 +54,18 @@ test('rounded paths round corners and drop points on a straight run', () => {
   assert.equal(rounded([[0, 0], [10, 0], [20, 0]]), 'M0 0L20 0');
   assert.match(rounded([[0, 0], [20, 0], [20, 20]]), /^M0 0L13 0Q20 0 20 7L20 20$/);
 });
+
+test('edges keep clear of the lane borders, and the edges leaving one shift share their upright run', () => {
+  const long = [shift('a', []), shift('b', ['a']), shift('c', ['b']), shift('d', ['c']), shift('x', []), shift('z', ['d', 'x']), shift('p', ['a', 'x'], 'proofs'), shift('q', ['p', 'z'], 'proofs')];
+  const { lanes, edges } = layoutMap(long);
+  for (const e of edges) {
+    const points = [...e.path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    for (const [i, [x, y]] of points.entries().drop(1)) {
+      if (points[i - 1][1] !== y || points[i - 1][0] === x) continue;
+      for (const l of lanes) for (const border of [l.y, l.y + l.height]) assert.ok(Math.abs(y - border) >= 12, `edge ${e.from}>${e.to} runs at ${y}, on a border at ${border}`);
+    }
+  }
+  const fan = layoutMap([shift('a', []), shift('b', ['a']), shift('c', ['a'])]).edges;
+  const uprights = fan.map((e) => [...e.path.matchAll(/M[\d.]+ [\d.]+L([\d.]+)/g)][0]?.[1]);
+  assert.equal(uprights[0], uprights[1]);
+});
