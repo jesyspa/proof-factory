@@ -153,7 +153,6 @@ const goals = {
     mirror: 'Keep the value and switch its tag from left to right or right to left.',
     sum_cases: 'Use the matching function on the value on the left or right.',
     with_default: 'Return the value inside the option, or d if it is empty.',
-    safe_pred: 'Return the predecessor of n in an option, or none at zero.',
     option_map: optionMap,
     distribute: 'Pair the first value with the tagged value and put the same tag on the whole pair.',
   },
