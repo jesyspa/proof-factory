@@ -3,11 +3,11 @@
 //
 // A zone's layer 0 is its floor. Layers above it stack on top, each only as
 // wide as what stands on it or higher, so the outline steps up to the left as a
-// block's does. Layer 1 is hit across the whole zone above the floor; layers 2
-// and up are `islands` reaching from the top left corner. A zone without parts
-// or inputs above its own layer is its floor under its title. An arm keeps its
-// floor and islands inside it instead. Inputs hang from their layer's top wall
-// and the result stands on the floor's bottom wall.
+// block's does. Inputs hang from their layer's top wall. Layer 1 also runs around the floor, as a gutter inside the zone's wall.
+// Layers 2 and up are `islands` reaching from the top left corner. A zone
+// without parts or inputs above its own layer is its floor under its title. An
+// arm keeps its islands inside it instead. The result stands on the floor's
+// bottom wall.
 //
 // The machine's layers above its floor hold the statement, which is context
 // for the work on the floor: its parts and inputs use a smaller scale.
@@ -36,7 +36,7 @@ export const K = {
   ADD_PORT_SIZE: 18,
   ADD_PORT_INSET: 5,
   PAD: 40, // a region's margin, wide enough for a wire
-  BAND: 30, // the floor's margin beside parts under layers; around an arm's floor, layer 1
+  BAND: 30, // layer 1's gutter beside and below the floor
   GAPX: 30, // between blocks in a row
   GAPY: 64, // between rows: a wire run from outlet tags to input tags
   PORTS: 56, // the input tags and the first row's wire lanes
@@ -324,22 +324,11 @@ export function held(ctx: Ctx, id: NodeId, b: Rect = ctx.p.boxes[id]): Rect {
 export const hasLayers = (floor: Rect | undefined) => !!floor && floor.y > K.TITLE + 0.5;
 const banded = (ctx: Ctx, zone: NodeId) => hasLayers(ctx.p.floors[zone]);
 export const terraced = (part: PartInfo) => part.shape === 'zone' && part.kind !== 'arm';
-// How far inside its zone a floor under layers stands.
-const floorInset = (part: PartInfo) => terraced(part) ? 0 : K.BAND;
-// The floor's margin beside what stands on it under layers, over `floorInset`.
-const floorMargin = (part: PartInfo) => K.BAND - floorInset(part);
 const bandTop = (part: PartInfo) => part.kind === 'machine' ? 0 : K.TITLE;
 const body = (ctx: Ctx, zone: NodeId): Rect => {
   const b = ctx.p.boxes[zone], y = bandTop(ctx.parts.byId.get(zone)!);
   return { x: 0, y, w: b.w, h: b.h - y };
 };
-
-// What the floor's inputs are spaced along: the floor inside its margins, which
-// places stored from its left edge count from.
-function floorRail(ctx: Ctx, zone: NodeId): Rect {
-  const floor = ctx.p.floors[zone], margin = banded(ctx, zone) ? floorMargin(ctx.parts.byId.get(zone)!) : 0;
-  return { ...floor, x: floor.x + margin, w: floor.w - 2 * margin };
-}
 
 // A layer's whole area in zone coordinates; the areas of higher layers stand on it.
 export function layerRect(ctx: Ctx, zone: NodeId, r: number): Rect | undefined {
@@ -491,7 +480,7 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
   const goal = column(ctx, part);
   const bands = new Map([...portLayers(ctx, part.id)].map(([r, ports]) => {
     const above = r > 0 ? ctx.p.islands[part.id]?.[r - 1] : undefined;
-    const rail = r === 0 ? floorRail(ctx, part.id) : above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
+    const rail = r === 0 ? ctx.p.floors[part.id] : above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
     const topWall = !above && r === (banded(ctx, part.id) ? 1 : 0);
     const u = regionUnit(ctx, part.id, r), y = topWall ? 0 : regionTop(ctx, part.id, r);
     const opening = r === 0 && part.kind === 'machine' ? ctx.p.floorInputs : undefined;
@@ -546,6 +535,7 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     return [r, tags] as const;
   }));
   // A type drops straight onto the input it types, without reordering either row.
+  // One far off keeps its jog: a step's contents stand at its left.
   const targets = new Map<string, string>();
   for (const w of ctx.links) {
     if (w.from.node !== part.id || w.to.node !== part.id || w.to.port.kind !== 'type') continue;
@@ -560,18 +550,30 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     const out = box && outletPill(ctx.parts.byId.get(w.from.node)!, box.w, box.h);
     if (!out || out.side !== 'bottom') return 0;
     const dx = box.x + tagAnchor(out.rect, 'bottom', out.boxed).x * factor(ctx, w.from.node) - tag.pill.x - K.TYPEBOX * tag.u / 2;
-    // A block far off keeps its jog rather than drag the tag along.
-    return dx > 0 && dx <= tag.pill.w ? dx : 0;
+    return dx;
+  };
+  // How far a tag stands off a socket it feeds, where that is a step to the side.
+  const fed = (tag: { o: PlugInfo; at: Pt }) => {
+    const near: number[] = [];
+    for (const w of ctx.links) {
+      if (w.from.node !== part.id || portKey(w.from.port) !== tag.o.key || w.to.node === part.id) continue;
+      const to = ctx.parts.byId.get(w.to.node), box = ctx.p.boxes[w.to.node];
+      const socket = to?.shape === 'block' && box && blockTagLayout(to, box.w).find(q => q.s.key === portKey(w.to.port));
+      const dx = socket ? box.x + socket.at.x * factor(ctx, w.to.node) - tag.at.x : Infinity;
+      if (Math.abs(dx) < K.PAD / 2) near.push(dx);
+    }
+    // The nearest: one already straight stays so.
+    return near.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0;
   };
   const floor = ctx.p.floors[part.id];
   for (const [r, tags] of [...bands].sort(([a], [b]) => a - b)) {
     if (!r || !terraced(part) || !floor) continue;
     const end = floor.x + floor.w - (tags.at(-1)!.pill.x + tags.at(-1)!.pill.w) - addPortSpace(part);
-    let slack = Math.max(0, end), left = tags[0].pill.x;
+    let slack = Math.max(0, end), left = tags[0].pill.x - K.PAD / 2;
     for (const tag of tags) {
       const value = pills.get(targets.get(tag.o.key) ?? '');
       const desired = value ? value.x + K.TYPEBOX / 2 - tag.at.x : built(tag);
-      const x = Math.max(left, tag.pill.x + Math.min(desired, slack));
+      const x = Math.max(left, tag.pill.x + (desired > 0 && desired <= tag.pill.w ? Math.min(desired, slack) : Math.min(fed(tag), slack)));
       slack -= Math.max(0, x - tag.pill.x);
       tag.at.x += x - tag.pill.x;
       tag.pill.x = x;
@@ -676,14 +678,14 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const bandInset = (machine ? K.BAND : 0) + K.PAD * u(1);
   const w = Math.max(floorW + 2 * K.BAND, contentW(1) + 2 * bandInset, (terraced(part) ? 0 : titleW) + islandW + K.BAND,
     top === 1 && ports.has(1) ? portsWidth(part, ports.get(1), u(1)) + titleRailExtra(part) : 0);
-  ctx.p.floors[zone] = { x: floorInset(part), y: floorY, w: w - 2 * floorInset(part), h: floorH };
+  ctx.p.floors[zone] = { x: K.BAND, y: floorY, w: w - 2 * K.BAND, h: floorH };
   if (islands.length) ctx.p.islands[zone] = islands; else delete ctx.p.islands[zone];
   // A step's blocks stand at its left; an arm's in the middle.
   for (let r = top; r >= 2; r--) place(r, islands[r - 2].x, tops.get(r)! + head(r), terraced(part) ? flows.get(r)!.w + 2 * K.PAD * u(r) : islands[r - 2].w);
   if (terraced(part)) place(1, bandInset, oneTop + head(1), flows.get(1)!.w);
   else place(1, 0, oneTop + head(1), w);
   place(0, K.BAND, floorY + head(0), w - 2 * K.BAND);
-  return { w, h: floorY + floorH + floorInset(part) };
+  return { w, h: floorY + floorH + K.BAND };
 }
 
 const matchSize = (arms: Size[]): Size => ({
@@ -786,7 +788,7 @@ function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: Readonl
     const old = bounds.get(id)!;
     const r = layerOfPart(ctx, id), area = layerRect(ctx, zone, r)!;
     // A straight wire may take half the margin.
-    const pad = K.PAD / 2 * regionUnit(ctx, zone, r) + (r === 0 && banded(ctx, zone) ? floorMargin(part) : 0);
+    const pad = K.PAD / 2 * regionUnit(ctx, zone, r);
     if (next.x < area.x + pad || next.x + next.w > area.x + area.w - pad) return false;
     const spaced = grown(next, K.GAPX * regionUnit(ctx, zone, r) / 2, 0);
     // Don't pack or reorder neighbors to make an alignment fit.
@@ -852,7 +854,7 @@ function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Reference) {
     const loose = kids.toSorted((a, b) => ctx.p.boxes[a].x - ctx.p.boxes[b].x);
     const order = floorInputOrder(root, keys, { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] }, loose, keys.length > 1 ? reference?.() : undefined,
       key => ports.find(p => p.key === key)!.type ?? key);
-    ctx.p.floorInputs = { order, width: floorRail(ctx, root).w };
+    ctx.p.floorInputs = { order, width: ctx.p.floors[root].w };
   }
   // A Match only takes the order: its arms hold their own rows.
   if (kids.some(id => ctx.parts.byId.get(id)!.shape === 'match')) return;
@@ -870,7 +872,7 @@ function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[])
   const opening = ctx.p.floorInputs;
   if (!opening) return;
   const tags = zonePortTags(ctx, ctx.parts.byId.get(root)!);
-  const floor = floorRail(ctx, root);
+  const floor = ctx.p.floors[root];
   const approaches: Record<string, number> = {};
   for (const { from, to } of wires) {
     if (from.node !== root || from.port.kind !== 'port' || to.port.kind !== 'fn' || layerOfPart(ctx, to.node) !== 0) continue;
@@ -891,7 +893,7 @@ function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[])
 function flankHolders(ctx: Ctx, root: NodeId, board: Pick<Machine, 'nodes' | 'wires'>) {
   const holders = (ctx.children.get(root) ?? []).filter(id => ctx.parts.byId.get(id)!.shape !== 'block' && layerOfPart(ctx, id) === 0);
   if (holders.length !== 1) return;
-  const span = extent(ctx, holders[0]), floor = floorRail(ctx, root);
+  const span = extent(ctx, holders[0]), floor = ctx.p.floors[root];
   const nodes = new Map(board.nodes.map(n => [n.id, n]));
   const direct = new Set<string>(), nested = new Set<string>();
   for (const { from, to } of board.wires) {
@@ -973,7 +975,7 @@ function terrace(ctx: Ctx) {
   for (const id of ctx.parts.order) {
     const part = ctx.parts.byId.get(id)!, floor = ctx.p.floors[id], box = ctx.p.boxes[id];
     if (!box || !terraced(part) || !banded(ctx, id)) continue;
-    Object.assign(floor, { x: 0, w: box.w, h: box.h - floor.y });
+    Object.assign(floor, { x: K.BAND, w: box.w - 2 * K.BAND, h: box.h - floor.y - K.BAND });
     const widths = stepWidths(ctx, id);
     ctx.p.islands[id]?.forEach((isl, i) => Object.assign(isl, { x: 0, w: widths[i + 1] }));
   }
@@ -1252,10 +1254,10 @@ function dropLayers(ctx: Ctx, zone: NodeId, top: number) {
   }
   if (!islands.length) delete ctx.p.islands[zone];
   if (top > 0 || !banded(ctx, zone)) return;
-  const inset = floorInset(ctx.parts.byId.get(zone)!), dy = floor.y - K.TITLE;
+  const dy = floor.y - K.TITLE;
   for (const b of kids) { b.x -= K.BAND; b.y -= dy; }
   box.w -= 2 * K.BAND;
-  box.h -= dy + inset;
+  box.h -= dy + K.BAND;
   ctx.p.floors[zone] = { x: 0, y: K.TITLE, w: box.w, h: floor.h };
 }
 
@@ -1268,10 +1270,9 @@ function ensureLayers(ctx: Ctx, zone: NodeId) {
     const room = headOf(ctx, zone, 1) + (hasWork ? K.PILL + K.BH + K.PILL + K.GAPY : 12) * regionUnit(ctx, zone, 1);
     for (const id of ctx.children.get(zone) ?? []) { const b = ctx.p.boxes[id]; if (b) { b.x += K.BAND; b.y += room; } }
     for (const r of ctx.p.islands[zone] ?? []) { r.x += K.BAND; r.y += room; }
-    const part = ctx.parts.byId.get(zone)!, inset = floorInset(part);
     ctx.p.boxes[zone].w += 2 * K.BAND;
-    ctx.p.boxes[zone].h += room + inset;
-    ctx.p.floors[zone] = { x: inset, y: floor.y + room, w: ctx.p.boxes[zone].w - 2 * inset, h: floor.h };
+    ctx.p.boxes[zone].h += room + K.BAND;
+    ctx.p.floors[zone] = { x: K.BAND, y: floor.y + room, w: floor.w, h: floor.h };
   }
   dropLayers(ctx, zone, top);
   const part = ctx.parts.byId.get(zone)!;
@@ -1371,8 +1372,7 @@ function fitContents(ctx: Ctx, id: NodeId) {
     for (const k of kids) if (layerOfPart(ctx, k) === 0) ctx.p.boxes[k].y += floor.y - previousFloorY;
     box.h += floor.y - previousFloorY;
   }
-  const margin = banded(ctx, id) ? floorMargin(part) : 0;
-  const fl = { w: floor.x + floor.w - margin, h: floor.y + floor.h };
+  const fl = { w: floor.x + floor.w, h: floor.y + floor.h };
   for (const k of kids) {
     if (layerOfPart(ctx, k) !== 0) continue;
     const b = extent(ctx, k);
@@ -1382,17 +1382,17 @@ function fitContents(ctx: Ctx, id: NodeId) {
   const result = part.sockets.find(s => s.key === 'result');
   fl.h = Math.max(fl.h, regionTop(ctx, id, 0) + headOf(ctx, id, 0) + K.RESULT + 10);
   fl.w = Math.max(fl.w, floor.x + portsWidth(part, ports.get(0)) + Math.max(2 * K.PAD, part.kind === 'arm' ? titleRailExtra(part) : 0), floor.x + (result ? resultW(part, result) + 2 * K.PAD + 40 : 0));
-  floor.w = fl.w + margin - floor.x;
+  floor.w = fl.w - floor.x;
   floor.h = fl.h - floor.y;
   const hasBand = banded(ctx, id);
-  const foot = hasBand ? floorInset(part) : 0;
+  const foot = hasBand ? K.BAND : 0;
   if (!islands.length) {
     const r = hasBand ? 1 : 0;
     if (ports.has(r)) need.w = Math.max(need.w, portsWidth(part, ports.get(r), regionUnit(ctx, id, r)) + titleRailExtra(part));
   }
   for (const k of kids) want(extent(ctx, k), K.PAD, 14);
   for (const isl of islands) want(isl, K.BAND, 0);
-  want(floor, hasBand ? floorInset(part) : 0, foot);
+  want(floor, foot, foot);
   need.w = Math.max(need.w, portsWidth(part, ports.get(1), regionUnit(ctx, id, 1)) + 2 * (K.PAD + (part.kind === 'machine' ? K.BAND : 0)), titleWidth(part),
     islands[0] ? islands[0].x + islands[0].w + K.BAND : 0);
   box.w = Math.max(box.w, need.w);
@@ -1566,13 +1566,14 @@ function alignedX(ctx: Ctx, id: NodeId, up: NodeId, at: Pt, w: number): number {
   return at.x + (dx ?? 0);
 }
 
-// A board stored with a floor inside its frame had each step above layer 1 in
-// the middle. Its blocks move to the left, where its inputs now start.
+// A board stored before zones were terraced had each step above layer 1 in the
+// middle. Its blocks move to the left.
 function leftenSteps(ctx: Ctx) {
   for (const zone of ctx.parts.order) {
     const part = ctx.parts.byId.get(zone)!;
-    if (!terraced(part) || !banded(ctx, zone) || !ctx.p.floors[zone].x) continue;
+    if (!terraced(part) || !banded(ctx, zone)) continue;
     ctx.p.islands[zone]?.forEach((isl, i) => {
+      if (!isl.x) return;
       const kids = (ctx.children.get(zone) ?? []).filter(id => ctx.p.boxes[id] && layerOfPart(ctx, id) === i + 2);
       const dx = kids.length ? K.PAD * regionUnit(ctx, zone, i + 2) - Math.min(...kids.map(id => extent(ctx, id).x)) : 0;
       for (const id of kids) ctx.p.boxes[id].x += Math.min(0, dx);
@@ -1668,7 +1669,7 @@ export function leastSize(ctx: Ctx, id: NodeId): Size {
   }
   const probe: Ctx = { ...ctx, p: structuredClone(ctx.p) };
   const b = probe.p.boxes[id], floor = probe.p.floors[id];
-  if (floor && banded(probe, id)) { b.w = 2 * K.BAND; b.h = floor.y + floorInset(part); }
+  if (floor && banded(probe, id)) { b.w = floor.x + K.BAND; b.h = floor.y + K.BAND; }
   else { b.w = 0; b.h = floor ? floor.y : 0; }
   if (floor) { floor.w = 0; floor.h = 0; }
   for (const isl of terraced(part) ? probe.p.islands[id] ?? [] : []) isl.w = 0;

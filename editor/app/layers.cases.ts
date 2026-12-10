@@ -1,4 +1,5 @@
 import { stepsOf } from './canvas/scene.ts';
+import { shapeFaults } from './canvas/shape-faults.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addWire } from '../edit.ts';
@@ -94,7 +95,16 @@ test('a machine steps up to the left, its inputs on their layer\'s wall', () => 
   }
 });
 
-test('a board stored with its floor inside the frame loads terraced', () => {
+test('each step starts at the left wall and no wire rises above its layer', () => {
+  const shifts = shiftFixtures('fixtures/boards.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].index.get('copies')!, true);
+  game.refineRoutes();
+  assert.ok(game.scene.full!.nodes[0].steps!.length > 1);
+  assert.deepEqual(shapeFaults(game.scene.full!), []);
+});
+
+test('a board stored before the frame was terraced loads terraced', () => {
   const shifts = layered(shiftFixtures('fixtures/boards.json'));
   const saved = new Map<string, string>();
   const storage: Storage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => { saved.set(k, v); } };
@@ -104,9 +114,8 @@ test('a board stored with its floor inside the frame loads terraced', () => {
   const root = game.machine.nodes[0].id;
   const places = (g: typeof game) => g.scene.full!.nodes[0].plugs.filter(q => q.outlet).map(q => [q.key, q.pill!.x, q.pill!.y]);
   const before = structuredClone({ boxes: game.presentation.boxes, tags: places(game) });
-  // The earlier shape: the floor 30 in from either side, the top step and its blocks further right.
-  const p = game.presentation, floor = p.floors[root];
-  Object.assign(floor, { x: 30, w: floor.w - 60 });
+  // The earlier shape: the top step and its blocks further right.
+  const p = game.presentation;
   p.islands[root][0].x = 100;
   const top = game.scene.full!.nodes.filter(v => v.holder === root && v.layer === 2);
   assert.ok(top.length);
@@ -115,8 +124,6 @@ test('a board stored with its floor inside the frame loads terraced', () => {
 
   const again = deferredGame(shifts, storage);
   again.open(0, job);
-  assert.equal(again.presentation.floors[root].x, 0);
-  assert.equal(again.presentation.floors[root].w, again.presentation.boxes[root].w);
   assert.equal(again.presentation.islands[root][0].x, 0);
   assert.deepEqual({ boxes: again.presentation.boxes, tags: places(again) }, before);
 });

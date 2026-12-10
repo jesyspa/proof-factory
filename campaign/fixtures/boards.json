@@ -214,6 +214,18 @@
       "allows": { "constants": ["Color.red", "Color.blue", "Shape.turn", "Image.paint", "Image.stack"], "match": false, "self": false, "build": false, "lambda": true, "blueprint": false },
       "start": { "detached": "(fun x => Image.stack (Image.paint Color.red x) (Image.paint Color.blue x)) _" },
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }]
+    },
+    {
+      "id": "copies",
+      "title": "Copies",
+      "intro": "A single floor input under two layers.",
+      "outro": "Done.",
+      "kind": "def",
+      "statement": "(α : Type) (x : α) (n : Nat) : Vec α n",
+      "allows": { "constants": ["Vec.nil", "Vec.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Vec.cons k x (copies α x _)",
+      "noInfer": ["Self 2"],
+      "solution": "match n with\n  | Nat.zero => Vec.nil\n  | Nat.succ k => Vec.cons k x (copies α x k)"
     }
   ],
   "types": [
@@ -241,6 +253,11 @@
       "name": "Image",
       "signature": ": Type",
       "constructors": { "paint": "(c : Color) (s : Shape) : Image", "stack": "(top bottom : Image) : Image" }
+    },
+    {
+      "name": "Vec",
+      "signature": "(α : Type) : Nat → Type",
+      "constructors": { "nil": ": Vec α 0", "cons": "(n : Nat) (x : α) (xs : Vec α n) : Vec α (n + 1)" }
     }
   ],
   "library": [

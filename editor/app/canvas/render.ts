@@ -8,7 +8,7 @@ import type { Selection } from '../view.ts';
 import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
-import { dotCenter, frameOf, headerWidth, plugOf, route, stepsOf, wireUnit } from './scene.ts';
+import { dotCenter, frameOf, headerWidth, plugOf, route, stepsOf, wireUnit, shoulder } from './scene.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -90,15 +90,28 @@ function body(v: Part, fill: string, frame: string): string {
 // A terraced zone's fills and one outline, drawn a layer at a time so that each
 // fades with its layer. Higher layers are darker, as a block's steps are.
 function terraces(v: Part, P: Palette, stroke: string, shade: (relative: number) => ReturnType<typeof shadeOf>): string {
-  const floor = v.floor!, steps = v.steps!, right = v.x + v.w, bottom = v.y + v.h;
+  const floor = v.floor!, steps = v.steps!, right = v.x + v.w, bottom = v.y + v.h, low = shoulder(v);
   const line = (d: string) => `<path d="${d}" fill="none" ${stroke} stroke-linecap="round" stroke-linejoin="round"/>`;
-  // A floor under a hidden layer is closed along its top.
-  const outline = `M${n(v.x + steps[0].w)} ${n(floor.y)}H${n(right)}V${n(bottom)}H${n(v.x)}V${n(floor.y)}${shade(1) ? 'Z' : ''}`;
-  return obscured(rect(floor, `fill="${P.floor[0]}"`) + line(outline), shade(0)) + steps.map((r, i) => {
-    const above = steps[i + 1];
-    return obscured(rect(r, `class="step" fill="${darker(P.floor[0], .06 * (i + 1))}"`) +
-      line(`M${n(r.x)} ${n(r.y + r.h)}V${n(r.y)}${above ? `M${n(above.x + above.w)}` : 'H'}${above ? ` ${n(r.y)}H` : ''}${n(r.x + r.w)}V${n(r.y + r.h)}`), shade(i + 1));
+  const tint = (i: number) => darker(P.floor[0], .06 * (i + 1));
+  // The gutter around the floor is layer 1's, closed along its top while the
+  // layer is hidden.
+  const gutter = rect({ x: v.x, y: low, w: v.w, h: bottom - low }, `fill="${tint(0)}"`) +
+    line(`M${n(v.x + steps[0].w)} ${n(low)}H${n(right)}V${n(bottom)}H${n(v.x)}V${n(floor.y)}`);
+  return obscured(gutter, shade(1)) + obscured(floorFace(v, P), shade(0)) + steps.map((box, i) => {
+    const above = steps[i + 1], foot = Math.min(box.y + box.h, low);
+    return obscured(rect(box, `class="step" fill="${tint(i)}"`) +
+      line(`M${n(box.x)} ${n(box.y + box.h)}V${n(box.y)}${above ? `M${n(above.x + above.w)} ${n(box.y)}` : ''}H${n(box.x + box.w)}V${n(foot)}`), shade(i + 1));
   }).join('');
+}
+
+// The floor inside a banded zone.
+function floorFace(v: Part, P: Palette): string {
+  const floor = v.floor!, bottom = floor.y + floor.h;
+  const tag = v.plugs.find(q => q.tag?.result)?.pill;
+  if (!tag) return rect(floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
+  // The result tag's lower edge supplies this section of the floor wall.
+  const wall = `M${n(tag.x)} ${n(bottom)}H${n(floor.x)}V${n(floor.y)}H${n(floor.x + floor.w)}V${n(bottom)}H${n(tag.x + tag.w)}`;
+  return rect(floor, `fill="${P.floor[0]}"`) + `<path d="${wall}" fill="none" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"/>`;
 }
 
 function obscured(markup: string, shade: ReturnType<typeof shadeOf>) {
@@ -193,19 +206,7 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
       s += obscured(body + rect(r, `fill="none" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`), shade(i + 2));
     });
   }
-  if (v.floor && v.banded && !v.steps) {
-    const floor = v.floor, bottom = floor.y + floor.h;
-    const tag = v.plugs.find(q => q.tag?.result)?.pill;
-    let body;
-    if (tag) {
-      // The result tag's lower edge supplies this section of the floor wall.
-      const wall = `M${n(tag.x)} ${n(bottom)}H${n(floor.x)}V${n(floor.y)}H${n(floor.x + floor.w)}V${n(bottom)}H${n(tag.x + tag.w)}`;
-      body = rect(floor, `fill="${P.floor[0]}"`) + `<path d="${wall}" fill="none" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"/>`;
-    } else {
-      body = rect(floor, `fill="${P.floor[0]}" stroke="${P.edge}" stroke-opacity=".85" stroke-width="2"`);
-    }
-    s += obscured(body, shade(0));
-  }
+  if (v.floor && v.banded && !v.steps) s += obscured(floorFace(v, P), shade(0));
   if (v.chip) s += armLabel(v, o, scale, index);
   return `<g data-node="${esc(v.id)}" class="part zone ${v.kind}">${s}</g>`;
 }
@@ -248,7 +249,7 @@ export function drawSheet(v: Part, o: DrawOpts): string {
   // A terraced zone's sheet steps with it, a margin out.
   const steps = v.steps?.toReversed() ?? [];
   const first = steps.length ? steps[0].x + steps[0].w + f * v.unit : x + w;
-  const down = steps.map((r, i) => `V${n((steps[i + 1]?.y ?? v.floor!.y) - f)}H${n(steps[i + 1] ? steps[i + 1].x + steps[i + 1].w + f : x + w)}`).join('');
+  const down = steps.map((r, i) => `V${n((steps[i + 1]?.y ?? shoulder(v)) - f)}H${n(steps[i + 1] ? steps[i + 1].x + steps[i + 1].w + f : x + w)}`).join('');
   const d = `M${n(x)} ${n(y)}H${n(first - f)}L${n(first)} ${n(y + f)}${down}V${n(y + h)}H${n(x)}Z`;
   return `<g data-node="${esc(v.id)}" class="part sheet"><path data-move-face="" d="${d}" fill="${P.sheet}" stroke="${sel ? P.select : P.blue}" stroke-width="1.8"/>` +
     `<path d="${d}" fill="url(#${GRID})" pointer-events="none"/>` +
