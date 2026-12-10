@@ -78,6 +78,13 @@ test('deliver and run light the wires the wires, a block after what feeds it', (
   assert.ok(into.every((c) => points(c.d).at(-1)![1] < points(out.d)[0][1]));
 });
 
+test('a run goes past a blueprint, not through it', () => {
+  const shift = new Shift(readChapter('fixtures/scenes.json'));
+  const board = { statement: '(p q r : Prop) (hp : p) (hpq : p → q) : q', term: 'let f := fun x => hpq x; f hp', play: 'run' as const };
+  // Into the Build from the blueprint and from hp, and from the Build out.
+  assert.equal(steps(drawBoard(shift, 0, board, PALETTES.dark).animation).length, 3);
+});
+
 test('a run through a Match goes by the arm the example takes, Self before the output', () => {
   const nats = { statement: '(n : Nat) : Nat', term: 'match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ k' };
   const run = steps(draw({ ...nats, play: 'run', values: { n: '3' } }).animation);

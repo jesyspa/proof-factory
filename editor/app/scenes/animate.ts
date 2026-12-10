@@ -13,10 +13,13 @@ const n = (v: number) => +v.toFixed(1);
 const timed = (delay: number, run = RUN) => `--delay:${n(delay)}s;--run:${run}s`;
 
 // The steps of a run: one per wire on the floor, after everything its source
-// waits for. None runs on an `idle` wire.
+// waits for. None runs on an `idle` wire, nor inside a blueprint, which
+// describes a function and runs nothing.
 export function stepRuns(scene: Scene, idle: ReadonlySet<string> = new Set()): { wire: WireView; step: number }[] {
   const root = scene.nodes[0].id;
-  const wires = scene.wires.filter((w) => w.info.layer === 0 && w.info.carries !== 'type' && !idle.has(w.wire.id));
+  const drawing = (id: NodeId | undefined): boolean => id !== undefined && (!!scene.byId.get(id)?.blueprint || drawing(scene.byId.get(id)!.holder));
+  const wires = scene.wires.filter((w) => w.info.layer === 0 && w.info.carries !== 'type' && !idle.has(w.wire.id)
+    && !drawing(w.wire.to.port.kind === 'result' ? w.wire.to.node : scene.byId.get(w.wire.to.node)?.holder));
   // What has to arrive before a wire's source hands anything out: an arm and a
   // λ's inputs wait on what enters them, a Match on its arms too.
   const awaited = ({ node, port }: WireView['wire']['from']) => {

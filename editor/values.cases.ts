@@ -34,6 +34,8 @@ test('a zone used in place passes values inside', () => {
   assert.deepEqual(carried('(m : Nat) : Nat', '(fun x => Nat.succ x) (Nat.succ m)', { m: '3' }), ['3', '4', '4', '5', '5']);
   // A blueprint's input has no one value.
   assert.deepEqual(carried('(m : Nat) : Nat', 'let f := fun x => Nat.succ x; f m', { m: '3' }), ['3', '4']);
+  // Nor do the pipes inside it that only take values from outside.
+  assert.deepEqual(carried('(m : Nat) : Nat', 'let f := fun x => Nat.add x (Nat.succ m); f m', { m: '3' }), ['3', '7']);
 });
 
 test('scene values name inputs of the statement', () => {

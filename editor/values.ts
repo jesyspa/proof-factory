@@ -129,11 +129,17 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
     if (!z || z.kind === 'machine') return given;
     let outer = within(parentZone(nodes, z));
     if (!outer || (z.kind !== 'arm' && z.kind !== 'lambda')) return outer;
-    if (z.kind === 'lambda' && z.blueprint) outer = new Map([...outer, ...z.ports.flatMap((d) => {
-      const v = outlet({ node: z.id, port: { kind: 'port', port: d.id } });
-      const value = v?.tag === 'var' ? supplied.get(v) : undefined;
-      return v?.tag === 'var' && value ? [[v, value] as const] : [];
-    })]);
+    // A blueprint describes a function and gets no values, unless the solved
+    // job feeds the function it delivers.
+    if (z.kind === 'lambda' && z.blueprint) {
+      const fedHere = z.ports.flatMap((d) => {
+        const v = outlet({ node: z.id, port: { kind: 'port', port: d.id } });
+        const value = v?.tag === 'var' ? supplied.get(v) : undefined;
+        return v?.tag === 'var' && value ? [[v, value] as const] : [];
+      });
+      if (!fedHere.length) return undefined;
+      outer = new Map([...outer, ...fedHere]);
+    }
     // A λ used in place binds each input to what its wall takes in.
     if (z.kind === 'lambda') {
       const bound = new Map(outer);
