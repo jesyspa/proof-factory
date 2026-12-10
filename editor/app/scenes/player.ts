@@ -2,13 +2,11 @@
 import type { Scene } from '../../../campaign/schema.mjs';
 import type { Shift } from '../../level.ts';
 import type { Rect } from '../board.ts';
-import { sameFloor } from '../canvas/framing.ts';
 import type { BoardPose, SceneLanding } from '../canvas/framing.ts';
 import { esc } from '../canvas/render.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
-import { bubbleRoom } from './bubble.ts';
-import { drawBoard, stageBoard, stageSize } from './draw.ts';
+import { drawBoard, sceneLayout } from './draw.ts';
 
 export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   dialog.innerHTML = `<div class="scene-stage" inert></div><div class="scene-caption prose" aria-live="polite"></div>
@@ -19,24 +17,25 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   const caption = dialog.querySelector<HTMLElement>('.scene-caption')!;
   const dots = dialog.querySelector<HTMLElement>('.scene-dots')!;
   const button = (step: string) => dialog.querySelector<HTMLButtonElement>(`[data-step="${step}"]`)!;
-  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; tall: boolean; size: { w: number; h: number }; done(from?: BoardPose): void } | undefined;
+  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; tall: boolean; layout: ReturnType<typeof sceneLayout>; done(from?: BoardPose): void } | undefined;
   let floor: Rect | undefined;
 
   function show() {
-    const { shift, number, scene, beat, last } = playing!;
+    const { shift, scene, beat, last, tall, layout } = playing!;
     const { text, bubble } = scene.beats[beat];
-    const board = stageBoard(scene.beats, beat, scene.card), card = scene.card && beat === 0;
+    const placed = layout.beats[beat];
     // With nothing for the stage, the text takes it.
-    dialog.classList.toggle('boardless', !board && !card);
+    dialog.classList.toggle('boardless', !placed && !(scene.card && beat === 0));
     // One beat with a tall board puts the text beside them all, so it stays put.
-    dialog.classList.toggle('tall', !!(board || card) && playing!.tall);
-    stage.classList.toggle('titled', !!card);
-    stage.innerHTML = card ? `<div class="scene-card"><p>Topic</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
+    dialog.classList.toggle('tall', !!placed && tall);
+    // Keep the title's slot after it is hidden, so the SVG viewport stays still too.
+    stage.classList.toggle('titled', !!scene.card);
+    stage.innerHTML = scene.card ? `<div class="scene-card"${beat === 0 ? '' : ' aria-hidden="true"'}><p>Topic</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
     floor = undefined;
-    if (board) {
-      const drawing = drawBoard(shift, shift.anchor(scene.before), board, palette(), { bubble, room: bubbleRoom(scene.beats), stage: playing!.size });
+    if (placed) {
+      const drawing = drawBoard(shift, shift.anchor(scene.before), placed.board, palette(), { bubble });
       floor = drawing.floor;
-      stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup}${drawing.animation}${drawing.bubble}</svg>`);
+      stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${placed.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup}${drawing.animation}${drawing.bubble}</svg>`);
     }
     // Every caption of the scene takes the same place, the current one shown,
     // so the caption area is the height of the longest and the board keeps its scale.
@@ -91,14 +90,14 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   // that leaves its final beat. On finish or skip, return the board's screen pose if it showed one.
   return (shift: Shift, number: number, scene: Scene, last: string, landing?: SceneLanding) => new Promise<BoardPose | undefined>((done) => {
     finish();
-    // Every beat's board is drawn at the size of the largest. A tall one takes
-    // the window's height, with the text beside it.
-    const size = stageSize(shift, shift.anchor(scene.before), scene.beats, palette(), scene.card);
-    const tall = size.h > size.w;
+    const layout = sceneLayout(shift, shift.anchor(scene.before), scene.beats, scene.card, landing);
+    const { frame, insets } = layout;
+    const tall = !!frame && frame.h > frame.w;
     // Leave room for the incoming controls on every beat, not just at the cut.
-    const top = landing && size.floor && sameFloor(size.floor, landing.floor) ? landing.top : 0;
-    stage.style.setProperty('--landing-top', `${top}px`);
-    playing = { shift, number, scene, beat: 0, last, tall, size, done };
+    for (const edge of ['left', 'top', 'right', 'bottom'] as const) {
+      stage.style.setProperty(`--landing-${edge}`, `${insets?.[edge] ?? 0}px`);
+    }
+    playing = { shift, number, scene, beat: 0, last, tall, layout, done };
     dialog.setAttribute('aria-label', scene.title ?? shift.chapter.title);
     show();
     dialog.showModal();

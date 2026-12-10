@@ -27,7 +27,10 @@ async function lastJob(scenes = [{ id: 'closing', before: 'end', beats: [] }], s
   const drawMap = (() => ({ show: (view: unknown) => { mapped.push(view); }, close() {}, isOpen: false })) as unknown as Parameters<typeof setupCampaign>[9];
   const campaign = setupCampaign({ game, refresh() {} } as unknown as Ctx, { shift: () => shift, load: async () => shift } as unknown as CampaignFiles,
     dialog as unknown as Parameters<typeof setupCampaign>[2], async (_shift, _number, scene) => { played.push(scene.id); return undefined; },
-    { prepareBoard: () => ({ floor: { x: 0, y: 0, w: 600, h: 400 }, top: 0 }), welcomeBoard() {},
+    { prepareBoard: () => {
+      const floor = { x: 0, y: 0, w: 600, h: 400 };
+      return { floor, bounds: floor, insets: { left: 0, top: 0, right: 0, bottom: 0 } };
+    }, welcomeBoard() {},
       theme: { choice: () => 'system', set() {} }, leave() {}, visit() {},
       sandbox: false, openSandbox() {}, openMainMenu() {},
       // The topic feedback prompt opens here, so the outro must be gone.

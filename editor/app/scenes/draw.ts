@@ -6,7 +6,8 @@ import type { Machine } from '../../graph.ts';
 import type { Shift } from '../../level.ts';
 import { blankPresentation } from '../board.ts';
 import type { Rect } from '../board.ts';
-import { visibleFloor } from '../canvas/framing.ts';
+import { sameFloor, visibleFloor } from '../canvas/framing.ts';
+import type { SceneLanding } from '../canvas/framing.ts';
 import { context, settle } from '../canvas/geometry.ts';
 import { readParts } from '../canvas/parts.ts';
 import { renderScene } from '../canvas/render.ts';
@@ -44,24 +45,48 @@ export function stageBoard(beats: readonly { board?: SceneBoard }[], i: number, 
   return whole;
 }
 
-// The size of the stage every beat of a scene shown before job i is drawn on:
-// the largest board's, so that the scale stays the same from slide to slide.
-export function stageSize(shift: Shift, i: number, beats: readonly Beat[], P: Palette, card = false): { w: number; h: number; floor?: Rect } {
+// The shared frame is in coordinates relative to the floor's upper-left corner.
+export function sceneLayout(shift: Shift, i: number, beats: readonly Beat[], card = false, landing?: SceneLanding) {
   const room = bubbleRoom(beats);
-  const sizes = beats.flatMap((_, b) => {
+  const measured = new Map<string, { floor: Rect; frame: Rect }>();
+  const boards = beats.map((_, b) => {
     const board = stageBoard(beats, b, card);
-    if (!board) return [];
-    const { viewBox, floor } = drawBoard(shift, i, board, P, { room });
-    const [, , w, h] = viewBox.split(' ').map(Number);
-    return [{ w, h, floor }];
+    if (!board) return;
+    const key = JSON.stringify([board.statement, board.term, !!board.spelledOut, !!board.upper]);
+    let geometry = measured.get(key);
+    if (!geometry) {
+      const { floor, frame } = boardGeometry(shift, i, board, { route: false });
+      geometry = { floor, frame };
+      measured.set(key, geometry);
+    }
+    return { board, ...geometry };
   });
-  return { w: Math.max(0, ...sizes.map((s) => s.w)), h: Math.max(0, ...sizes.map((s) => s.h)), floor: sizes.at(-1)?.floor };
+  const relative = (frame: Rect, floor: Rect) => ({ ...frame, x: frame.x - floor.x, y: frame.y - floor.y });
+  const extents = boards.flatMap(b => b ? [relative(b.frame, b.floor)] : []);
+  const stage = extents.length ? viewFrame(enclose(extents), room, LEAST) : undefined;
+  const last = boards.at(-1);
+  const match = landing && last && sameFloor(last.floor, landing.floor) ? landing : undefined;
+  // Fit the incoming job before the cut: it can show more than the scene did.
+  const frame = stage && match ? enclose([stage, relative(match.bounds, match.floor)]) : stage;
+  return {
+    frame, insets: match?.insets,
+    beats: boards.map(b => b && frame && { ...b, viewBox: svgViewBox({ ...frame, x: b.floor.x + frame.x, y: b.floor.y + frame.y }) }),
+  };
 }
 
-// The board as shown before job i. `room` is kept free on each side for the
-// scene's bubbles, on every beat alike, so that the board does not move, and
-// `stage`, from `stageSize`, keeps the scale of the scene's other beats.
-export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette, { bubble, room = 0, small, stage }: { bubble?: Bubble; room?: number; small?: { w: number; h: number }; stage?: { w: number; h: number } } = {}): BoardDrawing {
+function enclose(rects: Rect[]): Rect {
+  const x = Math.min(...rects.map(r => r.x)), y = Math.min(...rects.map(r => r.y));
+  return { x, y, w: Math.max(...rects.map(r => r.x + r.w)) - x, h: Math.max(...rects.map(r => r.y + r.h)) - y };
+}
+
+function viewFrame({ x, y, w, h }: Rect, room: number, least: { w: number; h: number }): Rect {
+  const width = Math.max(least.w, w + 2 * room), height = Math.max(least.h, h + (room ? 2 * BUBBLE_LANE : 0));
+  return { x: x + (w - width) / 2, y: y + (h - height) / 2, w: width, h: height };
+}
+
+const svgViewBox = ({ x, y, w, h }: Rect) => [x, y, w, h].map(v => +v.toFixed(1)).join(' ');
+
+function boardGeometry(shift: Shift, i: number, board: SceneBoard, { small, route = true }: { small?: { w: number; h: number }; route?: boolean } = {}) {
   const { machine, result } = shift.sceneBoard(i, board);
   const report = result.machines.at(-1)!, { analysis } = report;
   const layers = assignLayers(machine, analysis);
@@ -69,7 +94,8 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // A `small` board is a picture: its floor and its frame are no larger than asked.
   ctx.floor = small;
   settle(ctx, rootOf(machine)!.id, undefined, true);
-  const scene = buildScene(ctx, machine.wires);
+  // Routes do not change the extents of the parts and tags.
+  const scene = buildScene(ctx, route ? machine.wires : []);
   const root = scene.nodes[0];
   // Show the floor and its tags, as a job's first view does; the statement
   // blocks above them are cut off unless the board is about them. A board
@@ -77,8 +103,14 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const floor = visibleFloor(root);
   const shown = board.upper ? [scene.bounds]
     : [floor, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
-  const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;
-  const w = Math.max(...shown.map((r) => r.x + r.w)) + MARGIN - x, h = Math.max(...shown.map((r) => r.y + r.h)) + MARGIN - y;
+  const b = enclose(shown);
+  const frame = { x: b.x - MARGIN, y: b.y - MARGIN, w: b.w + 2 * MARGIN, h: b.h + 2 * MARGIN };
+  return { machine, result, report, scene, root, floor, frame };
+}
+
+export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette, { bubble, room = 0, small }: { bubble?: Bubble; room?: number; small?: { w: number; h: number } } = {}): BoardDrawing {
+  const { machine, result, report, scene, root, floor, frame } = boardGeometry(shift, i, board, { small });
+  const { x, y, w, h } = frame;
   // A wire that would run out of the frame is left out whole.
   const framed = scene.wires.filter((wire) => wire.path.every((p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h));
   // A tag's type socket whose wire is left out would be a mark with nothing on it.
@@ -104,9 +136,8 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
-  const width = Math.max(small ? 0 : LEAST.w, stage?.w ?? 0, w + 2 * room), height = Math.max(small ? 0 : LEAST.h, stage?.h ?? 0, h + (room ? 2 * BUBBLE_LANE : 0));
-  const said = bubble ? drawBubble(bubble, portTags(machine, scene.nodes[0], bubble.ports), { x, y, w, h }, P) : '';
-  return { floor, bubble: said, animation: played ? played.markup + tags : '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
+  const said = bubble ? drawBubble(bubble, portTags(machine, root, bubble.ports), frame, P) : '';
+  return { floor, bubble: said, animation: played ? played.markup + tags : '', viewBox: svgViewBox(viewFrame(frame, room, small ? { w: 0, h: 0 } : LEAST)), markup,
     names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };
 }
 

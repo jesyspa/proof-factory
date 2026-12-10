@@ -7,7 +7,7 @@ import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
 import { bubbleRoom } from '../scenes/bubble.ts';
-import { drawBoard, stageBoard, stageSize } from '../scenes/draw.ts';
+import { drawBoard, sceneLayout, stageBoard } from '../scenes/draw.ts';
 import type { BoardDrawing } from '../scenes/draw.ts';
 import { edit, field, input, toggle, words } from './fields.ts';
 import { el, scheme } from './dom.ts';
@@ -45,13 +45,17 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
   function drawings(): (BoardDrawing | Error | null)[] {
     let shift: Shift;
     try { shift = new Shift(parseChapter(chapter, chapter.id)); } catch (error) { return beats().map(() => error as Error); }
-    let size: { w: number; h: number } | undefined;
+    const anchor = shift.anchor(scene.before), room = bubbleRoom(beats());
+    let layout: ReturnType<typeof sceneLayout> | undefined;
     // A beat that fails to draw shows its own error below.
-    try { size = stageSize(shift, shift.anchor(scene.before), beats(), PALETTES[scheme()], scene.card); } catch { /* as above */ }
-    return beats().map((_, i) => {
-      const board = stageBoard(beats(), i, scene.card);
+    try { layout = sceneLayout(shift, anchor, beats(), scene.card); } catch { /* as above */ }
+    return beats().map(({ bubble }, i) => {
+      const placed = layout?.beats[i], board = placed?.board ?? stageBoard(beats(), i, scene.card);
       if (!board) return null;
-      try { return drawBoard(shift, shift.anchor(scene.before), board, PALETTES[scheme()], { bubble: beats()[i].bubble, room: bubbleRoom(beats()), stage: size }); } catch (error) { return error as Error; }
+      try {
+        const drawing = drawBoard(shift, anchor, board, PALETTES[scheme()], { bubble, room });
+        return placed ? { ...drawing, viewBox: placed.viewBox } : drawing;
+      } catch (error) { return error as Error; }
     });
   }
 

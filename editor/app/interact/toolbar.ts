@@ -3,7 +3,7 @@ import type { Camera, Framed } from '../camera.ts';
 import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { floorCamera, visibleFloor } from '../canvas/framing.ts';
+import { FIT_EDGE, floorBounds, floorCamera, visibleFloor } from '../canvas/framing.ts';
 import type { BoardPose } from '../canvas/framing.ts';
 import { zoomPreset } from './drag.ts';
 
@@ -74,7 +74,13 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
       svg.classList.remove('placing');
     },
     frame, follow,
-    landing: () => ({ floor: visibleFloor(game.scene.nodes[0]), top: svg.getBoundingClientRect().top + clearOf().top + 8 }),
+    landing() {
+      const { left, top, right, bottom } = clearOf(), box = svg.getBoundingClientRect();
+      return { floor: visibleFloor(game.scene.nodes[0]), bounds: floorBounds(game.scene), insets: {
+        left: box.left + left + FIT_EDGE, top: box.top + top + FIT_EDGE,
+        right: window.innerWidth - box.right + right + FIT_EDGE, bottom: window.innerHeight - box.bottom + bottom + FIT_EDGE,
+      } };
+    },
     resize() {
       if (pendingFit?.camera === view.camera && svg.clientWidth && svg.clientHeight) {
         frame(pendingFit.from); ctx.draw();

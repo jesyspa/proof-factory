@@ -6,7 +6,7 @@ import { anchorSvg } from '../../board-svg.ts';
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { bubbleRoom } from './bubble.ts';
-import { drawBoard, stageBoard, stageSize } from './draw.ts';
+import { drawBoard, sceneLayout, stageBoard } from './draw.ts';
 
 test('fixture boards draw without a browser, and focus only adds halo classes', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
@@ -211,14 +211,47 @@ test('campaign beat pictures preserve the player’s board frame and visible lay
   }
 });
 
-// Consecutive slides keep the board's scale: every beat is drawn at the size
-// of the scene's largest board, with the smaller ones centered in it.
-test('every beat of a scene is drawn at one size', () => {
+// The formatted SVG rounds coordinates to a tenth of a unit.
+const fits = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }, viewBox: string) => {
+  const [vx, vy, vw, vh] = viewBox.split(' ').map(Number);
+  return vx <= x + .1 && vy <= y + .1 && vx + vw >= x + w - .1 && vy + vh >= y + h - .1;
+};
+
+test('every campaign beat keeps its floor origin and scale and fits in the scene frame', () => {
+  const round = (n: number) => +n.toFixed(1);
+  for (const chapter of readChapters()) {
+    const shift = new Shift(chapter);
+    for (const scene of chapter.scenes ?? []) for (const beats of [scene.beats, scene.short ?? []]) {
+      const layout = sceneLayout(shift, shift.anchor(scene.before), beats, scene.card);
+      let pose: number[] | undefined;
+      for (const [b, placed] of layout.beats.entries()) {
+        if (!placed) continue;
+        const at = `${chapter.id}/${scene.id}/${beats[b].id}`;
+        const [x, y, w, h] = placed.viewBox.split(' ').map(Number);
+        const { floor, frame } = placed;
+        const here = [round(floor.x - x), round(floor.y - y), w, h];
+        assert.deepEqual(here, pose ?? here, at);
+        assert.ok(fits(frame, placed.viewBox), at);
+        pose = here;
+      }
+    }
+  }
+});
+
+test('a matching level has room for its extra layers and controls before the cut', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
-  const scene = shift.chapter.scenes!.find((s) => s.id === 'workshop')!;
-  const i = shift.anchor(scene.before), beats = [scene.beats[0], scene.beats[2]];
-  const size = (b: number, stage?: { w: number; h: number }) => drawBoard(shift, i, beats[b].board!, PALETTES.light, { stage }).viewBox.split(' ').slice(2).join(' ');
-  assert.notEqual(size(0), size(1));
-  const stage = stageSize(shift, i, beats, PALETTES.light);
-  assert.equal(size(0, stage), size(1, stage));
+  const scene = shift.chapter.scenes!.find(s => s.id === 'workshop')!;
+  const i = shift.anchor(scene.before);
+  const plain = sceneLayout(shift, i, scene.beats);
+  const last = plain.beats.at(-1)!;
+  const floor = { ...last.floor, y: last.floor.y + 200 };
+  const bounds = { ...floor, y: floor.y - 400, h: floor.h + 400 };
+  const insets = { left: 80, top: 90, right: 40, bottom: 60 };
+  const landingBounds = { ...bounds, y: bounds.y - (floor.y - last.floor.y) };
+  assert.ok(!fits(landingBounds, last.viewBox));
+  const matched = sceneLayout(shift, i, scene.beats, false, { floor, bounds, insets });
+  assert.ok(fits(landingBounds, matched.beats.at(-1)!.viewBox));
+  assert.deepEqual(matched.insets, insets);
+  const different = sceneLayout(shift, i, scene.beats, false, { floor: { ...floor, h: floor.h + 20 }, bounds, insets });
+  assert.deepEqual(different, plain);
 });
