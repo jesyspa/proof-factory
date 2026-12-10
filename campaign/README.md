@@ -39,9 +39,10 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - A scene shows the problem before the solution: first what goes wrong without the idea, then the idea fixing it.
 - The game states each rule of the board as a rule where the player first meets it, such as that a value can feed any number of inputs and a pipe carries one value at a time.
 - Consecutive slides keep the board's scale and position, so only what changes moves, and each step shows its result.
+- A scene that compares constructions, such as two blueprints and the Builds that use them, shows them all on one board for every beat, so that nothing moves while the captions take them in turn.
 - A scene points at what its caption talks about with the spotlight and with bubbles, and draws no frame around a port or block.
 - The beat that shows the solution keeps in view the inside of what it explains, rather than folding a zone into a closed box.
-- A scene animates only boards without a blueprint: a blueprint is put on a pipe rather than used, so it takes no values. A test checks this.
+- A scene animates only boards without a blueprint: a blueprint is put on a pipe rather than used, so it takes no values. A test checks this. A board with a blueprint still shows the example values on the pipes outside it, standing still, so its results can be compared.
 
 ### The board
 
@@ -57,6 +58,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 - Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and pipes; the "board" is where a level's blocks go. A "pipe" carries a value, and a "port" is where a pipe meets a block. A port is labeled with a type and a pipe carries a value of that type, and text keeps the two apart.
 - Making a zone, or a single block, a blueprint puts the whole of it on a pipe, and what the pipe carries is called a function. Text says the pipe carries the zone or the function, not "the work".
+- Text says what each blueprint takes and sends out as the board shows it: one that holds another takes its own input and sends out the inner blueprint, a function, while one with two inputs takes both and sends out the result, though both have the same type.
 - The campaign is made of topics, and a topic of levels.
 - A level title is a short name, usually one to three words, for what the player builds, such as “Identity”, “Regroup”, “Red?” or “Not both”. The goal line says what to do, so the title need not. A title uses only words the player has met by then.
 - Level text says what the player can do and what to achieve, and every sentence helps the player.
