@@ -180,14 +180,14 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
 // The tag of what a part gives, relative to its box: under a block, Match,
 // λ or Π, or beside a blueprint's sheet. It shows its type, except a
 // λ's, which its result inside shows, and a blueprint's, whose function type
-// the selection panel shows. A type block's tag names what it makes only as
+// the selection panel shows: a blueprint's is a bare plug. A type block's tag names what it makes only as
 // drawn (`named`): wires and layout keep to the width without the name, so
 // that naming it moves nothing.
 export function outletPill(part: PartInfo, w: number, h: number, named = false): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
   const given = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!given) return undefined;
   const out = named ? given : { ...given, makes: undefined };
-  const text = tagText(out);
+  const text = part.blueprint ? '' : tagText(out);
   const boxed = isBoxed(out, !!out.typeSlot);
   let pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   // A long type or a name stays about as wide as its block, clear of the

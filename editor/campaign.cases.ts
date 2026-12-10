@@ -5,6 +5,10 @@ import { parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { readChapter } from '../campaign/read.mjs';
 import { runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspaces } from './campaign.ts';
+import { K, outletPill, topSockets } from './app/canvas/geometry.ts';
+import { readParts } from './app/canvas/parts.ts';
+import { assignLayers } from './app/layers.ts';
+import type { Machine } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
@@ -74,3 +78,34 @@ test('a “same” with no value wired reads as the claim it proves', () => {
   assert.equal(analysis.metas.show(analysis.outlets.get(same)![0].type!), '2 + 2 = 4');
 });
 
+
+// A function's type stands on neither end of its pipe: the player reads what a
+// blueprint takes and gives on the ports inside it, and types of functions come
+// later.
+test('no blueprint output and no function input of a Build shows a type', () => {
+  let blueprints = 0, builds = 0;
+  for (const { chapter } of campaignWorkspaces()) {
+    const shift = new Shift(chapter);
+    const check = (name: string, machine: Machine, result: ReturnType<Shift['check']>) => {
+      const { analysis } = result.machines.at(-1)!;
+      const parts = readParts(machine, analysis, result.core, [], assignLayers(machine, analysis));
+      for (const part of parts.byId.values()) {
+        if (part.blueprint) { blueprints++; assert.equal(outletPill(part, K.BW, K.BH)?.text, '', `${chapter.id}/${name}`); }
+        const fn = part.sockets.find((q) => q.socket?.kind === 'fn');
+        // A function input is a bare plug on the block's wall, with no tag.
+        if (fn) { builds++; assert.ok(!topSockets(part).includes(fn), `${chapter.id}/${name}`); }
+      }
+    };
+    chapter.levels.forEach((job, i) => {
+      if (!job.allows?.blueprint) return;
+      const machine = shift.machine(i, { solution: true });
+      check(job.id, machine, shift.check(i, machine));
+    });
+    for (const scene of chapter.scenes ?? []) for (const beat of scene.beats) {
+      if (!beat.board) continue;
+      const { machine, result } = shift.sceneBoard(shift.anchor(scene.before), beat.board);
+      check(`${scene.id}/${beat.id}`, machine, result);
+    }
+  }
+  assert.ok(blueprints > 0 && builds > 0, `${blueprints} ${builds}`);
+});
