@@ -411,8 +411,24 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       for (let up = 0; up <= K.ARM_FOOT; up += 2 * RIM - 1) obstacles.push({ box: { x: v.x, y: v.y + v.h - up * v.unit, w: v.w, h: 0 }, rim: true });
     }
     for (const r of v.steps ?? [...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
+    // A wire inside a terraced zone never rises above the layer it starts on.
+    const at = start.indexOf(v);
+    if (v.steps && at >= 0) {
+      const rises = v.steps.slice((at ? start[at - 1] : a).layer! - v.layer);
+      if (rises.length && !rises.some(r => inside(r, b.at))) {
+        const top = rises.at(-1)!.y;
+        obstacles.push(...rises.map(r => ({ box: r })), { box: { x: v.x, y: top - K.PAD, w: v.w, h: K.PAD } });
+      }
+    }
     // Beside a step is outside the zone.
-    obstacles.push(...(v.steps ?? []).filter(r => r.w < v.w).map(r => ({ box: { x: r.x + r.w, y: r.y, w: v.x + v.w - r.x - r.w, h: r.h } })));
+    obstacles.push(...(v.steps ?? []).filter(r => r.w < v.w).map(r => ({ box: { x: r.x + r.w, y: r.y, w: v.x + v.w - r.x - r.w, h: Math.min(r.y + r.h, shoulder(v)) - r.y } })));
+    // A wire from above the floor into the output comes down the gutter, and
+    // steps onto the floor only beside the output.
+    const output = v === to && v.kind === 'machine' && (b.key === 'result' || b.key === 'resultType') ? v.plugs.find(q => q.key === 'result')?.pill : undefined;
+    if (output && v.steps && v.floor && at >= 0 && (at ? start[at - 1] : a).layer! > v.layer) {
+      const { x, y, w, h } = v.floor, reach = output.y - K.PAD / 4;
+      obstacles.push({ box: { x, y, w, h: reach - y } }, { box: { x, y: reach, w: output.x - K.PAD * 0.6 - x, h: y + h - reach } });
+    }
   }
   return { obstacles, room };
 }
@@ -420,17 +436,21 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
 // The width of a zone's title band, up to the island beside it.
 export const headerWidth = (v: Part) => v.steps?.at(-1)!.w ?? (v.islands[0]?.y === v.y ? v.islands[0].x - v.x : v.w);
 
+// Where a terraced zone's wall right of its steps runs: a gutter over the floor.
+export const shoulder = (v: Part) => Math.max(v.steps![0].y, v.floor!.y - K.BAND);
+
 // A zone's walls: its box's, or the outline it steps along.
 function wallsOf(v: Part): Rect[] {
   if (!v.steps || !v.floor) return edges(v);
   const right = v.x + v.w, bottom = v.y + v.h;
-  const walls = [{ x: v.x, y: v.y, w: 0, h: v.h }, { x: v.x, y: bottom, w: v.w, h: 0 }, { x: right, y: v.floor.y, w: 0, h: bottom - v.floor.y }];
+  const low = shoulder(v);
+  const walls = [{ x: v.x, y: v.y, w: 0, h: v.h }, { x: v.x, y: bottom, w: v.w, h: 0 }, { x: right, y: low, w: 0, h: bottom - low }];
   let from = v.x;
   for (const r of v.steps.toReversed()) {
-    walls.push({ x: from, y: r.y, w: r.x + r.w - from, h: 0 }, { x: r.x + r.w, y: r.y, w: 0, h: r.h });
+    walls.push({ x: from, y: r.y, w: r.x + r.w - from, h: 0 }, { x: r.x + r.w, y: r.y, w: 0, h: Math.min(r.y + r.h, low) - r.y });
     from = r.x + r.w;
   }
-  walls.push({ x: from, y: v.floor.y, w: right - from, h: 0 });
+  walls.push({ x: from, y: low, w: right - from, h: 0 });
   return walls;
 }
 

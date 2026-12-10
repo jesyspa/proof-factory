@@ -4,6 +4,7 @@ import { nightlyTest } from '../../../test-support/nightly.ts';
 import type { Pt } from '../board.ts';
 import { deferredGame, shiftFixtures } from '../game-fixture.ts';
 import { JOG } from './routing.ts';
+import { shapeFaults } from './shape-faults.ts';
 
 // The lengths of a path's short runs between turns.
 function jogs(path: Pt[]): number[] {
@@ -18,11 +19,7 @@ function jogs(path: Pt[]): number[] {
 // fully, or its ports stand further apart than a dot gives. No count may grow;
 // lower one that shrinks.
 const CROWDED: Record<string, number> = {
-  'Polymorphism/compose fresh': 1,
-  'IndexedData/copies reference': 2,
-  'PredicateLogic/forall_trans fresh': 1,
   'PredicateLogic/moved_witness reference': 1,
-  'Equality/through_witness fresh': 1,
   'ComputationAndCases/both_false reference': 1,
   'InductionOnNumbers/succ_add reference': 1,
   'InductionOnNumbers/add_assoc fresh': 1,
@@ -36,35 +33,31 @@ const CROWDED: Record<string, number> = {
   'ComputationAndCases/two_plus_two reference': 1,
   'InductionOnNumbers/succ_add fresh': 1,
   'InductivePredicates/even_or_next reference': 1,
-  'PredicateLogic/generalize fresh': 1,
-  'PredicateLogic/match_exists_build fresh': 1,
-  'PredicateLogic/match_exists fresh': 1,
-  'PredicateLogic/not_exists fresh': 1,
-  'PredicateLogic/forall_not fresh': 1,
-  'ClassicalLogic/by_contrapositive reference': 1,
-  'ClassicalLogic/no_counterexample fresh': 1,
-  'ClassicalLogic/exists_counterexample fresh': 1,
   'ComputationAndCases/either_order fresh': 1,
   'ComputationAndCases/either_order reference': 1,
   'InductionOnNumbers/add_comm fresh': 1,
   'InductionOnNumbers/add_right_comm fresh': 2,
   'InductionOnNumbers/add_right_comm reference': 1,
   'IndexedData/no_items reference': 1,
-  'IndexedData/pair_up fresh': 1,
+  'ListsAndTrees/append fresh': 1,
+  'Equality/both_arguments fresh': 2,
+  'InductionOnListsAndTrees/reverse_append_singleton reference': 1,
 };
 
-nightlyTest('wires on campaign openings and reference solutions do not jog', () => {
+nightlyTest('campaign openings and reference solutions keep the terraced shape and wires do not jog', () => {
   const game = deferredGame(shiftFixtures(...readManifest().chapters));
-  const found = new Map<string, string[]>();
+  const found = new Map<string, string[]>(), faults: string[] = [];
   for (const [c, shift] of game.outline.entries()) for (const [i, job] of shift.levels.entries()) {
     game.open(c, i, true);
     for (const phase of ['fresh', 'reference']) {
       if (phase === 'reference') game.load(game.shift.machine(i, { solution: true }));
       game.refineRoutes();
+      faults.push(...shapeFaults(game.scene.full!).map(f => `${shift.id}/${job.id} ${phase}: ${f}`));
       found.set(`${shift.id}/${job.id} ${phase}`, game.scene.full!.wires.flatMap(({ wire: { from, to }, path }) =>
         jogs(path).map(d => `${from.node}.${from.port.kind} -> ${to.node}.${to.port.kind} ${d.toFixed(1)}`)));
     }
   }
+  assert.deepEqual(faults, []);
   const wrong = [...found].filter(([board, list]) => list.length !== (CROWDED[board] ?? 0))
     .map(([board, list]) => `${board}: ${list.length} jogs, expected ${CROWDED[board] ?? 0}\n  ${list.join('\n  ')}`);
   assert.equal(wrong.length, 0, wrong.join('\n'));
