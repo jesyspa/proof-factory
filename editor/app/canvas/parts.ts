@@ -20,7 +20,7 @@ export interface PlugInfo {
   label: string; // the input's or parameter's name
   type?: string; // what the socket expects, or the outlet gives
   sort?: number; // the universe level, when the type itself is a sort
-  folded?: boolean; // the fixed type socket has been replaced by a badge
+  folded?: boolean; // the fixed type is shown by the tag alone
   layer: number;
   wired: boolean;
   capped: boolean; // abstracted by a blueprint
@@ -278,6 +278,43 @@ function isTool(elab: BoardAnalysis, core: Core, type: Term): boolean {
   try { return core.whnf(elab.metas.instantiate(type)).tag === 'pi'; } catch { return false; }
 }
 
+// A closed, locked input annotation needs only its label. Keep the graph for
+// elaboration and saved boards, but leave its private work out of the picture.
+function foldClosedInputTypes(machine: Machine, elab: BoardAnalysis, byId: Map<NodeId, PartInfo>, folded: Set<string>, errorAt: ReadonlyMap<string, string>) {
+  const root = rootOf(machine);
+  if (!root?.locked) return;
+  const inputs = byId.get(root.id)!;
+  const incoming = Map.groupBy(machine.wires, w => w.to.node);
+  const children = Map.groupBy(machine.nodes, holderOf);
+  for (const w of incoming.get(root.id) ?? []) {
+    const to = w.to.port;
+    if (!w.locked || to.kind !== 'type' || folded.has(w.id) || errorAt.has(`wire:${w.id}`)) continue;
+    const socket = inputs.sockets.find(q => q.key === portKey(to));
+    const outlet = elab.outlets.get(root.id)?.find(q => q.outlet.kind === 'port' && q.outlet.port === to.port);
+    if (!socket || socket.error || !outlet?.type || elab.metas.hasMeta(outlet.type)) continue;
+    const branch = new Set([w.from.node]);
+    let closed = true;
+    for (const id of branch) {
+      const part = byId.get(id);
+      if (id === root.id || !part?.locked || part.error || part.sockets.some(q => q.error || q.missing)) {
+        closed = false;
+        break;
+      }
+      if (part.holder !== undefined && part.holder !== root.id) branch.add(part.holder);
+      for (const child of children.get(id) ?? []) branch.add(child.id);
+      for (const wire of incoming.get(id) ?? []) {
+        if (!wire.locked || errorAt.has(`wire:${wire.id}`)) closed = false;
+        branch.add(wire.from.node);
+      }
+    }
+    if (!closed || machine.wires.some(other => other !== w && branch.has(other.from.node) && !branch.has(other.to.node))) continue;
+    socket.folded = true;
+    folded.add(w.id);
+    for (const id of branch) byId.delete(id);
+    for (const id of branch) for (const wire of incoming.get(id) ?? []) folded.add(wire.id);
+  }
+}
+
 export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, problems: readonly ElabError[], layers: Layers, flat = false, zones: ReadonlyMap<string, string> = new Map(), declared: ReadonlyMap<string, readonly string[]> = new Map()): Parts {
   const own = shownInputs(machine, elab, declared.get(machine.name) ?? []);
   const taken = new Set(machine.nodes.flatMap((n) => isZone(n) ? n.ports.map((p) => p.name) : []));
@@ -441,9 +478,10 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     if (shown && shown !== '?') part.result = { type: shown, level: carries(elab, core, { kind: 'result' }, type) === 'proof' ? 0 : 1 };
   }
 
+  const folded = new Set<string>();
+  if (!flat) foldClosedInputTypes(machine, elab, byId, folded, errorAt);
   // A locked sort literal used as a type annotation is already expressed by
   // the typed value's badge. Leave editable wires and actual sort operands visible.
-  const folded = new Set<string>();
   const usedSorts = new Set<NodeId>();
   for (const w of machine.wires) {
     const source = byId.get(w.from.node), dest = byId.get(w.to.node);
