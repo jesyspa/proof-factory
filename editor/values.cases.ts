@@ -64,12 +64,12 @@ test('an example can hand an earlier job to an input', () => {
     [['add_one, n = 3', '4']]);
 });
 
-test('a fed function shows what it makes, inside its zone and on the output', () => {
+test('a fed function shows what it makes on the output only', () => {
   const statement = '(m : Nat) : Nat → Nat → Nat';
   const { machine, result } = shift.sceneBoard(0, { statement, term: 'fun a b => Nat.add a (Nat.add b m)' });
   const values = wireValues(machine, result.machines.at(-1)!, result.core,
     exampleInputs(shift, 0, statement, { m: '3' }), toolInputs(shift, 0, statement, ['1', '4']));
-  assert.deepEqual([...values.values()].sort(), ['1', '1, 4 → 8', '3', '4', '7', '8']);
+  assert.deepEqual([...values.values()].sort(), ['1, 4 → 8']);
 });
 
 test('a job with a type input has no examples', () => {

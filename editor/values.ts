@@ -7,7 +7,7 @@ import { floorConstant, numeral } from '../core/notation.ts';
 import { show, coreHooks } from '../core/show.ts';
 import { app, constant, replaceSelf, spine, substitute } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
-import { isAbstracted, isZone, parentZone, portKey, rootOf, socketScope } from './graph.ts';
+import { isZone, parentZone, portKey, rootOf, socketScope } from './graph.ts';
 import type { Machine, Node, NodeId, Wire } from './graph.ts';
 import type { Shift } from './level.ts';
 import type { MachineResult } from './workspace.ts';
@@ -103,19 +103,7 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
     const v = outlet({ node: root.id, port: { kind: 'port', port: d.id } }), value = inputs.get(d.name);
     if (v?.tag === 'var' && value) given.set(v, value);
   }
-  // The function zones that deliver the job's output take the fed values in turn.
   const delivered = machine.wires.find((w) => w.to.node === root.id && w.to.port.kind === 'result');
-  const supplied = new Map<Var, Term>();
-  for (let wire = delivered, taken = 0; wire && taken < fed.length;) {
-    const zone = nodes.get(wire.from.node);
-    if (zone?.kind !== 'lambda' || !zone.blueprint || wire.from.port.kind !== 'out') break;
-    for (const d of zone.ports) {
-      if (!isAbstracted(zone, { kind: 'gap', port: d.id })) continue;
-      const v = outlet({ node: zone.id, port: { kind: 'port', port: d.id } }), value = fed[taken++];
-      if (v?.tag === 'var' && value) supplied.set(v, value);
-    }
-    wire = machine.wires.find((w) => w.to.node === zone.id && w.to.port.kind === 'result');
-  }
   // Recursive calls run the checked definition, so wait for one.
   const owner = verdict.definition?.name;
   const run = (term: Term, bound: ReadonlyMap<Var, Term>) => {
@@ -129,17 +117,8 @@ export function wireValues(machine: Machine, { analysis, verdict, problems }: Ma
     if (!z || z.kind === 'machine') return given;
     let outer = within(parentZone(nodes, z));
     if (!outer || (z.kind !== 'arm' && z.kind !== 'lambda')) return outer;
-    // A blueprint describes a function and gets no values, unless the solved
-    // job feeds the function it delivers.
-    if (z.kind === 'lambda' && z.blueprint) {
-      const fedHere = z.ports.flatMap((d) => {
-        const v = outlet({ node: z.id, port: { kind: 'port', port: d.id } });
-        const value = v?.tag === 'var' ? supplied.get(v) : undefined;
-        return v?.tag === 'var' && value ? [[v, value] as const] : [];
-      });
-      if (!fedHere.length) return undefined;
-      outer = new Map([...outer, ...fedHere]);
-    }
+    // A blueprint describes a function and gets no values.
+    if (z.kind === 'lambda' && z.blueprint) return undefined;
     // A λ used in place binds each input to what its wall takes in.
     if (z.kind === 'lambda') {
       const bound = new Map(outer);

@@ -86,7 +86,7 @@ Follow these when changing how the board looks or responds to the player.
 ### Interaction
 
 - Feedback appears where the player is looking: test results, example values and the expected output sit on the board, by the pipes and ports they belong to.
-- A blueprint describes a function: no example values or evaluation animation inside it, until a solved job feeds the function it delivers.
+- A blueprint describes a function: no example values or evaluation animation inside it, even when a solved job feeds the function it delivers.
 - A part being dragged or placed stays under the pointer and shows any conflict while it moves; a placed one that will land elsewhere has that spot outlined as well. The wash over where it is taken is made of plain rectangles. When a dialog blocks the board, the screen shows that it does.
 - The player draws a Match, blueprint or zone at the size they want while placing it.
 - The interface keeps little standing guidance: it explains a control once, while the control is new, and keeps no instructions on screen after that. A note on the board leaves at the player's first edit.
