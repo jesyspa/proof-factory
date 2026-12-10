@@ -98,7 +98,7 @@
     },
     {
       "id": "add_right_comm",
-      "title": "Swap later numbers",
+      "title": "Later numbers swapped",
       "intro": "`b` and `c` have to change places, but the left side adds `b` to `a` first. The given step regroups the sum so that `b + c` is on its own.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : a + b + c = a + c + b",
@@ -106,7 +106,7 @@
       "noInfer": ["congrArg 4"],
       "start": "Eq.trans (add_assoc a b c) _",
       "solution": "Eq.trans (add_assoc a b c) (Eq.trans (congrArg (fun x => a + x) (add_comm b c)) (Eq.symm (add_assoc a c b)))",
-      "outro": "Your earlier proofs did all the work: regroup, swap inside the parentheses, and group back."
+      "outro": "Your earlier proofs did all the work: they changed the grouping, swapped the values inside the parentheses, and restored the original grouping."
     },
     {
       "id": "double_is_sum",

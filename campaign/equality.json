@@ -17,7 +17,7 @@
     {
       "id": "symmetric",
       "title": "Reversed equality",
-      "intro": "The input proves `a = b`, but the output asks for `b = a`. Look at what the output asks for inside the case.",
+      "intro": "The input proves `a = b`, but the output asks for `b = a`. Inside the case, the output asks for an equality with the same value on both sides.",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -79,7 +79,7 @@
     {
       "id": "congr_chain",
       "title": "Through a function",
-      "intro": "The output starts at `g a`, and neither equality does. Make one that does.",
+      "intro": "The output needs an equality that starts at `g a`, and neither input equality starts there.",
       "kind": "theorem",
       "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -90,7 +90,7 @@
     {
       "id": "both_arguments",
       "title": "Both arguments",
-      "intro": "`f` takes two values, and both change. Change one at a time: each “congrArg” needs a function of the value that changes, made from `f` with the other value held fixed.",
+      "intro": "`f` takes two values, and both change. Each “congrArg” changes one value at a time. It needs a function of that value, made from `f` with the other value held fixed.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → α → β) (a b c d : α) (hab : a = b) (hcd : c = d) : f a c = f b d",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -143,7 +143,7 @@
     {
       "id": "opening_equality",
       "before": "symmetric",
-      "title": "Open an equality",
+      "title": "Opening an equality",
       "beats": [
         {
           "id": "b1",

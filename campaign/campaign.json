@@ -25,26 +25,26 @@
       "title": "Functions",
       "needs": [],
       "levels": [
-        { "id": "pick_shape", "title": "Send the shape out" },
-        { "id": "turn_shape", "title": "Turn a shape" },
-        { "id": "turn_twice", "title": "Turn twice" },
-        { "id": "first_floor", "title": "Find the way to an image" },
-        { "id": "blue_arrow", "title": "Make a blue arrow pointing right" },
+        { "id": "pick_shape", "title": "The same shape" },
+        { "id": "turn_shape", "title": "Quarter turn" },
+        { "id": "turn_twice", "title": "Two turns" },
+        { "id": "first_floor", "title": "First image" },
+        { "id": "blue_arrow", "title": "Blue arrow" },
         { "id": "shape_and_turn", "title": "The shape above the same shape turned" },
         { "id": "two_colors", "title": "Two colors, one turned shape" },
-        { "id": "badge_zone", "title": "Work inside a zone" },
+        { "id": "badge_zone", "title": "Inside a zone" },
         { "id": "two_badges", "title": "Two badges alike" },
-        { "id": "paint_red", "title": "Make a function that paints red" },
-        { "id": "paint_with", "title": "Paint in the given color" },
-        { "id": "apply", "title": "Use the function on the input" },
-        { "id": "twice", "title": "Use it twice" },
-        { "id": "plus_two", "title": "Add two" },
-        { "id": "plus_five", "title": "Add five" },
-        { "id": "paint_maker", "title": "Make painting functions" },
+        { "id": "paint_red", "title": "Red paint function" },
+        { "id": "paint_with", "title": "Paint function by color" },
+        { "id": "apply", "title": "A function input" },
+        { "id": "twice", "title": "Two uses" },
+        { "id": "plus_two", "title": "Two more" },
+        { "id": "plus_five", "title": "Five more" },
+        { "id": "paint_maker", "title": "A blueprint inside a blueprint" },
         { "id": "paint_any", "title": "Any color over yellow" },
-        { "id": "use_both", "title": "Feed a function both its inputs" },
-        { "id": "pick_color", "title": "Feed a function only its color" },
-        { "id": "paint_blueprint", "title": "Blueprint a block" },
+        { "id": "use_both", "title": "Both inputs" },
+        { "id": "pick_color", "title": "Only the color" },
+        { "id": "paint_blueprint", "title": "Single-block blueprint" },
         { "id": "one_color_two_shapes", "title": "Two shapes in one color" }
       ],
       "scenes": [
@@ -90,12 +90,12 @@
       "levels": [
         { "id": "negate", "title": "Not" },
         { "id": "both_true", "title": "Both true" },
-        { "id": "turn_if", "title": "Turn if true" },
+        { "id": "turn_if", "title": "A turn if true" },
         { "id": "is_red", "title": "Red?" },
-        { "id": "swap_red_blue", "title": "Swap red, blue" },
+        { "id": "swap_red_blue", "title": "Red and blue swapped" },
         { "id": "wrap", "title": "Into a sum" },
         { "id": "fill_part", "title": "Image from either" },
-        { "id": "mirror", "title": "Swap sides" },
+        { "id": "mirror", "title": "Swapped sides" },
         { "id": "nothing", "title": "No shape" },
         { "id": "regroup", "title": "Regroup" },
         { "id": "same_side", "title": "Same side?" }
@@ -166,7 +166,7 @@
       "levels": [
         { "id": "with_default", "title": "Fallback" },
         { "id": "first_of", "title": "First number" },
-        { "id": "split_sides", "title": "Split sides" },
+        { "id": "split_sides", "title": "Two options" },
         { "id": "MaybePair", "title": "Maybe a pair" },
         { "id": "MaybeTwo", "title": "Maybe two" },
         { "id": "TwoDeep", "title": "Two deep" }
@@ -188,7 +188,7 @@
         { "id": "first_or", "title": "First value" },
         { "id": "length", "title": "Count" },
         { "id": "append", "title": "Join" },
-        { "id": "map", "title": "Change all" },
+        { "id": "map", "title": "List of results" },
         { "id": "reverse", "title": "Reverse" },
         { "id": "single", "title": "One-value tree" },
         { "id": "top_or", "title": "Top value" },
@@ -199,7 +199,7 @@
       ],
       "scenes": [
         { "id": "opening", "before": "two_list" },
-        { "id": "head_tail", "before": "first_or", "title": "Open a list" },
+        { "id": "head_tail", "before": "first_or", "title": "Opening a list" },
         { "id": "trees", "before": "single", "title": "Values that branch" }
       ]
     },
@@ -212,7 +212,7 @@
         "ListsAndTrees"
       ],
       "levels": [
-        { "id": "option_map", "title": "Change what's there" },
+        { "id": "option_map", "title": "An optional change" },
         { "id": "and_then", "title": "And then" },
         { "id": "three_steps", "title": "Three steps" },
         { "id": "add_maybe", "title": "Sum, if any" },
@@ -243,7 +243,7 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "use_rule", "title": "Use an if" },
+        { "id": "use_rule", "title": "An if rule" },
         { "id": "use_true", "title": "If True" },
         { "id": "both", "title": "Both" },
         { "id": "swap_and", "title": "Swap" },
@@ -268,7 +268,7 @@
         { "id": "open_and", "before": "swap_and", "title": "Opening an and" },
         { "id": "or", "before": "either_left", "title": "One proof or another" },
         { "id": "open_or", "before": "cases", "title": "Opening an or" },
-        { "id": "make_if", "before": "compose", "title": "Make an if" },
+        { "id": "make_if", "before": "compose", "title": "An if as output" },
         { "id": "two_reasons", "before": "from_curried", "title": "Two proofs, one at a time" },
         { "id": "not", "before": "not_elim", "title": "Saying no" },
         { "id": "false", "before": "explosion", "title": "Nothing to open" },
@@ -291,7 +291,7 @@
         { "id": "some_number", "title": "Some number" },
         { "id": "witness", "title": "Somewhere" },
         { "id": "match_exists_build", "title": "Q from some" },
-        { "id": "match_exists", "title": "Keep P" },
+        { "id": "match_exists", "title": "Just P" },
         { "id": "not_exists", "title": "Nowhere" },
         { "id": "forall_not", "title": "Everywhere not" },
         { "id": "moved_witness", "title": "Moved witness" }
@@ -314,14 +314,14 @@
         { "id": "excluded_middle", "title": "Whether or not" },
         { "id": "by_contrapositive", "title": "Reversed if" },
         { "id": "de_morgan", "title": "One fails" },
-        { "id": "not_not_elim", "title": "Drop not not" },
+        { "id": "not_not_elim", "title": "Without the two nots" },
         { "id": "forall_em", "title": "All or not" },
         { "id": "no_counterexample", "title": "No counterexample" },
         { "id": "exists_counterexample", "title": "Counterexample" }
       ],
       "scenes": [
-        { "id": "either_way", "before": "excluded_middle", "title": "Split on a proposition" },
-        { "id": "statements", "before": "forall_em", "title": "Make a proposition" }
+        { "id": "either_way", "before": "excluded_middle", "title": "Two cases for a proposition" },
+        { "id": "statements", "before": "forall_em", "title": "Building a proposition" }
       ]
     },
     {
@@ -345,7 +345,7 @@
       ],
       "scenes": [
         { "id": "same", "before": "reflexive", "title": "Equal values" },
-        { "id": "opening_equality", "before": "symmetric", "title": "Open an equality" }
+        { "id": "opening_equality", "before": "symmetric", "title": "Opening an equality" }
       ]
     },
     {
@@ -386,7 +386,7 @@
         { "id": "add_assoc", "title": "Regroup" },
         { "id": "mul_one", "title": "Times one" },
         { "id": "add_comm", "title": "Swapped sum" },
-        { "id": "add_right_comm", "title": "Swap later numbers" },
+        { "id": "add_right_comm", "title": "Later numbers swapped" },
         { "id": "double_is_sum", "title": "Double is sum" }
       ],
       "scenes": [
@@ -404,10 +404,10 @@
       "track": "proofs",
       "levels": [
         { "id": "length_append", "title": "Joined length" },
-        { "id": "append_nil", "title": "Join empty" },
+        { "id": "append_nil", "title": "Joining an empty list" },
         { "id": "reverse_append_singleton", "title": "Last comes first" },
-        { "id": "reverse_reverse", "title": "Reverse twice" },
-        { "id": "mirror_mirror", "title": "Mirror twice" },
+        { "id": "reverse_reverse", "title": "Double reversal" },
+        { "id": "mirror_mirror", "title": "Double mirror" },
         { "id": "length_reverse", "title": "Reversed length" }
       ],
       "scenes": [

@@ -4,10 +4,11 @@
 import { implicitInfo } from '../core/lean.ts';
 import { boardWords } from '../core/notation.ts';
 import { leanCore } from '../core/prelude.ts';
-import { behaviorGoal } from './behavior-goals.mjs';
+import { behaviorGoal, proofGoal } from './behavior-goals.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { hiddenMentions } from './names.mjs';
 import { needsClosure } from './needs.mjs';
+import { allBeats } from './schema.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 /** @typedef {import('./schema.mjs').Chapter} Chapter */
@@ -42,15 +43,42 @@ const quoted = new Set(boardWords.values());
 /** Text without the block names it quotes. @param {string | undefined} text */
 const unquoted = (text) => text?.replace(/“([^”]*)”/g, (all, name) => quoted.has(name) ? '' : all);
 
-// Level text states how the game works and leaves the order of moves to the
-// player, so a sentence may not tell the player to operate a control or chain
-// orders, as in “Select X and choose Y” or “Place X and pipe Y”.
-const verbs = 'select|choose|click|press|drag|tap|place|pipe|connect|use|feed|give|put|make|fill|paint|stack|turn|add|send|take|try|pick|open|apply|find|combine|split|prove|build|remove|delete|drop|move|wire';
-const control = /^(?:select|choose|click|press|drag|tap)\b/i;
-const imperative = new RegExp(String.raw`^(?:${verbs})\b`, 'i');
-const chained = new RegExp(String.raw`(?:[,;:]|\band\b|\bthen\b)\s+(?:then\s+)?(?:${verbs})\b`, 'i');
-/** The sentences of `text` that give orders. @param {string} text */
-const orders = (text) => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.replace(/^[\s"`(]+/, '')).filter((s) => control.test(s) || (imperative.test(s) && chained.test(s)));
+const verbs = 'add|advance|answer|apply|assume|attach|build|change|check|choose|click|combine|compare|connect|consider|count|create|cut|delete|divide|double|drag|drop|draw|enter|feed|fill|find|flip|fold|follow|give|halve|hide|hold|imagine|join|keep|leave|let|look|make|match|mirror|move|multiply|name|notice|open|paint|pair|pick|pipe|place|press|prove|put|read|regroup|remember|remove|rename|replace|reset|return|reverse|rotate|run|see|select|send|set|show|split|stack|start|step|stop|subtract|suppose|swap|take|tap|think|transform|try|turn|type|unfold|use|wire|write|zip';
+const imperative = new RegExp(String.raw`^(?:(?:first|next|now|then|please),?\s+)*(?:(?:do not|don['’]t|never)\s+)?(?:${verbs})\b`, 'i');
+// These unquoted control labels can be the subject of a statement even though
+// they start with a verb. An order consisting of the label alone still fails.
+const controlSubject = /^(?:Make blueprint|Use function)(?:, [^,]+,)? (?:is|places|takes|turns)\b/;
+/** @param {string} text @returns {string[]} */
+function orders(text) {
+  // Code and quoted names can contain words or punctuation that aren't prose.
+  return text.replace(/^```lean[ \t]*\n[\s\S]*?\n```[ \t]*$/gm, '\n\n')
+    .replace(/`[^`\n]+`|“[^”\n]+”|"[^"\n]+"/g, '…')
+    .split(/(?<=[.!?])\s+|\n[ \t]*\n+/)
+    .map((s) => s.trim().replace(/^\(\s*/, ''))
+    .filter((s) => imperative.test(s) && !controlSubject.test(s));
+}
+
+/** @param {Chapter} chapter @returns {Problem[]} */
+export function orderProblems(chapter) {
+  /** @type {Problem[]} */
+  const found = [];
+  /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
+  const check = (at, text) => {
+    for (const sentence of orders(text ?? '')) {
+      found.push({ ...at, code: 'order', message: `opens with a command: “${sentence}”` });
+    }
+  };
+  check({ field: 'intro' }, chapter.intro);
+  for (const job of chapter.levels) {
+    for (const field of /** @type {const} */ (['intro', 'outro', 'leanNote'])) check({ job: job.id, field }, job[field]);
+    check({ job: job.id, field: 'goal' }, job.kind === 'theorem' ? proofGoal : behaviorGoal(chapter.id, job.id));
+  }
+  for (const scene of chapter.scenes ?? []) allBeats(scene).forEach(({ text, bubble }, beat) => {
+    check({ scene: scene.id, beat, field: 'text' }, text);
+    check({ scene: scene.id, beat, field: 'bubble' }, bubble?.text);
+  });
+  return found;
+}
 
 /** @param {string} text */
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
@@ -94,7 +122,6 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
       const sentences = text.match(/[.!?](\s|$)/g)?.length ?? 0;
       if (sentences < 1 || sentences > most) found.push({ job: job.id, field, code: 'sentence-count', message: `has ${sentences} sentences, not 1 to ${most}` });
       plain({ job: job.id, field }, text);
-      if (names) for (const sentence of orders(text)) found.push({ job: job.id, field, code: 'order', term: sentence, message: `gives orders; state what the game does instead: “${sentence}”` });
     }
     // Text names an input only where the board shows the name.
     if (names) {
@@ -113,11 +140,10 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
     named({ scene: scene.id, field: 'title' }, scene.title);
     [...scene.beats, ...scene.short ?? []].forEach((beat, i) => {
       plain({ scene: scene.id, beat: i, field: 'text' }, beat.text);
-      if (names) for (const sentence of orders(beat.text)) found.push({ scene: scene.id, beat: i, field: 'text', code: 'order', term: sentence, message: `gives orders; state what the game does instead: “${sentence}”` });
       if (beat.bubble) plain({ scene: scene.id, beat: i, field: 'bubble' }, beat.bubble.text);
     });
   }
-  return found;
+  return names ? [...found, ...orderProblems(chapter)] : found;
 }
 
 // Whether a statement's type ends in a sort, like `Type → Type`.

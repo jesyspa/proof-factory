@@ -9,7 +9,7 @@ import { assignLayers, layerOf } from '../editor/app/layers.ts';
 import { Shift } from '../editor/level.ts';
 import { declareTypes } from './elaborate.mjs';
 import { ChapterJobs } from './jobs.mjs';
-import { highlightProblems, paletteShapeProblems, paletteUseProblems, writingProblems } from './lints.mjs';
+import { highlightProblems, orderProblems, paletteShapeProblems, paletteUseProblems, writingProblems } from './lints.mjs';
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
 import { readChapter as load, readChapters } from './read.mjs';
@@ -227,6 +227,15 @@ test('every key a scene introduces is shared by scenes of two shifts or one shif
 test('player text follows the writing rules', () => {
   const found = [...chapters.map((chapter) => ({ chapter, names: true })), { chapter: load('fixtures/scenes.json'), names: false }]
     .flatMap(({ chapter, names }) => writingProblems(chapter, { names }).map((problem) => ({ chapter: chapter.id, ...problem })));
+  assert.deepEqual(found.filter(({ code }) => code !== 'order'), []);
+});
+
+// Campaign text states what the game does and what the goal is. It never gives
+// orders, even for one move or in a hint, because the player decides what to do
+// and in what order.
+test('no campaign sentence opens with a command verb', () => {
+  const found = [...chapters, ...readChapters('sandbox/')]
+    .flatMap((chapter) => orderProblems(chapter).map((problem) => ({ chapter: chapter.id, ...problem })));
   assert.deepEqual(found, []);
 });
 
@@ -262,14 +271,27 @@ test('level text states what the game does instead of ordering moves', () => {
   assert.equal(said('Place a Match and pipe the pair to it.'), 1);
   assert.equal(said('Use the function on the shape, then use it on the result.'), 1);
   assert.equal(said('Make blueprint turns a block into a function. “paint” fills a shape, and a Build uses a function.'), 0);
-  assert.equal(said('Make a list of the values, then the branch’s own value.'), 0);
+  assert.equal(said('Make a list of the values, then the branch’s own value.'), 1);
+  assert.equal(said('This board has room. Pipe the output.\n\nThen, add a second block.'), 2);
+  assert.equal(said('`Build` takes a function. “turn” takes a shape.'), 0);
+  assert.equal(said('Make blueprint.'), 1);
+});
+
+test('the command check reaches scene captions and bubbles in both versions', () => {
+  const chapter = load('fixtures/scenes.json');
+  const scene = chapter.scenes[0];
+  scene.beats[0].text = 'Connect the ports.';
+  scene.short = [{ id: 'short', text: 'Draw a zone.', bubble: { text: 'Fill this port.', ports: ['output'] } }];
+  assert.deepEqual(orderProblems({ ...chapter, scenes: [scene] }).map(({ beat, field }) => [beat, field]), [
+    [0, 'text'], [scene.beats.length, 'text'], [scene.beats.length, 'bubble'],
+  ]);
 });
 
 test('the main campaign’s text avoids the words the game replaced', () => {
   const chapter = load('fixtures/boards.json');
   const said = (text) => {
     chapter.levels[0].intro = text;
-    return writingProblems(chapter, { names: true }).map(({ code, term }) => `${code} ${term}`);
+    return writingProblems(chapter, { names: true }).filter(({ code }) => code === 'banned-word').map(({ code, term }) => `${code} ${term}`);
   };
   const banned = (...terms) => terms.map((term) => `banned-word ${term}`);
   assert.deepEqual(said('Add one to each item.'), banned('item'));

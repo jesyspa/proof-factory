@@ -56,16 +56,15 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 ### Words and text
 
+- Player-facing campaign text states facts about the game: what a block or control does, what the goal is, or what happens on the board. It never gives orders, even for a single move or in a hint, because the player decides what to do and in what order. A whole-campaign test checks for sentences that open with a command verb.
 - Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and pipes; the "board" is where a level's blocks go. A "pipe" carries a value, and a "port" is where a pipe meets a block. A port is labeled with a type and a pipe carries a value of that type, and text keeps the two apart.
 - Making a zone, or a single block, a blueprint puts the whole of it on a pipe, and what the pipe carries is called a function. Text says the pipe carries the zone or the function, not "the work".
 - Text says what each blueprint takes and sends out as the board shows it: one that holds another takes its own input and sends out the inner blueprint, a function, while one with two inputs takes both and sends out the result, though both have the same type.
 - The campaign is made of topics, and a topic of levels.
-- A level title is a short name, usually one to three words, for what the player builds, such as “Identity”, “Regroup”, “Red?” or “Not both”. The goal line says what to do, so the title need not. A title uses only words the player has met by then.
-- Level text says what the player can do and what to achieve, and every sentence helps the player.
-- Text reads as written by a person for a person: plain, specific and connected, with every phrase meaning something in plain English.
+- A level title is a short name, usually one to three words, for what the player builds, such as “Identity”, “Regroup”, “Red?” or “Not both”. The goal line states the required result, so the title need not. A title uses only words the player has met by then.
+- Every sentence helps the player. Text is plain, specific and connected, with every phrase meaning something in plain English.
 - Text names things concretely: "red, green, or blue" rather than "one of three colors".
-- Text refers to inputs by their names, and to a control by its label where it says what the control does.
-- Level text makes statements about the game and leaves the order of moves to the player. It never chains orders, as in “Select X and choose Y”, or tells the player to operate a control; a lint checks both.
+- Text refers to inputs by their names and uses a control’s label as the subject of a statement about what it does: “Make blueprint turns a block into a blueprint.”
 - The game uses US English, as Lean and Mathlib do: in player text, level and scene ids, identifiers, comments and docs.
 
 ### Levels

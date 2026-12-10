@@ -7,7 +7,7 @@
     {
       "id": "same",
       "title": "Identity",
-      "intro": "Send out the value you get, whatever its type. The arrows of Layers set the lowest layer on show, blue, and the highest, black. Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
+      "intro": "The output is the input value unchanged, whatever its type. The arrows of Layers set the lowest layer on show, blue, and the highest, black. Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -34,7 +34,7 @@
     {
       "id": "swap_numbers",
       "title": "Number and Bool",
-      "intro": "Use “swap” on this pair by piping both of its types. A block placed from the Blocks panel while an empty input on {canvasLevel:1} is selected comes already piped to that input.",
+      "intro": "“swap” works on this pair when both of its types are piped in. A block placed from the Blocks panel while an empty input on {canvasLevel:1} is selected comes already piped to that input.",
       "kind": "def",
       "highlights": ["Bool"],
       "statement": "(x : Nat × Bool) : Bool × Nat",
@@ -48,7 +48,7 @@
     {
       "id": "twice",
       "title": "Twice",
-      "intro": "`f` takes a value of type `α` and sends out a value of type `α`, whatever `α` is. Use it twice on `x`.",
+      "intro": "`f` takes a value of type `α` and sends out a value of type `α`, whatever `α` is. The output is the result of using it twice, starting with `x`.",
       "kind": "def",
       "statement": "(α : Type) (f : α → α) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -60,7 +60,7 @@
     {
       "id": "twice_both",
       "title": "Twice, two types",
-      "intro": "Pair `f` used twice on `n` with `g` used twice on `b`. The type piped to a “twice” block on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
+      "intro": "The result pairs `f` used twice on `n` with `g` used twice on `b`. The type piped to a “twice” block on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
       "kind": "def",
       "highlights": ["twice"],
       "statement": "(f : Nat → Nat) (g : Bool → Bool) (n : Nat) (b : Bool) : Nat × Bool",
@@ -74,7 +74,7 @@
     {
       "id": "compose",
       "title": "Chain",
-      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a function that turns an `α` into a `γ`: the blueprint already ends in `f`, so give `f` the `β` it needs.",
+      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a function that turns an `α` into a `γ`: the blueprint already ends in `f`, which needs a `β` at its input.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : β → γ) (g : α → β) : α → γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -86,7 +86,7 @@
     {
       "id": "flip",
       "title": "Flipped inputs",
-      "intro": "The function on the input takes an `α` and then a `β`; make one that takes them the other way round. A blueprint takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
+      "intro": "The function on the input takes an `α` and then a `β`; the output is a function that takes them the other way round. A blueprint takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : α → β → γ) : β → α → γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -96,7 +96,7 @@
       "id": "assoc",
       "title": "Regroup",
       "kind": "def",
-      "intro": "Regroup the three alternatives for any three types. `α ⊕ β ⊕ γ` means `α ⊕ (β ⊕ γ)`, so the “right” case holds a sum of its own, and on {canvasLevel:1} a `Sum` block makes `⊕` from two types as `Prod` makes `×`.",
+      "intro": "The result regroups the three alternatives, whatever their types. `α ⊕ β ⊕ γ` means `α ⊕ (β ⊕ γ)`, so the “right” case holds a sum of its own, and on {canvasLevel:1} a `Sum` block makes `⊕` from two types as `Prod` makes `×`.",
       "statement": "(α β γ : Type) (x : α ⊕ (β ⊕ γ)) : (α ⊕ β) ⊕ γ",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl a => Sum.inl (Sum.inl a)\n  | Sum.inr y => match y with\n    | Sum.inl b => Sum.inl (Sum.inr b)\n    | Sum.inr c => Sum.inr c"
@@ -105,7 +105,7 @@
       "id": "spread",
       "title": "Spread",
       "kind": "def",
-      "intro": "`x` holds an `α` together with either a `β` or a `γ`. Send out the `α` paired with whichever of the two it is.",
+      "intro": "`x` holds an `α` together with either a `β` or a `γ`. The output pairs the `α` with whichever of the two it is.",
       "statement": "(α β γ : Type) (x : α × (β ⊕ γ)) : (α × β) ⊕ (α × γ)",
       "showNames": ["x"],
       "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -116,7 +116,7 @@
       "id": "swap_twice",
       "title": "Twice, swapped",
       "kind": "def",
-      "intro": "Use `f` twice on the first part of the pair and `g` twice on the second, then swap the two. Your “twice” and “swap” blocks do both, once their types are piped.",
+      "intro": "The result is a swapped pair: its first part is `g` used twice on the second input value, and its second part is `f` used twice on the first. Your “twice” and “swap” blocks do both, once their types are piped.",
       "statement": "(α β : Type) (f : α → α) (g : β → β) (x : α × β) : β × α",
       "showNames": ["f", "g"],
       "allows": { "constants": ["swap", "twice", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -147,7 +147,7 @@
         },
         {
           "id": "b6",
-          "text": "It cannot take two numbers. For those you have to make the whole board again, with the very same pipes.",
+          "text": "It cannot take two numbers. Two numbers would need another copy of the whole board, with the very same pipes.",
           "board": {
             "statement": "(x : Nat × Nat) : Nat × Nat",
             "term": "match x with\n  | Prod.mk a b => Prod.mk b a",

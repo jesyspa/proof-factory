@@ -20,7 +20,7 @@
     {
       "id": "by_contrapositive",
       "title": "Reversed if",
-      "intro": "“excluded middle” takes its proposition on {canvasLevel:1}. Pick one where knowing that it holds, and knowing that it fails, each help you reach the output.",
+      "intro": "“excluded middle” takes its proposition on {canvasLevel:1}. A useful proposition here is one that helps prove the output both when it holds and when it fails.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -33,7 +33,7 @@
     {
       "id": "de_morgan",
       "title": "One fails",
-      "intro": "To fill the output you have to know which of `p` and `q` fails, and `¬(p ∧ q)` does not say. With a proof of `p`, though, it turns any proof of `q` into `False`.",
+      "intro": "The output needs a proof that `p` fails or that `q` fails, and `¬(p ∧ q)` does not say which. With a proof of `p`, though, it turns any proof of `q` into `False`.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -45,7 +45,7 @@
     },
     {
       "id": "not_not_elim",
-      "title": "Drop not not",
+      "title": "Without the two nots",
       "intro": "A `¬¬p` is a function that turns a `¬p` into `False`, so it holds no `p` to take out.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
@@ -60,7 +60,7 @@
       "id": "forall_em",
       "title": "All or not",
       "kind": "theorem",
-      "intro": "“excluded middle” takes any proposition, even one nobody can settle, so all you have to make is `∀ n, P n`. The zone marked `Π` makes such a proposition about whatever number arrives inside it. Make `P n` from that number.",
+      "intro": "“excluded middle” takes any proposition, even one nobody can settle, so `∀ n, P n` can be its input. The zone marked `Π` makes such a proposition when its inside result is `P n` for the number `n` that arrives there.",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
       "start": "Classical.em (∀ (n : Nat), _)",
@@ -71,7 +71,7 @@
     {
       "id": "no_counterexample",
       "title": "No counterexample",
-      "intro": "The input says that no value fails `P`, which is not yet a proof of `P x` for any `x`. Split on what you want to know about the value that arrives in your blueprint.",
+      "intro": "The input says that no value fails `P`, which is not yet a proof of `P x` for any `x`. A split on whether `P` holds for the blueprint’s input gives a case for each possibility.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ¬(∃ x, ¬P x)) : ∀ x, P x",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -95,7 +95,7 @@
     {
       "id": "either_way",
       "before": "excluded_middle",
-      "title": "Split on a proposition",
+      "title": "Two cases for a proposition",
       "beats": [
         {
           "id": "b4",
@@ -127,7 +127,7 @@
     {
       "id": "statements",
       "before": "forall_em",
-      "title": "Make a proposition",
+      "title": "Building a proposition",
       "beats": [
         {
           "id": "b1",

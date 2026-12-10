@@ -30,7 +30,7 @@
     {
       "id": "both_false",
       "title": "One false",
-      "intro": "“both true” is your level “Both true”, ready to use. Prove what it gives for these two Bools.",
+      "intro": "“both true” is your level “Both true”, ready to use. The output asks for a proof of what it gives for these two Bools.",
       "kind": "theorem",
       "statement": ": both_true Bool.true Bool.false = Bool.false",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -61,7 +61,7 @@
     {
       "id": "use_the_result",
       "title": "From the result",
-      "intro": "The input’s type has blocks to run too. In each case of a Match on `a`, see what the input now says.",
+      "intro": "The input’s type has blocks to run too. The input’s type changes in each case of a Match on `a`.",
       "kind": "theorem",
       "statement": "(a b : Bool) (h : both_true a b = Bool.true) : a = Bool.true",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },

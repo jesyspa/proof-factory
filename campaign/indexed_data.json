@@ -26,7 +26,7 @@
     {
       "id": "one_item",
       "title": "One-value row",
-      "intro": "“cons” takes the length of a row, a new value and that row. Make a row that holds only the value from the input.",
+      "intro": "“cons” takes the length of a row, a new value and that row. The output is a row that holds only the value from the input.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : Vec α 1",
       "allows": { "constants": ["Vec.nil", "Vec.cons", "Nat.zero"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -38,7 +38,7 @@
     {
       "id": "first_item",
       "title": "First value",
-      "intro": "A list may be empty, so it has no first value to count on. The type of `v`, `Vec α (n + 1)`, says it holds at least one: send out the first.",
+      "intro": "A list may be empty, so it has no first value to count on. The type of `v`, `Vec α (n + 1)`, says it holds at least one value, and the output is its first value.",
       "kind": "def",
       "statement": "(α : Type) (n : Nat) (v : Vec α (n + 1)) : α",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -50,7 +50,7 @@
     {
       "id": "copies",
       "title": "Copies",
-      "intro": "Make a row with as many copies of the value as the number says. The output’s type is `Vec α n`, so no other length fits.",
+      "intro": "The output is a row with as many copies of the value as the number says. The output’s type is `Vec α n`, so no other length fits.",
       "kind": "def",
       "statement": "(α : Type) (x : α) (n : Nat) : Vec α n",
       "allows": { "constants": ["Vec.nil", "Vec.cons"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -62,7 +62,7 @@
     {
       "id": "count",
       "title": "Count",
-      "intro": "Count the values by going through the row, as you did with a list.",
+      "intro": "The board counts the values by going through the row, just as with a list.",
       "kind": "def",
       "statement": "(α : Type) (n : Nat) (v : Vec α n) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -74,7 +74,7 @@
     {
       "id": "count_is_index",
       "title": "Count is length",
-      "intro": "“count” is the block you made in the level before. Prove that what it counts is always `n`, the length in the row’s type.",
+      "intro": "“count” is the block you made in the level before. The target says that what it counts is always `n`, the length in the row’s type.",
       "kind": "theorem",
       "statement": "(α : Type) (n : Nat) (v : Vec α n) : count α n v = n",
       "allows": { "constants": ["Vec.nil", "Vec.cons", "Eq.refl", "congrArg", "Nat.succ", "count"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -86,7 +86,7 @@
     {
       "id": "join",
       "title": "Join",
-      "intro": "Join the rows, with the values of `xs` in front. The output asks for `n + m` values: `ys` brings `n` and `xs` brings `m`.",
+      "intro": "The result joins the rows with the values of `xs` in front. The output asks for `n + m` values: `ys` brings `n` and `xs` brings `m`.",
       "kind": "def",
       "statement": "(α : Type) (m n : Nat) (xs : Vec α m) (ys : Vec α n) : Vec α (n + m)",
       "allows": { "constants": ["Vec.nil", "Vec.cons", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -98,7 +98,7 @@
     {
       "id": "pair_up",
       "title": "Paired rows",
-      "intro": "Pair the first value of `xs` with the first value of `ys`, then do the same with the rest. This is Zip on rows: both rows have length `n`, so neither runs out before the other.",
+      "intro": "The result pairs the first value of `xs` with the first value of `ys`, and pairs the rest in the same way. This is Zip on rows: both rows have length `n`, so neither runs out before the other.",
       "kind": "def",
       "statement": "(α β : Type) (n : Nat) (xs : Vec α n) (ys : Vec β n) : Vec (α × β) n",
       "allows": { "constants": ["Vec.nil", "Vec.cons", "Prod.mk"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -111,7 +111,7 @@
       "id": "unpair",
       "title": "Unpair",
       "kind": "def",
-      "intro": "Split a row of pairs into two rows, one of first values and one of second values. Self splits the rest of the row, and a Match takes its two rows apart.",
+      "intro": "The result splits a row of pairs into two rows, one of first values and one of second values. Self splits the rest of the row, and a Match takes its two rows apart.",
       "statement": "(α β : Type) (n : Nat) (v : Vec (α × β) n) : Vec α n × Vec β n",
       "allows": { "constants": ["Vec.nil", "Vec.cons", "Prod.mk"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match v with\n  | Vec.nil => Prod.mk Vec.nil Vec.nil\n  | Vec.cons k p t => _",
@@ -122,7 +122,7 @@
       "id": "flatten",
       "title": "Flatten",
       "kind": "def",
-      "intro": "`v` is a row of `n` rows, each with `m` values: put all the values in one row. With `k + 1` rows there are `m * k + m` values, which is what joining one row to the other `k` gives.",
+      "intro": "`v` is a row of `n` rows, each with `m` values. The output holds all those values in one row. With `k + 1` rows there are `m * k + m` values, which is what joining one row to the other `k` gives.",
       "statement": "(α : Type) (m n : Nat) (v : Vec (Vec α m) n) : Vec α (m * n)",
       "showNames": ["v"],
       "allows": { "constants": ["Vec.nil", "Nat.mul", "join"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -140,7 +140,7 @@
       "beats": [
         {
           "id": "b0",
-          "text": "Try to send out the first value of a list. The “cons” case has one, `h`, but the “empty” case has nothing to send.",
+          "text": "The output asks for the first value of a list. The “cons” case has one, `h`, but the “empty” case has nothing to send.",
           "board": {
             "statement": "(α : Type) (xs : List α) : α",
             "term": "match xs with | List.nil => _ | List.cons h t => h"

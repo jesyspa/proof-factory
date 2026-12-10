@@ -27,7 +27,7 @@
     {
       "id": "first_or",
       "title": "First value",
-      "intro": "Give back the first number of the list. An empty list has none, so give back the other input then.",
+      "intro": "The result is the first number of the list. An empty list has none, so the result is the other input in that case.",
       "kind": "def",
       "statement": "(d : Nat) (xs : List Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -71,7 +71,7 @@
     },
     {
       "id": "map",
-      "title": "Change all",
+      "title": "List of results",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "allows": { "constants": ["List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
@@ -112,7 +112,7 @@
     {
       "id": "top_or",
       "title": "Top value",
-      "intro": "A Match on a tree has a case for “leaf” and a case for “branch”. The “branch” case hands you the left tree `l`, the value `x` and the right tree `r`.\n\nGive back the top value of the tree, or the other input for a “leaf”.",
+      "intro": "A Match on a tree has a case for “leaf” and a case for “branch”. The “branch” case hands you the left tree `l`, the value `x` and the right tree `r`.\n\nThe result is the top value of the tree, or the other input for a “leaf”.",
       "kind": "def",
       "statement": "(d : Nat) (t : Tree Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -126,7 +126,7 @@
     {
       "id": "mirror",
       "title": "Mirror",
-      "intro": "Swap left and right at every branch, all the way down.",
+      "intro": "The result has left and right swapped at every branch, all the way down.",
       "kind": "def",
       "statement": "(α : Type) (t : Tree α) : Tree α",
       "allows": { "constants": ["Tree.leaf", "Tree.node"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -147,7 +147,7 @@
     {
       "id": "flatten",
       "title": "Flatten",
-      "intro": "Make a list of the values in the tree, reading from left to right: the left tree’s values, then the branch’s own value, then the right tree’s.",
+      "intro": "The output lists the tree’s values from left to right: the left tree’s values, then the branch’s own value, then the right tree’s.",
       "kind": "def",
       "statement": "(α : Type) (t : Tree α) : List α",
       "allows": { "constants": ["List.nil", "List.cons", "append"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -160,7 +160,7 @@
     {
       "id": "zip",
       "title": "Zip",
-      "intro": "Pair the first values of the two lists, then the second values, and so on. Stop as soon as either list runs out.",
+      "intro": "The result pairs the lists’ first values, then their second values, and so on. It ends as soon as either list runs out.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
       "allows": { "constants": ["List.nil", "List.cons", "Prod.mk"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -207,11 +207,11 @@
     {
       "id": "head_tail",
       "before": "first_or",
-      "title": "Open a list",
+      "title": "Opening a list",
       "beats": [
         {
           "id": "b1",
-          "text": "To use the values in a list, you have to open it. Every list is empty, or is a value added to the front of another list, so a Match on a list has a case for each.",
+          "text": "A Match opens a list so its values can be used. Every list is empty, or is a value added to the front of another list, so a Match on a list has a case for each.",
           "board": {
             "statement": "(xs : List Nat) : List Nat",
             "term": "match xs with\n  | List.nil => _\n  | List.cons h t => _"

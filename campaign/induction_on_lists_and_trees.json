@@ -31,7 +31,7 @@
     {
       "from": "ListsAndTrees",
       "id": "map",
-      "title": "Change all",
+      "title": "List of results",
       "kind": "def",
       "statement": "(α β : Type) (f : α → β) (xs : List α) : List β",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.cons (f h) (map α β f t)"
@@ -89,7 +89,7 @@
     {
       "id": "length_append",
       "title": "Joined length",
-      "intro": "“length” and “join” are your levels “Count” and “Join”, ready to use. Prove that a joined list is as long as its two lists together; in the “cons” case, Self can prove this for the shorter list `t`.",
+      "intro": "“length” and “join” are your levels “Count” and “Join”, ready to use. The target says a joined list is as long as its two lists together. In the “cons” case, Self can prove this for the shorter list `t`.",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -100,7 +100,7 @@
     },
     {
       "id": "append_nil",
-      "title": "Join empty",
+      "title": "Joining an empty list",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
       "intro": "Self proves the proposition about `t`, and “congrArg” needs a function on {canvasLevel:1} that puts `h` in front of both sides. A “cons” block clicked onto that empty input is piped there on the input’s layer, and `h` can be piped to its first input. Make blueprint turns it into a function of its empty input, while `h` stays piped in.",
@@ -113,7 +113,7 @@
     {
       "id": "reverse_append_singleton",
       "title": "Last comes first",
-      "intro": "To reverse `h :: t`, “reverse” reverses `t` and then joins `[h]` on the end. Give “congrArg” a function that does that last step to both sides of what Self proves.",
+      "intro": "To reverse `h :: t`, “reverse” reverses `t` and then joins `[h]` on the end. “congrArg” can do that last step to both sides of what Self proves if its function joins `[h]` on the end.",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) (x : α) : reverse α (append α xs (List.cons x List.nil)) = List.cons x (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append", "reverse"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
@@ -124,10 +124,10 @@
     },
     {
       "id": "reverse_reverse",
-      "title": "Reverse twice",
+      "title": "Double reversal",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "intro": "“∀ xs x, reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front. Use it for the first step into “trans”, with the list and the value that bring `h` to the front.",
+      "intro": "“∀ xs x, reverse (join xs [x]) = cons x (reverse xs)” is your proof that reversing a list with `x` joined on at its end puts `x` in front. It gives the first equality for “trans” when its inputs are the list and the value that bring `h` to the front.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
@@ -137,9 +137,9 @@
     },
     {
       "id": "mirror_mirror",
-      "title": "Mirror twice",
+      "title": "Double mirror",
       "kind": "theorem",
-      "intro": "Self proves the proposition for any smaller tree, so use it on both `l` and `r`. The first “congrArg” restores the left subtree and the second restores the right one, so each needs the proof about its own subtree.",
+      "intro": "Self proves the proposition for any smaller tree, so it supplies a proof for `l` and one for `r`. The first “congrArg” restores the left subtree and the second restores the right one, so each needs the proof about its own subtree.",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": { "constants": ["Tree.leaf", "Tree.node", "mirror", "Eq.refl", "congrArg", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Self 1"],
@@ -152,7 +152,7 @@
       "id": "length_reverse",
       "title": "Reversed length",
       "kind": "theorem",
-      "intro": "Prove that reversing a list keeps its length. In the “cons” case, your first level gives the length of the joined list as `1` plus the length of the reversed `t`; swap that sum, then use what Self proves about `t`.",
+      "intro": "The target says reversing a list keeps its length. In the “cons” case, your first level gives the length of the joined list as `1` plus the length of the reversed `t`. Swapping that sum puts the length first, where the proof from Self about `t` applies.",
       "statement": "(α : Type) (xs : List α) : length α (reverse α xs) = length α xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.succ", "Nat.add", "Eq.refl", "Eq.trans", "length", "append", "reverse", "length_append", "succ_congr", "add_comm"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "highlights": ["length_append"],
@@ -169,7 +169,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Join these two lists and count: three values. Running the blocks checks one pair of lists at a time.",
+          "text": "The two lists have three values in all, which “length” counts after “join” puts them together. Running the blocks checks one pair of lists at a time.",
           "board": {
             "statement": "(α : Type) (xs ys : List α) : Nat",
             "term": "length α (append α xs ys)",
@@ -212,7 +212,7 @@
         },
         {
           "id": "b3",
-          "text": "You need to know that reversing a list with a value joined on at its end puts that value in front. Prove that first."
+          "text": "The proof needs an earlier result: reversing a list with a value joined on at its end puts that value in front."
         }
       ]
     }

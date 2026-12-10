@@ -10,7 +10,7 @@
   "levels": [
     {
       "id": "option_map",
-      "title": "Change what's there",
+      "title": "An optional change",
       "intro": "The function takes a number, but the option may be empty, so the function cannot take the option itself.",
       "kind": "def",
       "statement": "(f : Nat → Nat) (o : Option Nat) : Option Nat",
@@ -92,7 +92,7 @@
     {
       "id": "two_readings",
       "title": "Two readings",
-      "intro": "“run” takes a `State` value and a count, and uses the value’s function on that count. Run “tick” from the count you are given, run it again from the new count, and pair the two readings.",
+      "intro": "“run” takes a `State` value and a count, and uses the value’s function on that count. “tick” gives one reading from the input count and another from the new count. The result pairs those readings in order.",
       "kind": "def",
       "statement": "(n : Nat) : Nat × Nat",
       "allows": { "constants": ["tick", "State.run", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -123,13 +123,13 @@
       "highlights": ["State.mk"],
       "start": "pass_count _ _ tick (fun before => pass_count _ _ tick (fun after => _))",
       "solution": "pass_count _ _ tick (fun before =>\n  pass_count _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Run from 0, your function hands back the readings 0 and 1 and leaves the count at 2.",
+      "outro": "Your function hands back the readings 0 and 1 when the count starts at 0, and leaves the count at 2.",
       "leanNote": "Handing back a value and leaving the state alone is `pure` for the state monad."
     },
     {
       "id": "all_or_nothing",
       "title": "All or nothing",
-      "intro": "Run the step on every value of the list. Give back the list of results only if every step succeeds, and an empty option if any one fails.",
+      "intro": "The step runs on every value of the list. The result holds the list of results only if every step succeeds, and is an empty option if any one fails.",
       "kind": "def",
       "statement": "(α β : Type) (step : α → Option β) (xs : List α) : Option (List β)",
       "allows": { "constants": ["and_then", "Option.some", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
@@ -138,7 +138,7 @@
     {
       "id": "number_all",
       "title": "Numbering",
-      "intro": "Pair each value of the list with a number of its own, counting up from the front of the list.",
+      "intro": "The output pairs each list value with a number of its own, counting up from the front of the list.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : State (List (Nat × α))",
       "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": true },
@@ -190,7 +190,7 @@
         },
         {
           "id": "b2",
-          "text": "The step takes one number, not a list. To use it on a whole list, run the same step on each number and join the lists that come out."
+          "text": "The step takes one number, not a list. On a whole list, the same step runs on each number, and the resulting lists join into one."
         }
       ]
     },

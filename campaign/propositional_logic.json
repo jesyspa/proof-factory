@@ -12,7 +12,7 @@
   "levels": [
     {
       "id": "use_rule",
-      "title": "Use an if",
+      "title": "An if rule",
       "kind": "theorem",
       "intro": "The output wants a proof of `q`. The `p → q` input is a rule that turns a proof of `p` into one.",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
@@ -287,7 +287,7 @@
     {
       "id": "make_if",
       "before": "compose",
-      "title": "Make an if",
+      "title": "An if as output",
       "beats": [
         {
           "id": "b1",

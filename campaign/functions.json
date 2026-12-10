@@ -24,7 +24,7 @@
   "levels": [
     {
       "id": "pick_shape",
-      "title": "Send the shape out",
+      "title": "The same shape",
       "kind": "def",
       "statement": "(c : Color) (s : Shape) : Shape",
       "hideBlocks": true,
@@ -35,7 +35,7 @@
     },
     {
       "id": "turn_shape",
-      "title": "Turn a shape",
+      "title": "Quarter turn",
       "kind": "def",
       "statement": "(s : Shape) : Shape",
       "hideBlocks": true,
@@ -47,7 +47,7 @@
     },
     {
       "id": "turn_twice",
-      "title": "Turn twice",
+      "title": "Two turns",
       "kind": "def",
       "statement": "(s : Shape) : Shape",
       "start": "Shape.turn _",
@@ -60,7 +60,7 @@
     },
     {
       "id": "first_floor",
-      "title": "Find the way to an image",
+      "title": "First image",
       "kind": "def",
       "statement": "(c : Color) (s : Shape) : Image",
       "hideBlocks": true,
@@ -75,7 +75,7 @@
     },
     {
       "id": "blue_arrow",
-      "title": "Make a blue arrow pointing right",
+      "title": "Blue arrow",
       "kind": "def",
       "statement": ": Image",
       "start": "Image.paint _ _",
@@ -113,7 +113,7 @@
     },
     {
       "id": "badge_zone",
-      "title": "Work inside a zone",
+      "title": "Inside a zone",
       "kind": "def",
       "statement": "(s : Shape) : Image",
       "start": "(fun x => Image.stack (Image.paint Color.yellow x) _) s",
@@ -135,7 +135,7 @@
     },
     {
       "id": "paint_red",
-      "title": "Make a function that paints red",
+      "title": "Red paint function",
       "kind": "def",
       "statement": ": Shape → Image",
       "hideBlocks": true,
@@ -148,7 +148,7 @@
     },
     {
       "id": "paint_with",
-      "title": "Paint in the given color",
+      "title": "Paint function by color",
       "kind": "def",
       "statement": "(c : Color) : Shape → Image",
       "values": [{ "c": "Color.red" }, { "c": "Color.blue" }],
@@ -161,7 +161,7 @@
     },
     {
       "id": "apply",
-      "title": "Use the function on the input",
+      "title": "A function input",
       "kind": "def",
       "statement": "(f : Shape → Image) (s : Shape) : Image",
       "start": "f _",
@@ -175,7 +175,7 @@
     },
     {
       "id": "twice",
-      "title": "Use it twice",
+      "title": "Two uses",
       "kind": "def",
       "statement": "(f : Shape → Shape) (s : Shape) : Shape",
       "startingBlocks": [
@@ -192,7 +192,7 @@
     },
     {
       "id": "plus_two",
-      "title": "Add two",
+      "title": "Two more",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "start": "Nat.succ _",
@@ -203,7 +203,7 @@
     },
     {
       "id": "plus_five",
-      "title": "Add five",
+      "title": "Five more",
       "kind": "def",
       "statement": "(n : Nat) : Nat",
       "start": "n + 0",
@@ -215,7 +215,7 @@
     },
     {
       "id": "paint_maker",
-      "title": "Make painting functions",
+      "title": "A blueprint inside a blueprint",
       "kind": "def",
       "statement": ": Color → Shape → Image",
       "spelledOut": true,
@@ -241,7 +241,7 @@
     },
     {
       "id": "use_both",
-      "title": "Feed a function both its inputs",
+      "title": "Both inputs",
       "kind": "def",
       "statement": "(f : Color → Shape → Image) (c : Color) (s : Shape) : Image",
       "values": [
@@ -254,7 +254,7 @@
     },
     {
       "id": "pick_color",
-      "title": "Feed a function only its color",
+      "title": "Only the color",
       "kind": "def",
       "statement": "(f : Color → Shape → Image) (c : Color) : Shape → Image",
       "values": [{ "f": "fun c s => Image.paint c s", "c": "Color.red" }, { "f": "paint_any", "c": "Color.blue" }],
@@ -265,7 +265,7 @@
     },
     {
       "id": "paint_blueprint",
-      "title": "Blueprint a block",
+      "title": "Single-block blueprint",
       "kind": "def",
       "statement": ": Color → Shape → Image",
       "highlights": ["blueprint"],
