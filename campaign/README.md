@@ -30,7 +30,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - A zone or blueprint appears where the player can see what it does for them.
 - Example values make the lesson visible: they differ where the difference matters, and they vary from level to level.
 - Levels, examples and claims are set in the game's world of shapes, colors and parts wherever a concrete reading exists, so that the player can read a claim as a statement about something; bare letters such as p and q come once the idea has a concrete case.
-- A level points out each new control when it first appears, a hint shows while it is still new to the player, and a highlight marks what the text is talking about.
+- A level points out each new control when it first appears, and a hint shows while it is still new to the player.
 
 ### Scenes
 
@@ -38,10 +38,11 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - A scene shows the problem before the solution: first what goes wrong without the idea, then the idea fixing it.
 - The game states each rule of the board as a rule where the player first meets it, such as that a value can feed any number of inputs and a pipe carries one value at a time.
 - Consecutive slides keep the board's scale and position, so only what changes moves, and each step shows its result.
+- A scene points at what its caption talks about with the spotlight and with bubbles, and draws no frame around a port or block.
 
 ### The board
 
-- Every port carries its type label. Types become something the player pipes in the Polymorphism topic.
+- Every port carries its type label, except a blueprint's output and a Build's function input. Types become something the player pipes in the Polymorphism topic.
 - A label states its type exactly: a port labeled α carries values of type α.
 - A type and a value of that type look clearly different, and each thing on the board has a label of its own.
 - A level shows the layers the player works on; a higher layer appears when the level needs it.
@@ -186,7 +187,7 @@ An agent's commands:
 | `node campaign/comments.mjs show <id> [--out <dir>] [--json]` | The thread, the anchored text as commented on (`base`) and as it is in this checkout, a PNG of the anchored board or beat, and any attachments. The PNG needs `rsvg-convert`. |
 | `node campaign/comments.mjs claim <id> [--by <name>]` | Takes a queued comment for 2 hours; an unresolved claim then lapses. |
 | `node campaign/comments.mjs resolve <id> --commit <sha> --note <text> [--by <name>]` | Hands the commit over for review. `--by` matches the claim. |
-| `node campaign/comments.mjs landed <id> --commit <sha>` | Records the commit on `origin/main` that landed an accepted comment. |
+| `node campaign/comments.mjs landed <id> --commit <sha>` | Records the commit that landed an accepted comment. |
 | `node campaign/comments.mjs reply <id> --text <text> [--by <name>]` | Adds to the thread. |
 
 
@@ -194,9 +195,9 @@ The agent loop:
 
 1. Wait for `comments.jsonl` to change (a file-change wake), or be started by hand, and `list --queued` and `list --accepted`.
 2. `claim` a comment, then `show` it.
-3. In the agent's own worktree, on branch `authoring/<id>` from `origin/main`, edit the campaign file, or the code for a display bug. A comment queued again after a reply continues the same branch.
+3. In the agent's own worktree, on branch `authoring/<id>`, edit the campaign file, or the code for a display bug. A comment queued again after a reply continues the same branch.
 4. Run `./test.sh`, commit, and `resolve` with the commit's sha.
-5. Once a comment you resolved is `accepted`, fetch, rebase its branch onto `origin/main`, run `./test.sh`, push with `git push origin HEAD:main`, and record the pushed commit with `landed`. If it cannot land (a conflict, a failing test, a refused push that retrying does not fix), `reply` with the reason, which queues the comment again.
+5. Once a comment you resolved is `accepted`, land its branch and record the landed commit with `landed`. If it cannot land (a conflict, a failing test, a refused push that retrying does not fix), `reply` with the reason, which queues the comment again.
 
 Nothing is pushed before the comment is accepted.
 

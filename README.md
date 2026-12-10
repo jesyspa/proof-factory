@@ -45,16 +45,6 @@ HOST=127.0.0.1 PORT=8000 ORIGIN=https://playtest.example.org \
 
 Put a reverse proxy in front that allows request bodies up to 4 MiB. The systemd unit and its hardening drop-in are in [listeners/proving-with-pipes/](listeners/proving-with-pipes/).
 
-### Deploying
-
-The public site (https://lean.jesyspa.dev) deploys through the host's deploy-handler. After landing on `main`, run:
-
-```sh
-ssh hostbot@jesyspa.dev /opt/bots/bin/host-deploy request jesyspa/proving-with-pipes
-```
-
-The handler runs `./test.sh` and then [deploy.sh](deploy.sh), and the host reinstalls and restarts `proving-with-pipes-playtest.service`. Playtest data stays in `~/apps/proving-with-pipes-data`. Change the unit or its hardening in `listeners/proving-with-pipes/`, never on the host.
-
 ## Tests
 
 The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan; `./worktree-setup.sh` installs the editor's dependencies.
