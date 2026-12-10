@@ -57,7 +57,7 @@ function start({ ctx, reset }: { ctx: Ctx; reset(): void }) {
     for (const button of modes) button.setAttribute('aria-pressed', String(button.textContent === mode));
     rebuild();
     game.open(0, index, true, false);
-    if (mode === 'Solution') game.load(shift.machine(index, { solution: true }));
+    if (mode === 'Solution') game.load(game.referenceBoard(game.machine));
     seen = JSON.stringify(game.machine);
     svg.parentElement!.style.pointerEvents = mode === 'Solution' ? 'none' : '';
     written();

@@ -81,6 +81,23 @@ test('a “same” with no value wired reads as the claim it proves', () => {
 });
 
 
+// Author Solution and Hint use block blueprints when a job offers no new λ
+// zones, so they don't demonstrate a tool the player can't use.
+test('block blueprint references still solve their jobs, including multi-input blocks', () => {
+  let multiple = 0;
+  for (const { chapter } of campaignWorkspaces()) {
+    const shift = new Shift(chapter), game = deferredGame([shift]);
+    chapter.levels.forEach(({ id, allows }, i) => {
+      if (!allows.blueprint || allows.lambda) return;
+      game.open(0, i, true);
+      const ref = game.referenceBoard(game.machine);
+      assert.ok(shift.solved(i, shift.check(i, ref)), `${chapter.id}/${id}`);
+      multiple += ref.nodes.filter(n => n.kind === 'const' && (n.blueprint?.abstract.length ?? 0) > 1).length;
+    });
+  }
+  assert.ok(multiple > 0);
+});
+
 // A function's type stands on neither end of its pipe: the player reads what a
 // blueprint takes and gives on the ports inside it, and types of functions come
 // later.

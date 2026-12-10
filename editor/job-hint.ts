@@ -233,17 +233,16 @@ export function hintSources(board: Machine, to: End<Socket>, outlets: End<Outlet
 
 const hasWireInto = (m: Machine, to: End<Socket>) => m.wires.some(w => endKey(w.to) === endKey(to));
 
-// A one-input λ that only partially applies a constant can be built with
-// Blueprint instead, on jobs without the λ tool. Keep the scope of its parts.
+// A λ that only abstracts a constant's inputs in socket order can be made
+// from that block instead, on jobs without the λ tool.
 export function blockBlueprintReference(ref: Machine, starter: Machine): Machine {
   // Retain λ zones already wired into the authored starter, even when the palette cannot place them.
   const existing = correspondence(starter, ref, new Set(starter.nodes.filter(n => !starter.wires.some(w =>
     w.from.node === n.id || w.to.node === n.id)).map(n => n.id)))?.mapped;
   const m = structuredClone(ref);
   for (const zone of m.nodes) {
-    if (zone.locked || zone.kind !== 'lambda' || zone.ports.length !== 1 || existing?.has(zone.id)) continue;
-    const [dock] = zone.ports;
-    if (!isAbstracted(zone, { kind: 'gap', port: dock.id })) continue;
+    if (zone.locked || zone.kind !== 'lambda' || !zone.ports.length || existing?.has(zone.id)) continue;
+    if (!zone.ports.every(dock => isAbstracted(zone, { kind: 'gap', port: dock.id }))) continue;
     const inside = m.nodes.filter(n => parent(n) === zone.id);
     if (inside.some(n => n.kind !== 'const' && n.kind !== 'build' && n.kind !== 'sort')) continue;
     const incoming = m.wires.filter(w => w.to.node === zone.id);
@@ -252,13 +251,18 @@ export function blockBlueprintReference(ref: Machine, starter: Machine): Machine
     const block = inside.find(n => n.id === result.from.node);
     if (block?.kind !== 'const' || block.blueprint || m.wires.some(w => w.from.node === block.id && w !== result)) continue;
     const binds = m.wires.filter(w => w.from.node === zone.id && w.from.port.kind !== 'out');
-    if (binds.length !== 1) continue;
-    const [bind] = binds;
-    if (bind.to.node !== block.id || bind.to.port.kind !== 'arg') continue;
-    block.blueprint = { abstract: [{ socket: bind.to.port, name: dock.name }] };
+    if (binds.length !== zone.ports.length) continue;
+    const abstract = zone.ports.flatMap(dock => {
+      const uses = binds.filter(w => w.from.port.kind === 'port' && w.from.port.port === dock.id);
+      if (uses.length !== 1 || uses[0].to.node !== block.id || uses[0].to.port.kind !== 'arg') return [];
+      return [{ socket: uses[0].to.port, name: dock.name }];
+    });
+    // A block abstracts in socket order, not in the order its inputs were capped.
+    if (abstract.length !== binds.length || abstract.some((a, i) => i > 0 && a.socket.index <= abstract[i - 1].socket.index)) continue;
+    block.blueprint = { abstract };
     for (const n of inside) if ('zone' in n) n.zone = zone.zone;
     m.nodes = m.nodes.filter(n => n !== zone);
-    m.wires = m.wires.filter(w => w !== result && w !== bind).map(w =>
+    m.wires = m.wires.filter(w => w !== result && !binds.includes(w)).map(w =>
       w.from.node === zone.id ? { ...w, from: { node: block.id, port: { kind: 'out' } } } : w);
   }
   return m;

@@ -478,12 +478,17 @@ export class Game {
     return { lower: 0, upper };
   }
 
+  // Present the reference with block blueprints when a job offers no new λ zones.
+  referenceBoard(starter: Machine, locked = false): Machine {
+    const { allows } = this.job;
+    const ref = this.shift.machine(this.i, { solution: true, locked });
+    return allows.blueprint && !allows.lambda ? blockBlueprintReference(ref, starter) : ref;
+  }
+
   // The solution Hint follows from the starting board `starter`, and the wires
   // of it that the shift does not show, which the checker is left to fill.
   hintGuide(starter: Machine): { ref: Machine; unseen: Set<string> } {
-    const { allows } = this.job;
-    let ref = this.shift.machine(this.i, { solution: true, locked: true });
-    if (allows.blueprint && !allows.lambda) ref = blockBlueprintReference(ref, starter);
+    const ref = this.referenceBoard(starter, true);
     if (!this.flat) return { ref, unseen: new Set() };
     const layers = assignLayers(ref, this.checkMachine(ref).machines.at(-1)!.analysis);
     return { ref, unseen: new Set(ref.wires.filter(w => portLayer(layers, w.to.node, w.to.port) > 0).map(w => w.id)) };
