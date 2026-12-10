@@ -42,6 +42,16 @@ const quoted = new Set(boardWords.values());
 /** Text without the machine names it quotes. @param {string | undefined} text */
 const unquoted = (text) => text?.replace(/“([^”]*)”/g, (all, name) => quoted.has(name) ? '' : all);
 
+// Level text states how the game works and leaves the order of moves to the
+// player, so a sentence may not tell the player to operate a control or chain
+// orders, as in “Select X and choose Y” or “Place X and pipe Y”.
+const verbs = 'select|choose|click|press|drag|tap|place|pipe|connect|use|feed|give|put|make|fill|paint|stack|turn|add|send|take|try|pick|open|apply|find|combine|split|prove|build|remove|delete|drop|move|wire';
+const control = /^(?:select|choose|click|press|drag|tap)\b/i;
+const imperative = new RegExp(String.raw`^(?:${verbs})\b`, 'i');
+const chained = new RegExp(String.raw`(?:[,;:]|\band\b|\bthen\b)\s+(?:then\s+)?(?:${verbs})\b`, 'i');
+/** The sentences of `text` that give orders. @param {string} text */
+const orders = (text) => text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.replace(/^[\s"`(]+/, '')).filter((s) => control.test(s) || (imperative.test(s) && chained.test(s)));
+
 /** @param {string} text */
 const squash = (text) => text.replace(/\s+/g, ' ').trim();
 // Whole names only, so that the solution `h` is not found inside “the”.
@@ -84,6 +94,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
       const sentences = text.match(/[.!?](\s|$)/g)?.length ?? 0;
       if (sentences < 1 || sentences > most) found.push({ job: job.id, field, code: 'sentence-count', message: `has ${sentences} sentences, not 1 to ${most}` });
       plain({ job: job.id, field }, text);
+      if (names) for (const sentence of orders(text)) found.push({ job: job.id, field, code: 'order', term: sentence, message: `gives orders; state what the game does instead: “${sentence}”` });
     }
     // Text names an input only where the board shows the name.
     if (names) {
@@ -102,6 +113,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
     named({ scene: scene.id, field: 'title' }, scene.title);
     [...scene.beats, ...scene.short ?? []].forEach((beat, i) => {
       plain({ scene: scene.id, beat: i, field: 'text' }, beat.text);
+      if (names) for (const sentence of orders(beat.text)) found.push({ scene: scene.id, beat: i, field: 'text', code: 'order', term: sentence, message: `gives orders; state what the game does instead: “${sentence}”` });
       if (beat.bubble) plain({ scene: scene.id, beat: i, field: 'bubble' }, beat.bubble.text);
     });
   }

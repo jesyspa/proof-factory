@@ -118,7 +118,7 @@
       "title": "No shape",
       "kind": "def",
       "statement": ": Unit ⊕ Shape",
-      "intro": "Make a `Unit ⊕ Shape` that says there is no shape: put the value of `Unit`, from the “unit” block, on the left.",
+      "intro": "A `Unit ⊕ Shape` says there is no shape when it holds the value of `Unit`, from the “unit” block, on the left.",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit", "Shape.triangle", "Shape.square", "Shape.arrow"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Unit.unit"],
       "solution": "Sum.inl Unit.unit"
@@ -128,7 +128,7 @@
       "title": "Regroup",
       "kind": "def",
       "statement": "(x : Shape ⊕ (Color ⊕ Nat)) : (Shape ⊕ Color) ⊕ Nat",
-      "intro": "The right side holds a sum of its own: a color or a number. Place a Match inside the “right” case to take it apart, and send shapes and colors out on the left, numbers on the right.",
+      "intro": "The right side holds a sum of its own: a color or a number. A Match inside the “right” case takes it apart. Shapes and colors go out on the left, and numbers on the right.",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match x with\n  | Sum.inl s => Sum.inl (Sum.inl s)\n  | Sum.inr y => _",
       "solution": "match x with\n  | Sum.inl s => Sum.inl (Sum.inl s)\n  | Sum.inr y =>\n    match y with\n    | Sum.inl c => Sum.inl (Sum.inr c)\n    | Sum.inr n => Sum.inr n",

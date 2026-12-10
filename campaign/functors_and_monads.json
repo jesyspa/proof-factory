@@ -190,8 +190,7 @@
           "board": {
             "statement": ": List Nat",
             "term": "let copies := fun x => List.cons x (List.cons x List.nil); copies 7",
-            "values": {},
-            "play": "run"
+            "values": {}
           }
         },
         {

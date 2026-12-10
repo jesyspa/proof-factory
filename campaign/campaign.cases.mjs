@@ -230,6 +230,41 @@ test('player text follows the writing rules', () => {
   assert.deepEqual(found, []);
 });
 
+// The animation shows values moving along pipes. A blueprint takes no values,
+// since it is put on a pipe rather than used, so a scene never animates a
+// board that holds one.
+test('no scene animates a board that holds a blueprint', () => {
+  /** @param {any} t @returns {boolean} */
+  const holdsBlueprint = (t) => {
+    if (!t || typeof t !== 'object') return false;
+    if (t.tag === 'fun') return true;
+    if (t.tag === 'app' && t.fn.tag === 'fun') {
+      const args = t.args.filter((a) => !a.named);
+      return args.length < t.fn.binders.length || holdsBlueprint(t.fn.body) || args.some((a) => holdsBlueprint(a.value));
+    }
+    return Object.values(t).some((v) => Array.isArray(v) ? v.some(holdsBlueprint) : holdsBlueprint(v));
+  };
+  const animated = chapters.flatMap((chapter) => (chapter.scenes ?? []).flatMap((scene) => allBeats(scene).flatMap(({ id, board }) =>
+    board?.play === 'run' || board?.play === 'deliver' ? [{ at: `${chapter.id}/${scene.id}/${id}`, term: typeof board.term === 'string' ? board.term : board.term.detached }] : [])));
+  assert.ok(animated.length > 0);
+  assert.deepEqual(animated.filter(({ term }) => holdsBlueprint(parseSolution(term))).map(({ at }) => at), []);
+  assert.equal(holdsBlueprint(parseSolution('let f := fun x => Shape.turn x; f s')), true);
+  assert.equal(holdsBlueprint(parseSolution('(fun x => Shape.turn x) s')), false);
+});
+
+test('level text states what the game does instead of ordering moves', () => {
+  const chapter = load('fixtures/boards.json');
+  const said = (text) => {
+    chapter.levels[0].intro = text;
+    return writingProblems(chapter, { names: true }).filter(({ code }) => code === 'order').length;
+  };
+  assert.equal(said('Select “paint” and choose Make blueprint.'), 1);
+  assert.equal(said('Place a Match and pipe the pair to it.'), 1);
+  assert.equal(said('Use the function on the shape, then use it on the result.'), 1);
+  assert.equal(said('Make blueprint turns a block into a function. “paint” fills a shape, and a Build uses a function.'), 0);
+  assert.equal(said('Make a list of the values, then the branch’s own value.'), 0);
+});
+
 test('the main campaign’s text avoids the words the game replaced', () => {
   const chapter = load('fixtures/boards.json');
   const said = (text) => {

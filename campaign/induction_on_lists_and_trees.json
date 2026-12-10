@@ -103,7 +103,7 @@
       "title": "Join empty",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Self proves the proposition about `t`, and “congrArg” needs a function on {canvasLevel:1} that puts `h` in front of both sides. Pick a “cons” block, click it onto that empty input to pipe it there on the input’s layer, and pipe `h` to its first input. Make blueprint turns it into a function of its empty input, while `h` stays piped in.",
+      "intro": "Self proves the proposition about `t`, and “congrArg” needs a function on {canvasLevel:1} that puts `h` in front of both sides. A “cons” block clicked onto that empty input is piped there on the input’s layer, and `h` can be piped to its first input. Make blueprint turns it into a function of its empty input, while `h` stays piped in.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (append_nil α t)",
       "noInfer": ["congrArg 4", "List.cons 1"],

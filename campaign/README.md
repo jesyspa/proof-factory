@@ -30,7 +30,8 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - A zone or blueprint appears where the player can see what it does for them.
 - Example values make the lesson visible: they differ where the difference matters, and they vary from level to level.
 - Levels, examples and claims are set in the game's world of shapes, colors and parts wherever a concrete reading exists, so that the player can read a claim as a statement about something; bare letters such as p and q come once the idea has a concrete case.
-- A level points out each new control when it first appears, and a hint shows while it is still new to the player.
+- A level points out each new control or panel at the start of its text when it first appears, and a hint shows while it is still new to the player.
+- The first level or scene that shows a type says what it is: a `Nat` is 0, 1, 2 and so on, never below zero, and `Shape → Image` is the type of a function that takes a `Shape` and gives an `Image`.
 
 ### Scenes
 
@@ -39,6 +40,8 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - The game states each rule of the board as a rule where the player first meets it, such as that a value can feed any number of inputs and a pipe carries one value at a time.
 - Consecutive slides keep the board's scale and position, so only what changes moves, and each step shows its result.
 - A scene points at what its caption talks about with the spotlight and with bubbles, and draws no frame around a port or block.
+- The beat that shows the solution keeps in view the inside of what it explains, rather than folding a zone into a closed box.
+- A scene animates only boards without a blueprint: a blueprint is put on a pipe rather than used, so it takes no values. A test checks this.
 
 ### The board
 
@@ -52,13 +55,15 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 ### Words and text
 
-- Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and pipes; the "board" is where a level's blocks go. A "pipe" carries a value, and a "port" is where a pipe meets a block.
+- Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and pipes; the "board" is where a level's blocks go. A "pipe" carries a value, and a "port" is where a pipe meets a block. A port is labeled with a type and a pipe carries a value of that type, and text keeps the two apart.
+- Making a zone, or a single block, a blueprint puts the whole of it on a pipe, and what the pipe carries is called a function. Text says the pipe carries the zone or the function, not "the work".
 - The campaign is made of topics, and a topic of levels.
 - A level title is a short name, usually one to three words, for what the player builds, such as “Identity”, “Regroup”, “Red?” or “Not both”. The goal line says what to do, so the title need not. A title uses only words the player has met by then.
 - Level text says what the player can do and what to achieve, and every sentence helps the player.
 - Text reads as written by a person for a person: plain, specific and connected, with every phrase meaning something in plain English.
 - Text names things concretely: "red, green, or blue" rather than "one of three colors".
-- Text refers to inputs by their names, and to controls by their labels, styled as controls.
+- Text refers to inputs by their names, and to a control by its label where it says what the control does.
+- Level text makes statements about the game and leaves the order of moves to the player. It never chains orders, as in “Select X and choose Y”, or tells the player to operate a control; a lint checks both.
 - The game uses US English, as Lean and Mathlib do: in player text, level and scene ids, identifiers, comments and docs.
 
 ### Levels
@@ -73,7 +78,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - The campaign is a graph of topics. Each topic declares the topics it needs, and the player chooses among the open ones.
 - Each level in a topic asks for something the earlier levels did not; a level that repeats an earlier move at other types is cut.
 - A topic ends with a level or two that combine its new idea with itself or with earlier topics, such as a Match inside a Match case or a pair inside a sum.
-- Functions teaches that ports give values of various types, that a block has fixed types and transforms the values fed into it, and that a zone organizes part of a board or becomes a blueprint to use as a block elsewhere. Its examples use values of several types.
+- Functions teaches that ports give values of various types, that a block has fixed types and transforms the values fed into it, and that a zone organizes part of a board or becomes a blueprint to use as a block elsewhere. Its examples use values of several types. It teaches blueprints of zones first, then Builds that take all of a function's inputs or only the first ones, and only after those a single block made a blueprint.
 - Polymorphism is motivated by reusing the same functions in different contexts.
 
 ## Shift dependencies
@@ -173,7 +178,7 @@ A `board` has:
 | `play` | Optional animation. `deliver` and `run` send values along the pipes to the output, one step after another. `seal` folds each λ zone on layer 0 into a closed block where its output leaves. |
 | `values` | Optional. An expression for each input of `statement`, by name, such as `{ "n": "3" }`, or `{}` for a statement without inputs. The board writes on each pipe, and on each unpiped input of a `match` arm, the value it then carries, and `deliver` and `run` bring the values along. Types, proofs, functions and pipes still waiting on something show none. |
 
-The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant. `fixtures/scenes.json` is a test-only shift with scenes.
+The tests elaborate every scene board and reject type errors. Unless `play` is `seal`, which closes the zone, a term may not contain any part of the solution of the job it precedes that is larger than a single input or constant, unless the job's `start` shows that part too. `fixtures/scenes.json` is a test-only shift with scenes.
 
 ## Authoring comments
 
