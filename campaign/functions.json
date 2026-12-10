@@ -464,25 +464,20 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Build on a blueprint that holds another, given only a color, sends out the inner blueprint: a function of type `Shape → Image`. A second Build uses that function on the shape.",
+          "text": "These two blueprints do the same work: each turns a shape and paints it in a color. The one on the left holds another blueprint, and the one on the right has two inputs.",
           "board": {
             "statement": "(c : Color) (s : Shape) : Image",
-            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); let h := f c; h s",
+            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); let g := fun c s => Image.paint c (Shape.turn s); let h := f c; Image.stack (h s) (g c s)",
             "values": { "c": "Color.red", "s": "Shape.arrow" }
           }
         },
         {
           "id": "b2",
-          "text": "One Build can also take both inputs. Given the color and the shape, it sends out the image straight away.",
-          "board": {
-            "statement": "(c : Color) (s : Shape) : Image",
-            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); f c s",
-            "values": { "c": "Color.red", "s": "Shape.arrow" }
-          }
+          "text": "On the left, a Build given only the color sends out the inner blueprint, a `Shape → Image` function, and a second Build uses it on the shape. On the right, one Build takes the color and the shape at once."
         },
         {
           "id": "b3",
-          "text": "The blueprint on the right has two inputs: it takes a color and a shape and sends out an image. The one on the left takes a color and sends out a `Shape → Image` function.",
+          "text": "A Build on the left blueprint can also take both inputs at once. Given the color and the shape, it sends out the image straight away.",
           "board": {
             "statement": "(c : Color) (s : Shape) : Image",
             "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); let g := fun c s => Image.paint c (Shape.turn s); Image.stack (f c s) (g c s)",
@@ -491,7 +486,7 @@
         },
         {
           "id": "b4",
-          "text": "Given the same color and shape, the two make the same image, so both are functions of type `Color → Shape → Image`. A Build on either one can take both inputs, or only the color."
+          "text": "So each blueprint takes two things, a color and a shape, and produces one image: both are functions of type `Color → Shape → Image`. A Build on either one can take both inputs, or only the color."
         }
       ]
     }
