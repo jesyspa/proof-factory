@@ -29,7 +29,7 @@ export const K = {
   STEP_ROOM: 4, // between a step's walls and its tags
   PLUG_R: 4, // a plug's dot
   DOT_OUT: 3, // how far a tag's dot stands out from the edge
-  FN_STUB: 8, // how far a Build's function plug stands off its left wall
+  FN_TAG: 22, // width of the sloped function port at a blueprint or Build
   FN_APPROACH: 24, // straight run into a Build's function plug
   TITLE: 26, // a zone's title band
   TITLE_INSET: 9,
@@ -171,31 +171,36 @@ const headroom = (part: PartInfo) => {
   return sockets.length ? K.PILL + rise(part, sockets[0]) * K.STEP : 0;
 };
 
-// A Build's function plug, relative to its box: off its left wall, until the
-// scene turns it toward a wire from the right.
+export function functionPort(wall: number, h: number, side: 'left' | 'right'): Rect {
+  return { x: wall - (side === 'left' ? K.FN_TAG : 0), y: (h - K.PILL) / 2, w: K.FN_TAG, h: K.PILL };
+}
+
+export function functionAnchor(pill: Rect, side: 'left' | 'right'): Pt {
+  return { x: side === 'left' ? pill.x + K.SLANT / 2 : pill.x + pill.w - K.SLANT / 2, y: pill.y + pill.h / 2 };
+}
+
 export function fnPlug(part: PartInfo, h: number): Pt | undefined {
-  return part.sockets.some(s => s.socket?.kind === 'fn') ? { x: -K.FN_STUB, y: h / 2 } : undefined;
+  return part.sockets.some(s => s.socket?.kind === 'fn') ? functionAnchor(functionPort(0, h, 'left'), 'left') : undefined;
 }
 
 // The tag of what a part gives, relative to its box: under a block, Match,
 // λ or Π, or beside a blueprint's sheet. It shows its type, except a
 // λ's, which its result inside shows, and a blueprint's, whose function type
-// the selection panel shows: a blueprint's is a bare plug. A type block's tag names what it makes only as
+// the selection panel shows. A type block's tag names what it makes only as
 // drawn (`named`): wires and layout keep to the width without the name, so
 // that naming it moves nothing.
 export function outletPill(part: PartInfo, w: number, h: number, named = false): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
   const given = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!given) return undefined;
   const out = named ? given : { ...given, makes: undefined };
-  const text = part.blueprint ? '' : tagText(out);
+  if (part.blueprint) return { text: '', boxed: false, side: 'right', rect: functionPort(w + K.SHEET, h, 'right') };
+  const text = tagText(out);
   const boxed = isBoxed(out, !!out.typeSlot);
   let pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
   // A long type or a name stays about as wide as its block, clear of the
   // neighbors' tags.
   if (part.shape !== 'zone') pw = grownW(plugTagW({ ...out, makes: undefined }, text, true, !!out.typeSlot),
     plugTagW(out, text, false, !!out.typeSlot), w - Math.max(endW(boxed), K.SLANT) + endW(boxed) + K.SLANT);
-  // Without a type box the outline starts past the stem; put that against the sheet.
-  if (part.blueprint) return { text, boxed, side: 'right', rect: { x: w + K.SHEET - (boxed ? 0 : K.STEM), y: h / 2 - K.PILL / 2, w: pw, h: K.PILL } };
   const center = w / 2 - (pw - K.SLANT + endW(boxed)) / 2;
   return { text, boxed, side: 'bottom', rect: { x: center, y: h, w: pw, h: K.PILL } };
 }
@@ -1141,7 +1146,7 @@ export function extent(ctx: Ctx, id: NodeId, b: Rect = held(ctx, id)): Rect {
   const w = b.w / u, h = b.h / u;
   const sheet = sheetOf(part, w, h);
   const fn = fnPlug(part, h);
-  const pills = [outletPill(part, w, h)?.rect, fn && { x: fn.x - K.PLUG_R, y: fn.y - K.PLUG_R, w: 2 * K.PLUG_R, h: 2 * K.PLUG_R }].filter((r): r is Rect => !!r);
+  const pills = [outletPill(part, w, h)?.rect, fn && functionPort(0, h, 'left')].filter((r): r is Rect => !!r);
   const y0 = sheet ? sheet.y : -headroom(part);
   const y1 = Math.max(sheet ? sheet.y + sheet.h : h, ...pills.map(r => r.y + r.h));
   const x0 = Math.min(sheet?.x ?? 0, ...pills.map(r => r.x)), x1 = Math.max(sheet ? sheet.x + sheet.w : w, ...pills.map(r => r.x + r.w));
@@ -1155,8 +1160,9 @@ function placementShapes(ctx: Ctx, id: NodeId, b: Rect): Rect[] {
   const sheet = sheetOf(part, b.w, b.h);
   const shapes = [sheet ? { x: box.x + sheet.x * f, y: box.y + sheet.y * f, ...scaled(sheet, f) } : box];
   if (!sheet && tags) shapes.push({ x: box.x, y: box.y - tags, w: box.w, h: tags });
+  const fn = fnPlug(part, b.h) && functionPort(0, b.h, 'left');
   const out = outletPill(part, b.w, b.h)?.rect;
-  if (out) shapes.push({ x: box.x + out.x * f, y: box.y + out.y * f, ...scaled(out, f) });
+  for (const tag of [fn, out]) if (tag) shapes.push({ x: box.x + tag.x * f, y: box.y + tag.y * f, ...scaled(tag, f) });
   return shapes;
 }
 

@@ -123,9 +123,8 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     const n = selectedNode();
     if (!n || isLocked(n)) return;
     if (n.kind === 'const') { const c = game.numberSteps(n.id); return c && { number: true, ...c }; }
-    if (n.kind !== 'build' || !game.job.allows.build) return;
-    const less = !!game.buildStep(n.id, -1), more = !!game.buildStep(n.id, 1);
-    return more || (game.analysis.applications.get(n.id)?.count ?? 0) > 1 ? { number: false, less, more } : undefined;
+    const c = game.buildSteps(n.id);
+    return c && { number: false, ...c };
   }
   const stepLabels = (number: boolean) => number ? ['Decrease number', 'Increase number'] : ['Use one fewer input', 'Use one more input'];
   function step(delta: -1 | 1) {

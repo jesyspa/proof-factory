@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { samePort } from '../graph.ts';
+import { rootOf, samePort } from '../graph.ts';
 import { inside } from './canvas/geometry.ts';
-import { aimed } from './canvas/render.ts';
+import { aimed, renderScene } from './canvas/render.ts';
 import { PALETTES } from './canvas/theme.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
 import { NO_ROOM, placementAim, placementAreas, placementOutcome } from './interact/placement.ts';
@@ -53,6 +53,44 @@ test('a job block takes its statement\'s inputs and hands on a function its job 
   const block = game.machine.nodes.find((n) => n.kind === 'const' && n.name === template.name);
   assert.ok(block?.kind === 'const');
   assert.equal(block.applyCount, 1);
+});
+
+test('Build lets arguments go in before the function and only removes an unused last input', () => {
+  const chapter = readChapter('fixtures/boards.json');
+  const shift = new Shift({ ...chapter, levels: [...chapter.levels, {
+    id: 'apply_painter', title: 'Apply a painter', kind: 'def', statement: '(f : Color → Shape → Image) (c : Color) (s : Shape) : Image',
+    allows: { constants: [], match: false, self: false, blueprint: false, build: true, lambda: false },
+    solution: 'f c s',
+  }] });
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('apply_painter')!, true);
+  const board = rootOf(game.machine)!;
+  game.place({ kind: 'build' }, board.id);
+  const build = game.scene.nodes.find(n => n.kind === 'build')!.id;
+  const plug = (index: number) => game.scene.byId.get(build)!.plugs.find(q => q.socket?.kind === 'arg' && q.socket.index === index);
+  const end = (i: number) => ({ node: board.id, port: { kind: 'port', port: board.ports[i].id } } as const);
+  const arg = (index: number) => ({ node: build, port: { kind: 'arg', index } } as const);
+  const buttons = () => [...renderScene(game.scene, 1, { P: PALETTES.light, selected: null, buildSteps: id => game.buildSteps(id) })
+    .matchAll(/data-stepbuild="[^"]*" data-delta="(-?1)"/g)].map(m => Number(m[1]));
+  assert.ok(plug(0)?.wireable && plug(0)?.pill);
+  assert.equal(plug(1), undefined);
+  assert.ok(game.wireFits(end(1), arg(0)));
+  assert.equal(game.wire(end(1), arg(0)), undefined);
+  assert.ok(plug(0)?.wired);
+  assert.equal(game.wire(end(0), { node: build, port: { kind: 'fn' } }), undefined);
+  assert.ok(plug(1)?.pill);
+  assert.deepEqual(buttons(), [-1, 1]);
+  assert.equal(game.wire(end(2), arg(1)), undefined);
+  assert.deepEqual(buttons(), [1]);
+  assert.ok(game.stepBuild(build, -1));
+  const wireTo = (kind: string, index?: number) => game.machine.wires.find(w => w.to.node === build && w.to.port.kind === kind && (index === undefined || samePort(w.to.port, arg(index).port)))!.id;
+  game.remove({ kind: 'wire', id: wireTo('arg', 1) });
+  assert.equal(game.stepBuild(build, -1), undefined);
+  assert.deepEqual(buttons(), [1]);
+  assert.equal(game.stepBuild(build, 1), undefined);
+  game.remove({ kind: 'wire', id: wireTo('fn') });
+  assert.ok(plug(1)?.wireable && plug(1)?.pill);
+  assert.equal(plug(2), undefined);
 });
 
 test('a block dropped anywhere on the floor of a new function zone is taken', () => {

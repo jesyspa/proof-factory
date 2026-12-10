@@ -49,6 +49,10 @@ export interface SelfNode extends Blueprintable { kind: 'self' }
 // applyCount: how many arguments it applies; all of the function's when absent.
 export interface BuildNode extends Blueprintable { kind: 'build'; applyCount?: number }
 
+// A saved count is not bounded by the function's arity while the function is
+// absent. Limit how many provisional tags it can allocate.
+export const provisionalArgs = (n: BuildNode) => Math.min(256, Math.max(1, n.applyCount ?? 1));
+
 export type Zone = MachineZone | LambdaZone | PiZone | ArmZone;
 export type Node = Zone | MatchNode | ConstNode | SortNode | ArrowNode | SelfNode | BuildNode;
 

@@ -47,6 +47,7 @@ export interface DrawOpts {
   core?: Core;
   highlightInput?: boolean;
   canAddPort?: (id: string) => boolean;
+  buildSteps?: (id: string) => { count: number; less: boolean; more: boolean } | undefined;
   canStepNumber?: (id: string) => { less: boolean; more: boolean } | undefined; // the −/+ on a Number block
   addPortRefusal?: (id: string) => string | undefined; // why the control is disabled
   canResize?: (id: string) => boolean;
@@ -307,7 +308,7 @@ function pathData(path: readonly Pt[], over: Hop[][] = []): string {
   }).join('');
 }
 
-function drawWire(w: WireView, scene: Scene, o: DrawOpts, over?: Hop[][]): string {
+function drawWire(w: WireView, scene: Scene, o: DrawOpts, over?: Hop[][], tube?: string): string {
   const { P } = o;
   const sel = o.selected?.kind === 'wire' && o.selected.id === w.wire.id;
   const color = w.info.error ? P.bad : wireColor(P, w);
@@ -324,12 +325,15 @@ function drawWire(w: WireView, scene: Scene, o: DrawOpts, over?: Hop[][]): strin
   const outer = w.info.tool ? width + 3 * unit : width;
   let s = '';
   if (sel && !shade) s += `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="${outer + 5}" stroke-linejoin="round" opacity=".7"/>`;
-  s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${outer}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-  if (w.info.tool) s += `<path d="${d}" fill="none" stroke="${P.page}" stroke-width="${n(outer - 3 * unit)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const paint = tube ?? d;
+  if (paint) {
+    s += `<path d="${paint}" fill="none" stroke="${color}" stroke-width="${outer}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+    if (w.info.tool) s += `<path d="${paint}" fill="none" stroke="${P.page}" stroke-width="${n(outer - 3 * unit)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
   // Dots drift from outlet to socket. Large boards skip them to keep animation cheap.
-  if (!shade && !w.info.error && full.wires.length <= FLOW_LIMIT) {
+  if (paint && !shade && !w.info.error && full.wires.length <= FLOW_LIMIT) {
     const gap = n(16 * unit);
-    s += `<path class="flow" d="${d}" fill="none" stroke="${w.info.tool ? color : P.page}" stroke-opacity=".75" stroke-width="${n(width * .5)}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}px" pointer-events="none"/>`;
+    s += `<path class="flow" d="${paint}" fill="none" stroke="${w.info.tool ? color : P.page}" stroke-opacity=".75" stroke-width="${n(width * .5)}" stroke-linecap="round" stroke-dasharray="0.1 ${gap}" style="--gap:${gap}px" pointer-events="none"/>`;
   }
   if (!shade) s += `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" stroke-linejoin="round"/>`;
   return obscured(`<g data-wire="${esc(w.wire.id)}" class="wire ${w.info.carries}${w.wire.locked && w.info.layer > 0 ? ' context' : ''}">${tip ? `<title>${esc(tip)}</title>` : ''}${s}</g>`, shade);
@@ -471,9 +475,13 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
   if (q.badge) s += drawBadge(q, o, v.result?.level);
   // Far out, a part inside the board says only what it gives.
-  else if (q.pill) s += drawPill(q, o, kind, typed, v.kind !== 'machine' && q.outlet?.kind !== 'out');
-  // The stub joining a Build's function plug to its wall.
-  if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${q.side === 'right' ? -K.FN_STUB : K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
+  else if (q.pill && (q.side === 'left' || q.side === 'right')) {
+    const { x, y, w, h } = q.pill;
+    const top = q.side === 'left' ? x + K.SLANT : x + w;
+    const bottom = q.side === 'left' ? x : x + w - K.SLANT;
+    const wall = q.side === 'left' ? x + w : x;
+    s += `<path data-plug-hit="" d="M${n(wall)} ${n(y)}H${n(top)}L${n(bottom)} ${n(y + h)}H${n(wall)}Z" fill="${P.pillFill}" stroke="${outlineOf(q, P) ?? P.belt}" stroke-width="1.7"/>`;
+  } else if (q.pill) s += drawPill(q, o, kind, typed, v.kind !== 'machine' && q.outlet?.kind !== 'out');
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   // The badge shows a dot only while a wire ends there or one is missing.
   const dot = dotCenter(q);
@@ -514,8 +522,7 @@ function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
   const lines = ['? : type set by', 'what you pipe'], w = Math.max(...lines.map(t => textW(t, K.NAME_FONT))) + 16, h = 38;
   // A zone, Match or arm is open floor inside its walls.
   const walls = ({ x, y, w, h }: Rect): Rect[] => [{ x, y, w, h: 4 }, { x, y: y + h - 4, w, h: 4 }, { x, y, w: 4, h }, { x: x + w - 4, y, w: 4, h }];
-  const note = toolNoteSpot(scene);
-  const taken: Rect[] = [...others, ...note ? [note] : [], ...full.nodes.flatMap(v => [...v.shape === 'block' ? [v] : walls(v), ...v.sheet ? frameOf(v, v.sheet) : [], ...v.plugs.flatMap(q => q.pill ?? [])]),
+  const taken: Rect[] = [...others, ...full.nodes.flatMap(v => [...v.shape === 'block' ? [v] : walls(v), ...v.sheet ? frameOf(v, v.sheet) : [], ...v.plugs.flatMap(q => q.pill ?? [])]),
     ...full.wires.flatMap(({ path }) => path.slice(1).map((b, i) => ({ x: Math.min(path[i].x, b.x) - 3, y: Math.min(path[i].y, b.y) - 3, w: Math.abs(b.x - path[i].x) + 6, h: Math.abs(b.y - path[i].y) + 6 })))];
   const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x))
     * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -528,25 +535,6 @@ function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {
   }).map(p => ({ ...p, w, h })).reduce((a, b) => (covered(b) < covered(a) ? b : a));
   return `<g class="unknown-label" pointer-events="none">` + rect(box, `rx="5" fill="${P.pillFill}" stroke="${P.muted}"`) +
     lines.map((t, i) => label(t, box.x + w / 2, box.y + 11 + 16 * i, w - 8, { size: K.NAME_FONT, fill: P.text, font: SANS, anchor: 'middle' })).join('') + '</g>';
-}
-
-// A Build's inputs come from its function, so the newest one without a function says so
-// where they will stand.
-const FUNCTION_NOTE = 'inputs come with the function';
-function toolNoteSpot(scene: Scene): Rect | undefined {
-  const v = (scene.full ?? scene).nodes.findLast(v => v.kind === 'build' && !shadeOf(scene.range, v.layer) &&
-    !v.plugs.some(q => q.socket?.kind === 'arg') && v.plugs.some(q => q.socket?.kind === 'fn' && !q.wired));
-  if (!v) return;
-  const w = textW(FUNCTION_NOTE) + 12;
-  return { x: v.x + v.w / 2 - w / 2, y: v.y - 22, w, h: 18 };
-}
-
-function toolNote(scene: Scene, P: Palette) {
-  const box = toolNoteSpot(scene);
-  if (!box) return '';
-  const { w } = box;
-  return `<g class="tool-note" pointer-events="none">` + rect(box, `rx="3" fill="none" stroke="${P.muted}" stroke-dasharray="4 3"`) +
-    label(FUNCTION_NOTE, box.x + w / 2, box.y + box.h / 2, w - 6, { size: K.TAG_FONT, fill: P.muted, font: SANS, anchor: 'middle' }) + '</g>';
 }
 
 const OPEN_NOTE = 'Orange: needs a pipe';
@@ -626,6 +614,22 @@ function stepButtons(v: Part, o: DrawOpts, can: { less: boolean; more: boolean }
     `<g data-stepnumber="${esc(v.id)}" data-delta="${delta}" class="add-port"${on ? '' : ' aria-disabled="true" opacity="0.45"'}><title>${name}</title>${rect({ x: x + dx, y, w, h: w }, `fill="${o.P.plugFill}" stroke="${o.P.edge}" stroke-width="1.5" rx="4"`)}` +
     label(text, x + dx + w / 2, y + w / 2, w, { fill: o.P.text, size: 14, anchor: 'middle' }) + '</g>';
   return one(-1, 0, '−', can.less, 'Decrease number') + one(1, w + gap, '+', can.more, 'Increase number');
+}
+
+function buildButtons(v: Part, o: DrawOpts, scene: Scene) {
+  const can = o.buildSteps?.(v.id);
+  if (!can) return '';
+  const last = v.plugs.find(q => q.socket?.kind === 'arg' && q.socket.index === can.count - 1);
+  if (!last?.pill || shadeOf(scene.range, last.layer)) return '';
+  const { x, y, w, h } = last.pill, end = x + w;
+  const next = Math.max(...v.plugs.flatMap(q => q.socket?.kind === 'arg' && q.pill ? [q.pill.x + q.pill.w] : []));
+  const at = (delta: -1 | 1, cx: number, cy: number, glyph: string, enabled: boolean) =>
+    `<g data-stepbuild="${esc(v.id)}" data-delta="${delta}" class="add-port"${enabled ? '' : ' aria-disabled="true" opacity="0.45" pointer-events="none"'}>` +
+    `<title>${delta < 0 ? 'Remove last input' : 'Add input'}</title>` +
+    rect({ x: cx - 11, y: cy - 11, w: 22, h: 22 }, 'fill="transparent"') +
+    rect({ x: cx - 7, y: cy - 7, w: 14, h: 14 }, `rx="${delta < 0 ? 7 : 4}" fill="${o.P.plugFill}" stroke="${o.P.edge}" stroke-width="1.5"`) +
+    label(glyph, cx, cy, 14, { fill: o.P.text, size: 13, anchor: 'middle' }) + '</g>';
+  return (can.less ? at(-1, end - 2, y, '×', true) : '') + at(1, next + 19, y + h / 2, '+', can.more);
 }
 
 function armDivider(left: Part, right: Part, P: Palette) {
@@ -788,7 +792,7 @@ function outcomeTag(scene: Scene, { ok, lines }: Outcome, P: Palette) {
 
 // The scene in world coordinates. The scale picks the detail drawn; see `detailKey`.
 export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
-  let zones = '', blocks = '', wires = '', plugs = '', grips = '', over = '';
+  let zones = '', blocks = '', wires = '', plugs = '', grips = '', over = '', buttons = '';
   const insets = new Map<string, Inset>();
   const full = scene.full ?? scene, quiet = { ...o, selected: null, highlightInput: false };
   // Small parts are drawn at their own size and scaled down.
@@ -808,6 +812,7 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
       blocks += at(obscured(drawBlock(v, opts, !!inset, seen), partShade(scene, v)) + (inset ? drawInset(v, inset, o.P) : ''));
       const stepper = !shade && v.kind === 'const' ? o.canStepNumber?.(v.id) : undefined;
       if (stepper) plugs += at(stepButtons(v, o, stepper));
+      if (!shade && v.kind === 'build') buttons += at(buildButtons(v, o, scene));
     }
     else if (v.shape === 'match') {
       // The arms, in the coordinates the Match is drawn in.
@@ -847,14 +852,30 @@ export function renderScene(scene: Scene, scale: number, o: DrawOpts): string {
     for (const q of v.plugs) if (!q.pill) plugs += draw(q);
   }
   const crossings = hops(full.wires);
-  for (const w of full.wires) wires += drawWire(w, scene, o, crossings.get(w.wire.id));
+  // Paint a function's shared trunk and branches as one hollow tube. Painting
+  // each tube in full would put a branch's rim across the trunk's hollow center.
+  const groups = Map.groupBy(full.wires, w => {
+    const { from, to } = w.wire;
+    if (!w.info.tool || w.info.error) return w.wire;
+    const a = plugOf(full.byId.get(from.node), 'outlet', portKey(from.port))!;
+    const b = plugOf(full.byId.get(to.node), 'socket', portKey(to.port))!;
+    return JSON.stringify([from.node, a.key, w.info.carries, wireShade(scene, w), wireUnit(a, b)]);
+  });
+  for (const group of groups.values()) {
+    if (group.length > 1 && o.selected?.kind === 'wire') {
+      const id = o.selected.id;
+      group.sort((a, b) => Number(b.wire.id === id) - Number(a.wire.id === id));
+    }
+    const tube = group.length > 1 ? group.map(w => pathData(w.path, crossings.get(w.wire.id))).join('') : undefined;
+    for (const [i, w] of group.entries()) wires += drawWire(w, scene, o, crossings.get(w.wire.id), i ? '' : tube);
+  }
   const room = valueRoom(full);
   let values = o.values ? `<g class="zoom-detail" pointer-events="none">${portValueTags(scene, o.values, o.P, room)}</g>` : '';
   for (const w of full.wires) {
     const value = o.values?.get(w.wire.id);
     if (value !== undefined) values += `<g class="zoom-detail" pointer-events="none">${valueTag(w, scene, value, o.P, room)}</g>`;
   }
-  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${o.outcome ? outcomeTag(scene, o.outcome, o.P) : ''}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : toolNote(scene, o.P) + (o.unknownNote === false ? '' : unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []]))}`;
+  return `${full.nodes.some(v => v.sheet) ? grid(o.P) : ''}${zones}${wires}${blocks}${grips}${plugs}${over}${values}${buttons}${o.outcome ? outcomeTag(scene, o.outcome, o.P) : ''}${inTheWay(scene, o.P)}${o.labelOpen ? openLabel(scene, o.P) : ''}${o.nameNote ? nameLabel(scene, o.P) : ''}${o.labelOpen === undefined ? '' : (o.unknownNote === false ? '' : unknownLabel(scene, o.P, [...room.tags, ...o.labelOpen ? [openLabelSpot(scene)?.box ?? []].flat() : []]))}`;
 }
 
 // What `renderScene` and the board's labels draw differently across scales,

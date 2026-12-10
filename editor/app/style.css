@@ -530,7 +530,7 @@ ol.jobs .tick { color: var(--good); font-weight: 400; }
 }
 
 /* Board notes and menus wait until the level's opening card is gone. */
-body:has(#level-intro.shown) :is(#board :is(.open-label, .name-label, .tool-note, .unknown-label), #hover-actions, #formula-tooltip) { visibility: hidden; }
+body:has(#level-intro.shown) :is(#board :is(.open-label, .name-label, .unknown-label), #hover-actions, #formula-tooltip) { visibility: hidden; }
 
 /* The level's title and target, centerd over the board when it opens. */
 #level-intro { position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; pointer-events: none; opacity: 0; transition: opacity .4s; }

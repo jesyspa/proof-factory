@@ -111,7 +111,7 @@ function main() {
       if (grip) return grip.classList.add('hovered');
     }
   };
-  const OWNED = ['data-node', 'data-resize', 'data-addport', 'data-stepnumber', 'data-divider', 'data-socket', 'data-outlet'];
+  const OWNED = ['data-node', 'data-resize', 'data-addport', 'data-stepnumber', 'data-stepbuild', 'data-divider', 'data-socket', 'data-outlet'];
   const pointAt = (target: EventTarget | null) => {
     const el = (target as Element | null)?.closest(OWNED.map((a) => `[${a}]`).join());
     const id = el && OWNED.map((a) => el.getAttribute(a)).find((v) => v !== null)?.split('|')[0];
@@ -185,7 +185,7 @@ function main() {
         drawn = shown;
         board.scene(renderScene(game.scene, scale, {
           P, core, values, outcome, labelOpen, nameNote, unknownNote, selected: view.selected, highlightInput: firstUse.inputPending,
-          canAddPort: (id) => !busy && game.canAddPort(id), canStepNumber: (id) => busy ? undefined : game.numberSteps(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
+          canAddPort: (id) => !busy && game.canAddPort(id), canStepNumber: (id) => busy ? undefined : game.numberSteps(id), buildSteps: (id) => busy ? undefined : game.buildSteps(id), addPortRefusal: (id) => game.addPortRefusal(id), canResize: (id) => !busy && game.canResize(id), canDivide: !busy,
         }));
         if (sceneLayer.querySelector('.unknown-label')) game.markUnknownNote();
         markTargets();

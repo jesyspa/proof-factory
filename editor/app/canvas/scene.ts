@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped, hasLayers, stepWidths } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, functionAnchor, functionPort, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped, hasLayers, stepWidths } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { JOG, wireWidth, RIM, clearPath } from './routing.ts';
@@ -82,7 +82,7 @@ function topPlugs(ctx: Ctx, part: PartInfo, w: number, ports?: ReturnType<typeof
 function blockPlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const plugs = topPlugs(ctx, part, w);
   const fn = part.sockets.find(s => s.socket?.kind === 'fn'), at = fnPlug(part, h);
-  if (fn && at) plugs.push({ ...fn, at, side: 'left' });
+  if (fn && at) plugs.push({ ...fn, at, side: 'left', pill: functionPort(0, h, 'left') });
   const motive = part.shape === 'match' && part.sockets.find(s => s.socket?.kind === 'motive');
   if (motive) {
     const pill = badgeRect(part, w);
@@ -97,6 +97,7 @@ function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
   const out = part.outlets.find(o => o.outlet?.kind === 'out');
   const pill = outletPill(part, w, h, true);
   if (!out || !pill) return undefined;
+  if (pill.side === 'right') return { ...out, at: functionAnchor(pill.rect, 'right'), side: 'right', pill: pill.rect };
   return { ...out, at: tagAnchor(pill.rect, pill.side, pill.boxed), side: pill.side, pill: pill.rect, boxed: pill.boxed, text: pill.text,
     ...(out.makes ? { slim: outletPill(part, w, h)!.rect } : {}) };
 }

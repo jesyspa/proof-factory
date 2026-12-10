@@ -8,7 +8,7 @@ import { implicitInfo } from '../../../core/lean.ts';
 import type { Term, Var } from '../../../core/terms.ts';
 import { askedNow, boardDeclaration } from '../../elaborate.ts';
 import type { BoardAnalysis, ElabError } from '../../elaborate.ts';
-import { abstractedName, fixedSockets, isAbstracted, isZone, lambdaTitle, portKey, rootOf, samePort, typedPort } from '../../graph.ts';
+import { abstractedName, fixedSockets, isAbstracted, isZone, lambdaTitle, portKey, provisionalArgs, rootOf, samePort, typedPort } from '../../graph.ts';
 import type { Machine, Node, NodeId, Outlet, Socket } from '../../graph.ts';
 import { layerOf, portLayer } from '../layers.ts';
 import type { Layers } from '../layers.ts';
@@ -178,6 +178,9 @@ function blockSockets(machine: Machine, elab: BoardAnalysis, core: Core, n: Node
     const binder = applied && elab.metas.whnf(applied);
     if (binder?.tag === 'pi') applied = binder.body;
     add(socket, binder?.tag === 'pi' && mentioned(elab, n.id, socket) && !['_', 'unused'].includes(binder.v.hint) ? binder.v.hint : '');
+  }
+  if (n.kind === 'build' && !fn) {
+    for (let index = 0; index < provisionalArgs(n); index++) add({ kind: 'arg', index }, '');
   }
   for (const { socket } of elab.sockets.get(n.id) ?? []) {
     if (socket.kind === 'index') add(socket, `index ${socket.index + 1}`);

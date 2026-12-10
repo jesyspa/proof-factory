@@ -94,7 +94,7 @@ test('no blueprint output and no function input of a Build shows a type', () => 
       for (const part of parts.byId.values()) {
         if (part.blueprint) { blueprints++; assert.equal(outletPill(part, K.BW, K.BH)?.text, '', `${chapter.id}/${name}`); }
         const fn = part.sockets.find((q) => q.socket?.kind === 'fn');
-        // A function input is a bare plug on the block's wall, with no tag.
+        // The sloped function port stands off the side, outside the typed input row.
         if (fn) { builds++; assert.ok(!topSockets(part).includes(fn), `${chapter.id}/${name}`); }
       }
     };

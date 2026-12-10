@@ -76,7 +76,8 @@ Follow these when changing how the board looks or responds to the player.
 - On a flat board, a level's function zones and blueprints with something left to build open with the room that building takes, including a blueprint inside an empty one.
 - A clean, regular arrangement is worth a few extra pipe crossings.
 - A blueprint that feeds Builds stands to their left, in a column of its own; several each stand before their own Builds, pair after pair. A fresh board puts the first Build level with its blueprint's output, and each input over the leftmost Build socket it feeds, so that those pipes run straight.
-- Ports are the most important part of the board. Draw every port the same way, as an industrial opening in a wall seen from a clear angle.
+- Draw ports as industrial openings in a wall seen from a clear angle. Pair a Build’s left function input with the mirrored sloped outline on a blueprint’s right output, without type captions. Function-typed level inputs keep their typed tags. Keep the two rims of a function pipe the same width along the run, including where branches share a trunk.
+- Show a Build’s set number of argument ports before its function is piped, at least one, so the player can pipe arguments first.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
 - Zooming out removes detail smoothly: at a middle zoom a block shows its input and output types, and further out only its output.
 - A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards.
@@ -92,6 +93,7 @@ Follow these when changing how the board looks or responds to the player.
 - The interface keeps little standing guidance: it explains a control once, while the control is new, and keeps no instructions on screen after that. A note on the board leaves at the player's first edit.
 - A level's opening card has the screen to itself: board notes and menus wait until it is gone.
 - A click on a block, zone or pipe opens its actions at once. Only hovering waits for the pointer to rest.
+- Put Build’s input count controls at its argument ports: × on the last when it can be removed, and + after the row when there is a count to adjust. Keep × off an input with a pipe.
 - An action's name says what it does to the thing in hand: a blueprint made from a block turns back into a block, one made from a zone into a zone.
 
 ### Code

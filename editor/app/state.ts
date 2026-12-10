@@ -14,7 +14,7 @@ import { isGapError } from '../elaborate.ts';
 import type { ElabError, SocketInfo } from '../elaborate.ts';
 import type { Metas } from '../metas.ts';
 import type { End, Machine, Node, NodeId, Outlet, Port, PortId, Socket, Wire } from '../graph.ts';
-import { endKey, isAbstracted, isZone, outletScope, portKey, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
+import { endKey, isAbstracted, isZone, outletScope, portKey, provisionalArgs, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
 import { makeBoard } from './board.ts';
 import type { Board, Presentation, Pt, Rect, Size } from './board.ts';
 import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
@@ -402,7 +402,9 @@ export class Game {
       : wired === undefined ? this.analysis : this.without(wired);
     const outlet = analysis.outlets.get(from.node)?.find(o => samePort(o.outlet, from.port));
     const socket = socketOf(analysis);
-    if (!outlet?.type || !socket) return false;
+    const provisional = target.kind === 'build' && to.port.kind === 'arg' && to.port.index < provisionalArgs(target)
+      && !this.machine.wires.some(w => w.to.node === to.node && w.to.port.kind === 'fn');
+    if (!outlet?.type || (!socket && !provisional)) return false;
     const { metas } = analysis;
     let { type, value } = outlet;
     for (const id of path) {
@@ -410,9 +412,9 @@ export class Game {
       if (sigma?.size) [type, value] = [metas.substitute(type, sigma), value && metas.substitute(value, sigma)];
     }
     const pairs: [Term, Term][] = [];
-    if (socket.expected) pairs.push([type, socket.expected]);
-    else if (!shapeFits(metas, type, socket)) return false;
-    if (socket.value && value) pairs.push([socket.value, value]);
+    if (socket?.expected) pairs.push([type, socket.expected]);
+    else if (socket && !shapeFits(metas, type, socket)) return false;
+    if (socket?.value && value) pairs.push([socket.value, value]);
     if (!metas.mayUnify(...pairs)) return false;
     const trial = { ...this.machine };
     const wire = addWire(trial, from, to);
@@ -834,19 +836,22 @@ export class Game {
     return refusal ? undefined : id;
   }
 
-  buildStep(id: NodeId, delta: -1 | 1) {
+  buildSteps(id: NodeId) {
     const n = this.machine.nodes.find((x) => x.id === id);
+    if (!this.job.allows.build || n?.kind !== 'build' || isLocked(n)) return;
     const app = this.analysis.applications.get(id);
-    if (!this.job.allows.build || n?.kind !== 'build' || isLocked(n) || !app) return false;
-    if (delta > 0) return app.more;
-    const last = { kind: 'arg', index: app.count - 1 } as const;
-    return app.count > 1 && !n.blueprint?.abstract.some((a) => samePort(a.socket, last)) &&
-      !this.machine.wires.some((w) => w.to.node === id && samePort(w.to.port, last));
+    const count = app?.count ?? (this.machine.wires.some(w => w.to.node === id && w.to.port.kind === 'fn') ? 0 : provisionalArgs(n));
+    const more = app?.more ?? false;
+    if (!more && count <= 1) return;
+    const last = { kind: 'arg', index: count - 1 } as const;
+    const less = count > 1 && !n.blueprint?.abstract.some(a => samePort(a.socket, last)) &&
+      !this.machine.wires.some(w => w.to.node === id && samePort(w.to.port, last));
+    return { count, less, more };
   }
   stepBuild = (id: NodeId, delta: -1 | 1) => this.edit((m) => {
-    const n = m.nodes.find((x) => x.id === id);
-    if (n?.kind !== 'build' || !this.buildStep(id, delta)) return 'The number of inputs cannot change';
-    n.applyCount = this.analysis.applications.get(id)!.count + delta;
+    const n = m.nodes.find(x => x.id === id), steps = this.buildSteps(id);
+    if (n?.kind !== 'build' || !steps?.[delta < 0 ? 'less' : 'more']) return 'The number of inputs cannot change';
+    n.applyCount = steps.count + delta;
   });
 
   // Whether the Number block `id` can step down or up, or undefined if it is no Number block.
