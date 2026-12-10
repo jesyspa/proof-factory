@@ -66,7 +66,6 @@ select { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .filmstrip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
 .scene-board .layer-above { opacity: .12; }
 .scene-board .context { opacity: .82; }
-.scene-board .statement-region { opacity: .38; }
 .scene-board .layer-below { opacity: .32; }
 .scene-board .flow { display: none; }
 /* A wire's halo is its hit path; anything else glows. */
