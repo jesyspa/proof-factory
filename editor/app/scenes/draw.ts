@@ -77,17 +77,13 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // A statement block goes whole, or its outlet would peek in at the top.
   const nodes = board.upper ? scene.nodes : scene.nodes.filter((v) => v === root || v.y + v.h > floor.y);
   let markup = renderScene({ ...scene, nodes, wires: board.upper ? scene.wires : framed }, 1, { P, selected: null, core: result.core, canResize: () => false });
-  if (board.focus) {
-    const { dims, halo, onMatch } = spotlight(machine, board.focus, (name) => shift.blockName(i, name));
-    // Fading would grey a Match's contents under its solid frame.
-    markup = onMatch ? classed(markup, 'scene-halo', (kind, id) => !halo(kind, id)) : classed(markup, 'scene-dim', (kind, id) => !dims(kind, id));
-  }
+  if (board.focus) markup = classed(markup, 'scene-halo', spotlight(machine, board.focus, (name) => shift.blockName(i, name)));
   const idle = new Set<string>();
   const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values), [], idle);
   const played = board.play ? overlay(board.play, scene, P, idle) : undefined;
   const shownValues = values && new Map([...values].filter(([key]) => !played?.covered(key)));
   const tags = shownValues ? valueRuns(scene, shownValues, P, idle) : '';
-  if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => !(kind === 'wire' && played.folded.has(id)));
+  if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => kind === 'wire' && played.folded.has(id));
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
@@ -125,11 +121,11 @@ function elementNames(machine: Machine, jobs: string[], blockName: (name: string
   return names;
 }
 
-// What a spotlight picks out, keyed as the renderer's data attributes: `output`, or an
+// What takes the halo, keyed as the renderer's data attributes: `output`, or an
 // input or binder with its wires and what they reach, or a constant's blocks.
 function spotlight(machine: Machine, names: readonly string[], blockName: (name: string) => string) {
   const root = rootOf(machine)!;
-  const lit = new Set<string>([`node:${root.id}`]);
+  const lit = new Set<string>();
   const whole = new Set<string>();
   for (const name of names) {
     if (name === 'output') {
@@ -154,16 +150,12 @@ function spotlight(machine: Machine, names: readonly string[], blockName: (name:
       }
     }
   }
+  // A whole Match takes no halo: the port that feeds it marks it.
   const matches = new Set(machine.nodes.flatMap((n) => n.kind === 'match' ? [n.id] : []));
-  return {
-    dims: (kind: string, id: string) => !lit.has(`${kind}:${id}`) && !whole.has(kind === 'node' ? id : id.split('|')[0]),
-    // The halo marks the subject and what it reaches, but not a whole Match or the machine.
-    halo: (kind: string, id: string) => kind === 'node' ? whole.has(id) && !matches.has(id) : lit.has(`${kind}:${id}`),
-    onMatch: [...whole].some((id) => matches.has(id)),
-  };
+  return (kind: string, id: string) => kind === 'node' ? whole.has(id) && !matches.has(id) : lit.has(`${kind}:${id}`);
 }
 
-// Adds a class to what the renderer drew, so nothing moves.
-const classed = (markup: string, name: string, spared: (kind: string, id: string) => boolean) => markup.replace(
+// Adds a class to the picked elements the renderer drew, so nothing moves.
+const classed = (markup: string, name: string, picked: (kind: string, id: string) => boolean) => markup.replace(
   /data-(node|socket|outlet|wire)="([^"]*)" class="([^"]*)"/g,
-  (all, kind, id, classes) => spared(kind, id) ? all : `data-${kind}="${id}" class="${classes} ${name}"`);
+  (all, kind, id, classes) => !picked(kind, id) ? all : `data-${kind}="${id}" class="${classes} ${name}"`);

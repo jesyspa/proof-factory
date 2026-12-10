@@ -69,7 +69,6 @@ select { font: inherit; color: inherit; background: var(--panel); border: 1px so
 .scene-board .statement-region { opacity: .38; }
 .scene-board .layer-below { opacity: .32; }
 .scene-board .flow { display: none; }
-.scene-board .scene-dim { opacity: .2; }
 /* A wire's halo is its hit path; anything else glows. */
 .scene-board .wire.scene-halo > path[stroke="transparent"] { stroke: var(--accent, #1f6feb); opacity: .35; }
 .scene-board .scene-halo:not(.wire) { filter: drop-shadow(0 0 3px var(--accent, #1f6feb)) drop-shadow(0 0 3px var(--accent, #1f6feb)); }
