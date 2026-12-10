@@ -260,7 +260,9 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
 export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect {
   // A short form grows back into room the floor has anyway.
   const w = grownW(resultW(part, result), plugTagW(result, portText(result), false, resultTyped(part)), floor.w - 2 * K.PAD - 40);
-  return { x: floor.x + (floor.w - w) / 2 + lean(isBoxed(result, resultTyped(part))), y: floor.y + floor.h - K.PILL, w, h: K.PILL };
+  // A flat Π has a second tag on the outside of its bottom wall.
+  const inset = part.kind === 'pi' && !part.blueprint && !hasLayers(floor) ? 12 : 0;
+  return { x: floor.x + (floor.w - w) / 2 + lean(isBoxed(result, resultTyped(part))), y: floor.y + floor.h - K.PILL - inset, w, h: K.PILL };
 }
 
 // A block's or Match's own size, from its name and input tags.
@@ -269,7 +271,10 @@ export function naturalSize(part: PartInfo): Size {
   const title = Math.max(textW(part.title, K.NAME_FONT) + (part.symbol ? K.SYMBOL + 4 : 0) + 24, textW(part.lean ?? '') + 12);
   if (part.armless) return { w: Math.max(K.ARMLESS_W, tags, titleWidth(part) + badgeW(part) + 24), h: K.TITLE + K.ARMLESS_BODY };
   if (part.shape === 'match') return { w: Math.max(220, tags, titleWidth(part) + badgeW(part) + 24), h: K.HEAD + 70 };
-  return { w: Math.max(K.BW, title, tags), h: K.BH };
+  // A nameless theorem block identifies itself by the claim on its outlet.
+  const out = !part.title && !part.blueprint ? part.outlets.find(o => o.outlet?.kind === 'out') : undefined;
+  const claim = out ? plugTagW(out, tagText(out), false, !!out.typeSlot) - Math.min(endW(isBoxed(out)), K.SLANT) : 0;
+  return { w: Math.max(K.BW, title, tags, claim), h: K.BH };
 }
 
 // The relative layer each part and input of a zone stands on.
@@ -278,7 +283,7 @@ const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (
 // The job's solved board, which orders an opening floor's inputs.
 type Reference = () => Pick<Machine, 'nodes' | 'wires'>;
 
-export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number; floor?: { w: number; h: number }; room?: boolean }
+export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number; floor?: { w: number; h: number }; room?: boolean; scene?: boolean }
 
 // `statement` is the scale of the statement above the floor; 1 where a board is about it.
 export function context(parts: Parts, p: Presentation, wires: readonly Wire[], statement = CONTEXT): Ctx {
@@ -502,12 +507,16 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     const y = topWall ? 0 : regionTop(ctx, part.id, r) + stepGutter(ctx, part.id, r);
     const opening = r === 0 && part.kind === 'machine' ? ctx.p.floorInputs : undefined;
     const inset = portInset(part) * u;
-    let ordered = ports, gap = 0;
+    let ordered = ports, gap = 0, slot = 0;
     if (opening) {
       const rank = new Map(opening.order.map((key, i) => [key, i]));
       ordered = ports.toSorted((a, b) => (rank.get(a.key) ?? Infinity) - (rank.get(b.key) ?? Infinity));
-      const spare = Math.min(rail.w, opening.width) - 2 * inset - portsWidth(part, ports, u) + 12 * u;
+      const spread = Math.min(rail.w, opening.width) - 2 * inset;
+      const spare = spread - portsWidth(part, ports, u) + 12 * u;
       gap = Math.max(0, spare) / (ports.length + 1);
+      // On scene rails, a caption change must not redock its neighbors. Use
+      // fixed wire columns wherever the tags fit in equal slots.
+      if (ctx.scene && spread / ports.length >= Math.max(...ports.map(o => (portW(part, o) + 18) * u))) slot = spread / ports.length;
     }
     const width = portsWidth(part, ports, u) - 12 * u;
     // The wire points are centerd on the rail, as the result's is.
@@ -519,10 +528,11 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
     // A step starts at the left, clear of the title it holds.
     const step = r > 0 && terraced(part) && banded(ctx, part.id);
     let x = rail.x + (opening ? inset + gap + shift : step ? topWall && part.kind !== 'machine' ? titleWidth(part) : inset : offset);
-    const tags = ordered.map(o => {
+    const tags = ordered.map((o, i) => {
       const text = portText(o), w = portW(part, o);
       const type = portType(part, o), boxed = isBoxed(o, !!type && !type.folded);
       const anchor = tagAnchor({ x: 0, y: 0, w, h: K.PILL }, 'bottom', boxed);
+      if (slot) x = rail.x + inset + (i + 0.5) * slot - anchor.x * u;
       // An island stands over the column itself; elsewhere the tag moves to it,
       // short of the zone's title and input button.
       if (goal !== undefined && !above && r <= (step ? 0 : 1) && part.kind !== 'arm') {
@@ -789,8 +799,21 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   return { w, h: floorY + floorH + K.BAND };
 }
 
-const matchSize = (arms: Size[]): Size => ({
-  w: arms.reduce((w, arm) => w + arm.w, 2 * K.ARM_SIDE + Math.max(0, arms.length - 1) * K.ARM_GUTTER),
+function armGutter(ctx: Ctx, match: NodeId) {
+  const within = (id: NodeId): boolean => {
+    for (let part = ctx.parts.byId.get(id); part; part = ctx.parts.byId.get(part.holder!)) {
+      if (part.id === match) return true;
+    }
+    return false;
+  };
+  const scrutinee = ctx.parts.byId.get(match)!.sockets.find(s => s.key === 'scrutinee');
+  // Leave a lane beside the scrutinee tag where an outside wire enters an arm.
+  const captured = scrutinee && ctx.links.some(w => w.to.node !== match && within(w.to.node) && !within(w.from.node));
+  return captured ? Math.max(K.ARM_GUTTER, socketTagW(scrutinee, true) / 2 + 34) : K.ARM_GUTTER;
+}
+
+const matchSize = (ctx: Ctx, id: NodeId, arms: Size[]): Size => ({
+  w: arms.reduce((w, arm) => w + arm.w, 2 * K.ARM_SIDE + Math.max(0, arms.length - 1) * armGutter(ctx, id)),
   h: K.HEAD + K.ARM_FOOT + Math.max(0, ...arms.map(arm => arm.h)),
 });
 
@@ -802,17 +825,18 @@ function sizeZone(ctx: Ctx, id: NodeId, w: number, h: number) {
 
 function fillMatch(ctx: Ctx, id: NodeId, size: Size) {
   const arms = ctx.children.get(id) ?? [];
-  const needed = matchSize(arms.map(arm => ctx.p.boxes[arm]));
+  const needed = matchSize(ctx, id, arms.map(arm => ctx.p.boxes[arm]));
   const own = naturalSize(ctx.parts.byId.get(id)!);
   size.w = Math.max(size.w, needed.w, own.w);
   size.h = Math.max(size.h, needed.h, own.h);
   const extra = (size.w - needed.w) / arms.length;
   let x = K.ARM_SIDE;
+  const gutter = armGutter(ctx, id);
   for (const arm of arms) {
     const b = ctx.p.boxes[arm];
     sizeZone(ctx, arm, b.w + extra, size.h - K.HEAD - K.ARM_FOOT);
     Object.assign(b, { x, y: K.HEAD });
-    x += b.w + K.ARM_GUTTER;
+    x += b.w + gutter;
   }
 }
 
@@ -972,6 +996,37 @@ function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Reference) {
   return true;
 }
 
+// Neighboring statement blocks that feed distinct floor tags take the tags'
+// order. Repack just their occupied row, leaving other columns alone.
+function orderFloorTypes(ctx: Ctx, root: NodeId) {
+  const part = ctx.parts.byId.get(root)!;
+  const tags = new Map(zonePortTags(ctx, part).filter(t => t.o.layer === 0 && t.boxed).map(t => [t.o.outlet?.kind === 'port' ? t.o.outlet.port : '', t.at.x]));
+  const rows = Map.groupBy((ctx.children.get(root) ?? []).filter(id => layerOfPart(ctx, id) > 0), id => ctx.p.boxes[id].y);
+  const uses = Map.groupBy(ctx.links, w => w.from.node);
+  const target = (id: NodeId) => {
+    const edges = uses.get(id);
+    if (edges?.length !== 1 || ctx.parts.byId.get(id)!.shape !== 'block') return;
+    const [{ from, to }] = edges;
+    if (from.port.kind === 'out' && to.node === root && to.port.kind === 'type') return tags.get(to.port.port);
+  };
+  for (const row of rows.values()) {
+    const items = row.map(id => ({ id, box: extent(ctx, id), target: target(id) })).sort((a, b) => a.box.x - b.box.x);
+    for (let i = 0; i < items.length;) {
+      if (items[i].target === undefined) { i++; continue; }
+      let j = i + 1;
+      while (j < items.length && items[j].target !== undefined) j++;
+      const run = items.slice(i, j);
+      let x = run[0].box.x;
+      const gaps = run.map(({ box }, k) => k + 1 < run.length ? run[k + 1].box.x - box.x - box.w : 0);
+      if (gaps.every(gap => gap >= 0)) run.sort((a, b) => a.target! - b.target!).forEach(({ id, box }, k) => {
+        ctx.p.boxes[id].x += x - box.x;
+        x += box.w + gaps[k];
+      });
+      i = j;
+    }
+  }
+}
+
 // A floor input feeding Build's side must drop to the left of the function
 // plug. Set the limit after aligning the boxes so the goal stays straight.
 function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[]) {
@@ -1087,6 +1142,7 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
   delete ctx.room;
   ctx.p.boxes[root] = { x: 0, y: 0, ...s };
   const simple = opening && balanceOpeningFloor(ctx, root, opening === true ? undefined : opening);
+  if (opening) orderFloorTypes(ctx, root);
   const wires = new Map<NodeId, Wire[]>(), uses = new Map<NodeId, number>();
   for (const w of ctx.links) {
     if (!ctx.parts.wires.has(w.id)) continue;
@@ -1507,14 +1563,14 @@ function fitContents(ctx: Ctx, id: NodeId) {
 export function cramped(ctx: Ctx, id: NodeId): boolean {
   const arms = ctx.children.get(id) ?? [], b = ctx.p.boxes[id];
   if (ctx.parts.byId.get(id)?.shape !== 'match' || !arms.length || !arms.every(arm => ctx.p.boxes[arm])) return false;
-  const need = matchSize(arms.map(arm => ctx.p.boxes[arm]));
+  const need = matchSize(ctx, id, arms.map(arm => ctx.p.boxes[arm]));
   return b.w < need.w - 0.5 || b.h < need.h - 0.5;
 }
 
 // The box a Match short of room would take, about the middle of its top.
 function grownMatch(ctx: Ctx, id: NodeId): Rect | undefined {
   const b = ctx.p.boxes[id], up = ctx.parts.byId.get(id)!.holder!, arms = ctx.children.get(id) ?? [];
-  const need = matchSize(arms.map(arm => ctx.p.boxes[arm])), own = naturalSize(ctx.parts.byId.get(id)!);
+  const need = matchSize(ctx, id, arms.map(arm => ctx.p.boxes[arm])), own = naturalSize(ctx.parts.byId.get(id)!);
   const w = Math.max(b.w, need.w, own.w), h = Math.max(b.h, need.h, own.h);
   if (w === b.w && h === b.h) return;
   const { area } = region(ctx, up, layerOfPart(ctx, id), id);
@@ -1766,7 +1822,7 @@ export function leastSize(ctx: Ctx, id: NodeId): Size {
   if (part.shape === 'block') return naturalSize(part);
   if (part.shape === 'match') {
     const own = naturalSize(part);
-    const need = matchSize((ctx.children.get(id) ?? []).map(arm => leastSize(ctx, arm)));
+    const need = matchSize(ctx, id, (ctx.children.get(id) ?? []).map(arm => leastSize(ctx, arm)));
     return { w: Math.max(own.w, need.w), h: Math.max(own.h, need.h) };
   }
   const probe: Ctx = { ...ctx, p: structuredClone(ctx.p) };
@@ -1803,7 +1859,7 @@ function resizePart(ctx: Ctx, id: NodeId, size: Size) {
   const w = Math.max(least.w, size.w), h = Math.max(least.h, size.h);
   if (ctx.parts.byId.get(id)?.shape === 'match') {
     const arms = ctx.children.get(id) ?? [];
-    let trim = Math.max(0, matchSize(arms.map(arm => ctx.p.boxes[arm])).w - w);
+    let trim = Math.max(0, matchSize(ctx, id, arms.map(arm => ctx.p.boxes[arm])).w - w);
     for (const arm of arms.toReversed()) {
       const col = ctx.p.boxes[arm];
       const cut = Math.min(trim, Math.max(0, col.w - leastSize(ctx, arm).w));
@@ -1851,7 +1907,7 @@ function stretch(ctx: Ctx, id: NodeId, dx: number, dy: number, into?: NodeId) {
       trim -= cut;
       stretch(ctx, arm, dx < 0 ? -cut : into === undefined ? dx / kids.length : arm === into ? dx : 0, dy);
       ctx.p.boxes[arm].x = x;
-      x += ctx.p.boxes[arm].w + K.ARM_GUTTER;
+      x += ctx.p.boxes[arm].w + armGutter(ctx, id);
     }
     b.w += dx; b.h += dy;
     return;

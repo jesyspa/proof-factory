@@ -24,6 +24,15 @@ test('a wire can go around the end of a short perpendicular track in an empty gu
   assert.equal(path.at(-2)?.x, 50, 'enters the socket straight');
 });
 
+test('a descending wire crosses tracks rather than returning above its outlet', () => {
+  const width = wireWidth('data');
+  const tracks = [37, 42].flatMap(x => remember([{ x, y: 12 }, { x, y: 150 }], width, from(x, 12)));
+  const a = from(145, 20), b = to(25, 115);
+  const path = routeAround(a, b, width, [], tracks, { x: 0, y: 0, w: 180, h: 160 })!;
+  assert.deepEqual([path.at(0), path.at(-1)], [a.at, b.at]);
+  assert.ok(path.every((p, i) => !i || p.y >= path[i - 1].y));
+});
+
 test('parallel paths leave more clearance beside thicker pipes', () => {
   const a = from(0, 0), b = to(150, 100);
   const lane = (kind: 'type' | 'proof') => {

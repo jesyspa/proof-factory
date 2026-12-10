@@ -64,6 +64,18 @@ const steps = (animation: string) => [...animation.matchAll(/class="scene-lit" d
 // The step that ends lowest is the one that reaches the output.
 const delivery = (run: ReturnType<typeof steps>) => run.reduce((a, b) => points(b.d).at(-1)![1] > points(a.d).at(-1)![1] ? b : a);
 
+test('changing input captions leaves their wire columns in place', () => {
+  const start = (type: string) => {
+    const drawing = draw({ statement: `(x : ${type}) (f : ${type} → ${type}) : ${type}`, term: 'f x', play: 'run' });
+    const run = steps(drawing.animation), out = delivery(run);
+    const [, , w] = drawing.viewBox.split(' ').map(Number);
+    return { w, columns: run.filter(c => c !== out).map(c => points(c.d)[0][0]).sort((a, b) => a - b) };
+  };
+  const short = start('Nat');
+  assert.equal(short.columns.length, 2);
+  assert.deepEqual(start('List Nat'), short);
+});
+
 test('deliver and run light the wires the wires, a block after what feeds it', () => {
   const delivered = draw({ statement, term: 'hp', play: 'deliver' });
   assert.equal(steps(delivered.animation).length, 1);

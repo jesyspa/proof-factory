@@ -93,6 +93,7 @@ function boardGeometry(shift: Shift, i: number, board: SceneBoard, { small, rout
   const ctx = context(readParts(machine, analysis, result.core, [], layers, shift.chapter.layers === false, zoneLabels(shift.zones[i] ?? {}), shift.declaredNames(i)), blankPresentation(), machine.wires, board.upper ? 1 : undefined);
   // A `small` board is a picture: its floor and its frame are no larger than asked.
   ctx.floor = small;
+  ctx.scene = true;
   settle(ctx, rootOf(machine)!.id, undefined, true);
   // Routes do not change the extents of the parts and tags.
   const scene = buildScene(ctx, route ? machine.wires : []);

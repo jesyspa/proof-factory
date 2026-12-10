@@ -434,9 +434,12 @@ function* search(start: Pt, end: Pt, a: Lead, b: Lead, width: number, boxes: Pad
       // until the final turn, so neighboring wires can pass above it, but
       // make that turn far enough out that the wire enters the socket straight.
       const backtrack = Math.max(0, hx + hy - remaining);
+      // A descending wire should not climb into the row it came from just to
+      // skip a crossing. A local repair can try a short return around a track.
+      const rise = next === 2 && end.y > start.y ? (repair ? 1 : 12) * (y[j] - y[v]) : 0;
       const approach = next === into && (next < 2 ? hy : hx) <= epsilon ? finalTurn(remaining + inlet) : 0;
       const turn = next === entered ? 0 : BEND_COST + approach + (crowdsBend(i, j) ? crossingCost : 0);
-      const c = cost + edgeCost(next >> 1, Math.min(i, u), Math.min(j, v)) + backtrack + turn;
+      const c = cost + edgeCost(next >> 1, Math.min(i, u), Math.min(j, v)) + backtrack + rise + turn;
       const k = dest * 4 + next;
       if (c >= best[k]) continue;
       const bend = (next < 2 ? hy : hx) > 0 ? BEND_COST : 0;

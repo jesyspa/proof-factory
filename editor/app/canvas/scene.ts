@@ -416,12 +416,20 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
     }
   }
   for (const v of open) {
-    // Keep headers clear: a wire from the enclosing zone comes in by a side, and
-    // none runs along the rail that forks to a Match's arms.
+    // A captured wire can drop directly through the band into an inter-arm
+    // gutter. Keep the title, badges and the band over each arm clear.
     const header = v.kind === 'arm' ? v.chip
-      : v.shape === 'zone' && v.kind !== 'machine' || v.shape === 'match' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
+      : v.shape === 'zone' && v.kind !== 'machine' ? { x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit } : undefined;
     if (header && !inside(header, a.at) && !inside(header, b.at)) obstacles.push({ box: header });
     if (v.shape === 'match') {
+      const arms = nodes.filter(p => p.holder === v.id && p.kind === 'arm').sort((a, b) => a.x - b.x);
+      let x = v.x;
+      for (const [i, arm] of arms.entries()) {
+        const right = i === arms.length - 1 ? v.x + v.w : arm.x + arm.w;
+        const band = { x, y: v.y, w: right - x, h: K.TITLE * v.unit };
+        if (!inside(band, a.at) && !inside(band, b.at)) obstacles.push({ box: band });
+        x = arms[i + 1]?.x ?? right;
+      }
       obstacles.push({ box: { x: v.x, y: v.y, w: v.w, h: (K.HEAD + 2) * v.unit }, rim: true });
       // The bars that join the arms: crossed, but never run along.
       for (let up = 0; up <= K.ARM_FOOT; up += 2 * RIM - 1) obstacles.push({ box: { x: v.x, y: v.y + v.h - up * v.unit, w: v.w, h: 0 }, rim: true });
