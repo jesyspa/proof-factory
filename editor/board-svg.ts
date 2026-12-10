@@ -1,25 +1,28 @@
 // A job's or a scene beat's board as a standalone SVG, drawn by the editor's
 // renderer without a browser.
-import { zoneLabels } from '../campaign/container-implementations.mjs';
 import type { Anchor } from '../campaign/comments.mjs';
 import { allBeats, parseChapter } from '../campaign/schema.mjs';
+import type { SceneBoard } from '../campaign/schema.mjs';
 import type { Core } from '../core/checker.ts';
-import { context, settle } from './app/canvas/geometry.ts';
-import { readParts } from './app/canvas/parts.ts';
 import { renderScene } from './app/canvas/render.ts';
-import { buildScene } from './app/canvas/scene.ts';
 import type { Scene } from './app/canvas/scene.ts';
 import { PALETTES } from './app/canvas/theme.ts';
-import type { Scheme } from './app/canvas/theme.ts';
-import { assignLayers } from './app/layers.ts';
-import { makeBoard } from './app/board.ts';
+import type { Palette, Scheme } from './app/canvas/theme.ts';
 import { decodeBoard, LAYOUT_VERSION } from './app/persistence.ts';
+import { drawBoard } from './app/scenes/draw.ts';
 import { Game } from './app/state.ts';
-import { rootOf } from './graph.ts';
 import { Shift } from './level.ts';
 
 // The parts of the editor's stylesheet that change what a still board shows.
 const style = '.context{opacity:.82}.layer-above{opacity:.12}.layer-below{opacity:.32}.flow{display:none}.resize-edge{fill:none;stroke:none}.resize-grip{display:none}';
+
+function standaloneSvg(viewBox: string, palette: Palette, draw: (scale: number) => string) {
+  const [x, y, w, h] = viewBox.split(' ').map(Number);
+  const scale = Math.min(2, 1600 / w, 1200 / h);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="${Math.round(w * scale)}" height="${Math.round(h * scale)}">` +
+    `<style>${style}</style><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${palette.page}"/>` +
+    `${draw(scale)}</svg>`;
+}
 
 function svgOf(scene: Scene, core: Core, colors: Scheme) {
   const palette = PALETTES[colors];
@@ -27,10 +30,7 @@ function svgOf(scene: Scene, core: Core, colors: Scheme) {
   const margin = 40;
   const x = Math.min(...parts.map((p) => p.x)) - margin, y = Math.min(...parts.map((p) => p.y)) - margin;
   const w = Math.max(...parts.map((p) => p.x + p.w)) + margin - x, h = Math.max(...parts.map((p) => p.y + p.h)) + margin - y;
-  const scale = Math.min(2, 1600 / w, 1200 / h);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${Math.round(w * scale)}" height="${Math.round(h * scale)}">` +
-    `<style>${style}</style><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${palette.page}"/>` +
-    `${renderScene(scene, scale, { P: palette, selected: null, core })}</svg>`;
+  return standaloneSvg(`${x} ${y} ${w} ${h}`, palette, (scale) => renderScene(scene, scale, { P: palette, selected: null, core }));
 }
 
 // The job's board as a player first sees it.
@@ -40,14 +40,10 @@ function jobSvg(shift: Shift, i: number, colors: Scheme) {
   return svgOf(game.scene, game.result.core, colors);
 }
 
-function beatSvg(shift: Shift, before: string, board: Parameters<Shift['sceneBoard']>[1], colors: Scheme) {
-  const { machine, result } = shift.sceneBoard(shift.anchor(before), board);
-  const { analysis, problems } = result.machines.at(-1)!;
-  const { presentation } = makeBoard(machine);
-  const layers = assignLayers(machine, analysis, presentation.layers);
-  const ctx = context(readParts(machine, analysis, result.core, problems, layers, shift.chapter.layers === false, zoneLabels(shift.zones[shift.anchor(before)] ?? {})), presentation, machine.wires);
-  settle(ctx, rootOf(machine)!.id, undefined, true);
-  return svgOf(buildScene(ctx, machine.wires), result.core, colors);
+function beatSvg(shift: Shift, before: string, { focus: _, values: __, play: ___, ...board }: SceneBoard, colors: Scheme) {
+  const palette = PALETTES[colors];
+  const { viewBox, markup } = drawBoard(shift, shift.anchor(before), board, palette);
+  return standaloneSvg(viewBox, palette, () => markup);
 }
 
 // The anchored board, or null when the anchor names none. A scene anchored

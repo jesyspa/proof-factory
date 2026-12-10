@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter, readChapters } from '../../../campaign/read.mjs';
+import { readChapter, readChapters, readManifest } from '../../../campaign/read.mjs';
+import { allBeats } from '../../../campaign/schema.mjs';
+import { anchorSvg } from '../../board-svg.ts';
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { bubbleRoom } from './bubble.ts';
@@ -182,6 +184,30 @@ test('every campaign bubble finds its ports on its board', () => {
     for (const scene of chapter.scenes ?? []) for (const beats of [scene.beats, scene.short ?? []]) beats.forEach(({ bubble }, i) => {
       if (bubble) assert.ok(drawBoard(shift, shift.anchor(scene.before), stageBoard(beats, i)!, PALETTES.light, { bubble }).bubble);
     });
+  }
+});
+
+test('campaign beat pictures preserve the player’s board frame and visible layers', () => {
+  const frame = /<clipPath id="scene-frame">.*?<\/clipPath><g clip-path="url\(#scene-frame\)">/s;
+  const elements = (markup: string) => markup.match(/data-(?:node|wire|socket|outlet)="[^"]*" class="[^"]*"/g);
+  for (const file of readManifest().chapters) {
+    const chapter = readChapter(file);
+    const shift = new Shift(chapter);
+    // A layer mode uses the same drawing path on every beat. Route one
+    // board per mode and chapter so the sweep stays in the fast suite.
+    const checked = new Set<boolean>();
+    for (const scene of chapter.scenes ?? []) for (const beat of allBeats(scene)) {
+      if (!beat.board || checked.has(!!beat.board.upper)) continue;
+      checked.add(!!beat.board.upper);
+      const at = `${file}/${scene.id}/${beat.id}`;
+      const player = drawBoard(shift, shift.anchor(scene.before), beat.board, PALETTES.light);
+      const picture = anchorSvg({ campaign: 'main', file, scene: scene.id, beat: beat.id }, chapter);
+      assert.ok(picture, at);
+      assert.equal(picture.match(/viewBox="([^"]*)"/)?.[1], player.viewBox, at);
+      assert.equal(picture.match(frame)?.[0], player.markup.match(frame)![0], at);
+      assert.deepEqual(elements(picture), elements(player.markup.replace(/ scene-(?:halo|fold)\b/g, '')), at);
+      assert.doesNotMatch(picture, /scene-halo|scene-fold|data-value=|data-points=|class="scene-lit"/, at);
+    }
   }
 });
 
