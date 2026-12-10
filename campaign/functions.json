@@ -26,13 +26,10 @@
       "id": "pick_shape",
       "title": "Send the shape out",
       "kind": "def",
-      "statement": "(n : Nat) (c : Color) (s : Shape) : Shape",
+      "statement": "(c : Color) (s : Shape) : Shape",
       "hideBlocks": true,
-      "values": [
-        { "n": "3", "c": "Color.red", "s": "Shape.triangle" },
-        { "n": "0", "c": "Color.blue", "s": "Shape.square" }
-      ],
-      "intro": "Values arrive on the inputs at the top and leave through the output at the bottom. Connect the input that carries a `Shape` to the output.",
+      "values": [{ "c": "Color.red", "s": "Shape.triangle" }, { "c": "Color.blue", "s": "Shape.square" }],
+      "intro": "A pipe joins two ports of the same type. The output at the bottom of the board takes a `Shape`.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "s"
     },
@@ -44,7 +41,7 @@
       "hideBlocks": true,
       "start": { "detached": "Shape.turn _" },
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "The “turn” block gives the shape it gets a quarter turn clockwise. Pipe the input through it to the output.",
+      "intro": "The “turn” block gives the shape it gets a quarter turn clockwise.",
       "allows": { "constants": ["Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Shape.turn s"
     },
@@ -56,7 +53,7 @@
       "start": "Shape.turn _",
       "highlights": ["Shape.turn"],
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "A pipe never loops back to the block it came from, so turning twice takes two “turn” blocks. The Blocks panel on the left gives you another one.",
+      "intro": "The Blocks panel on the left holds the blocks a level lets you place, as many of each as you need. A pipe never loops back to the block it came from, so turning twice takes two “turn” blocks.",
       "outro": "One turn points the arrow right, and the second points it down.",
       "allows": { "constants": ["Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Shape.turn (Shape.turn s)"
@@ -65,20 +62,16 @@
       "id": "first_floor",
       "title": "Find the way to an image",
       "kind": "def",
-      "statement": "(n : Nat) (c : Color) (s : Shape) : Image",
+      "statement": "(c : Color) (s : Shape) : Image",
       "hideBlocks": true,
       "startingBlocks": [
-        { "kind": "const", "name": "Nat.succ", "x": 0, "y": 0 },
         { "kind": "const", "name": "Shape.turn", "x": 0, "y": 0 },
         { "kind": "const", "name": "Image.paint", "x": 0, "y": 0 }
       ],
-      "values": [
-        { "n": "2", "c": "Color.blue", "s": "Shape.arrow" },
-        { "n": "5", "c": "Color.yellow", "s": "Shape.triangle" }
-      ],
-      "allows": { "constants": ["Nat.succ", "Shape.turn", "Image.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [{ "c": "Color.blue", "s": "Shape.arrow" }, { "c": "Color.yellow", "s": "Shape.triangle" }],
+      "allows": { "constants": ["Shape.turn", "Image.paint"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Image.paint c (Shape.turn s)",
-      "intro": "“paint” fills the shape it gets with the color it gets. Not every block here is needed: follow the labels from the inputs to the `Image` output."
+      "intro": "“paint” fills the shape it gets with the color it gets. The labels on the ports show which output can feed which input."
     },
     {
       "id": "blue_arrow",
@@ -99,7 +92,7 @@
       "statement": "(c : Color) (s : Shape) : Image",
       "start": "Image.stack (Image.paint c s) (Image.paint _ (Shape.turn _))",
       "values": [{ "c": "Color.red", "s": "Shape.arrow" }, { "c": "Color.yellow", "s": "Shape.triangle" }],
-      "intro": "Paint the shape twice in the same color, once as it is and once turned. A “stack” block puts the image on its first input above the image on its second.",
+      "intro": "A “stack” block puts the image on its first input above the image on its second. One shape can feed both “paint” blocks.",
       "allows": { "constants": ["Image.paint", "Shape.turn", "Image.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Image.stack (Image.paint c s) (Image.paint c (Shape.turn s))"
     },
@@ -116,7 +109,7 @@
       ],
       "allows": { "constants": ["Image.paint", "Shape.turn", "Image.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Image.stack (Image.paint c (Shape.turn s)) (Image.paint d (Shape.turn s))",
-      "intro": "Both color inputs have the type `Color`, so the board shows their names. Turn the shape, paint it in `c` on top and in `d` below."
+      "intro": "Both color inputs have the type `Color`, so the board shows their names, `c` and `d`."
     },
     {
       "id": "badge_zone",
@@ -125,9 +118,9 @@
       "statement": "(s : Shape) : Image",
       "start": "(fun x => Image.stack (Image.paint Color.yellow x) _) s",
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "This zone takes the shape at its input and paints it yellow. Inside the zone, turn the same shape, paint it blue, and stack it below the yellow one.",
-      "allows": { "constants": ["Color.yellow", "Color.blue", "Shape.turn", "Image.paint", "Image.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
-      "solution": "(fun x => Image.stack (Image.paint Color.yellow x) (Image.paint Color.blue (Shape.turn x))) s"
+      "intro": "Blocks inside a zone can take the shape from the zone’s input, and the zone sends out what reaches its output.",
+      "allows": { "constants": ["Color.yellow", "Shape.turn", "Image.paint", "Image.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
+      "solution": "(fun x => Image.stack (Image.paint Color.yellow x) (Image.paint Color.yellow (Shape.turn x))) s"
     },
     {
       "id": "two_badges",
@@ -138,19 +131,18 @@
       "values": [{ "s": "Shape.arrow", "t": "Shape.triangle" }, { "s": "Shape.triangle", "t": "Shape.arrow" }],
       "allows": { "constants": ["Color.red", "Color.blue", "Color.yellow", "Shape.turn", "Image.paint", "Image.stack"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "let badge := fun x => Image.paint Color.yellow (Shape.turn x); Image.stack (badge s) (badge t)",
-      "intro": "The blueprint holds the work for one badge, and each Build uses it on one shape. Fill in the blueprint once: turn the shape and paint it yellow."
+      "intro": "Both Builds use the one blueprint, so the work for a badge goes into it once."
     },
     {
       "id": "paint_red",
       "title": "Make a function that paints red",
       "kind": "def",
       "statement": ": Shape → Image",
-      "start": { "detached": "Image.paint Color.red _" },
-      "highlights": ["blueprint"],
+      "highlights": ["lambda"],
       "values": [{}],
       "toolValues": ["Shape.arrow"],
-      "intro": "A single block can be a blueprint too. Select “paint” and choose Make blueprint: the input you left empty becomes the blueprint’s input, and the red pipe stays connected inside.",
-      "allows": { "constants": ["Image.paint", "Color.red"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "intro": "This level sends out a function of type `Shape → Image`: a function that takes a `Shape` and gives an `Image`. The Blueprint in the Blocks panel is a zone that is already a blueprint.",
+      "allows": { "constants": ["Image.paint", "Color.red"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "solution": "fun s => Image.paint Color.red s"
     },
     {
@@ -160,9 +152,9 @@
       "statement": "(c : Color) : Shape → Image",
       "values": [{ "c": "Color.red" }, { "c": "Color.blue" }],
       "toolValues": ["Shape.arrow"],
-      "intro": "Pipe the color input into “paint”, then make the block a blueprint. Pipes from outside can run into a blueprint, so it paints in whichever color arrives.",
+      "intro": "Pipes from outside can run into a blueprint, so the color input can reach a “paint” inside it.",
       "outro": "Each color gives a different painting function. The pipe to the output shows the one for this example painting an arrow.",
-      "allows": { "constants": ["Image.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "allows": { "constants": ["Image.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "solution": "fun s => Image.paint c s"
     },
     {
@@ -175,7 +167,7 @@
         { "f": "fun x => Image.paint Color.red x", "s": "Shape.arrow" },
         { "f": "fun x => Image.paint Color.blue (Shape.turn x)", "s": "Shape.arrow" }
       ],
-      "intro": "This input carries a function. Choose Use function on its pipe to place a Build that uses it, then feed the Build the shape.",
+      "intro": "Use function, offered on a pipe that carries a function, places a Build fed by that function.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f s"
     },
@@ -192,7 +184,7 @@
         { "f": "fun x => Shape.turn x", "s": "Shape.arrow" },
         { "f": "fun x => Shape.turn x", "s": "Shape.triangle" }
       ],
-      "intro": "The output of one Build can feed another. Use the function on the shape, then on the result.",
+      "intro": "This input’s type, `Shape → Shape`, says that its function takes a shape and gives a shape. The output of one Build can feed another.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f (f s)"
     },
@@ -203,7 +195,7 @@
       "statement": "(n : Nat) : Nat",
       "start": "Nat.succ _",
       "values": [{ "n": "3" }, { "n": "0" }],
-      "intro": "A `Nat` is a number. The “+1” block sends out one more than the number it gets.",
+      "intro": "A `Nat` is a whole number that is never below zero: 0, 1, 2, 3 and so on. The “+1” block sends out one more than the number it gets.",
       "allows": { "constants": ["Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Nat.succ (Nat.succ n)"
     },
@@ -228,21 +220,22 @@
       "start": "fun c => _",
       "values": [{}],
       "toolValues": ["Color.yellow", "Shape.triangle"],
-      "intro": "Place a Blueprint from the Blocks panel inside this one. The outer blueprint takes a color, and the inner one takes a shape and paints it in that color.",
+      "intro": "A Blueprint from the Blocks panel can go inside this one. The outer blueprint takes a color, and the inner one takes a shape and paints it in that color.",
       "outro": "Given a color, this blueprint sends out a painting function, so its type is `Color → Shape → Image`.",
       "allows": { "constants": ["Image.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "solution": "fun c => fun s => Image.paint c s"
     },
     {
       "id": "paint_any",
-      "title": "Blueprint the paint block",
+      "title": "Any color over yellow",
       "kind": "def",
       "statement": ": Color → Shape → Image",
       "values": [{}],
       "toolValues": ["Color.blue", "Shape.arrow"],
-      "allows": { "constants": ["Image.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
-      "solution": "fun c s => Image.paint c s",
-      "intro": "Select “paint” with both inputs empty and choose Make blueprint. You get the block itself as a function of a color and a shape, of the same type as the one you just built."
+      "allows": { "constants": ["Color.yellow", "Image.paint", "Image.stack"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "solution": "fun c s => Image.stack (Image.paint c s) (Image.paint Color.yellow s)",
+      "intro": "The `+` in a blueprint’s corner gives it another input. A blueprint with a color input and a shape input has the type `Color → Shape → Image`.",
+      "highlights": ["input"]
     },
     {
       "id": "use_both",
@@ -250,30 +243,35 @@
       "kind": "def",
       "statement": "(f : Color → Shape → Image) (c : Color) (s : Shape) : Image",
       "values": [
-        { "f": "paint_any", "c": "Color.red", "s": "Shape.arrow" },
-        {
-          "f": "fun c s => Image.stack (Image.paint c s) (Image.paint c (Shape.turn s))",
-          "c": "Color.blue",
-          "s": "Shape.triangle"
-        }
+        { "f": "fun c s => Image.paint c s", "c": "Color.red", "s": "Shape.arrow" },
+        { "f": "paint_any", "c": "Color.blue", "s": "Shape.triangle" }
       ],
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f c s",
-      "intro": "A Build on a function of a color and a shape has an input for each. Feed it both, and it sends out an image."
+      "intro": "A Build on this function can take the color and the shape at once, or take only the color and send its `Shape → Image` function to a second Build. A Build’s Use one fewer input ([) and Use one more input (]) change how many inputs it takes."
     },
     {
       "id": "pick_color",
       "title": "Feed a function only its color",
       "kind": "def",
       "statement": "(f : Color → Shape → Image) (c : Color) : Shape → Image",
-      "values": [
-        { "f": "paint_any", "c": "Color.red" },
-        { "f": "fun c s => Image.stack (Image.paint c s) (Image.paint c (Shape.turn s))", "c": "Color.blue" }
-      ],
+      "values": [{ "f": "fun c s => Image.paint c s", "c": "Color.red" }, { "f": "paint_any", "c": "Color.blue" }],
       "toolValues": ["Shape.arrow"],
-      "intro": "You choose how many inputs a Build takes now. Use one fewer input ([) removes the shape input, and the Build sends out a function that still wants the shape.",
+      "intro": "A Build given only the color sends out a function that still wants the shape.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f c"
+    },
+    {
+      "id": "paint_blueprint",
+      "title": "Blueprint a block",
+      "kind": "def",
+      "statement": ": Color → Shape → Image",
+      "highlights": ["blueprint"],
+      "values": [{}],
+      "toolValues": ["Color.blue", "Shape.arrow"],
+      "intro": "Make blueprint turns a single block into a blueprint, with no zone around it: the block’s empty inputs become the function’s inputs. This level offers “paint” and no Blueprint.",
+      "allows": { "constants": ["Image.paint"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
+      "solution": "fun c s => Image.paint c s"
     },
     {
       "id": "one_color_two_shapes",
@@ -292,7 +290,7 @@
       ],
       "allows": { "constants": ["Image.stack"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "let g := f c; Image.stack (g s) (g t)",
-      "intro": "Give the function the color once, and use what you get back on `s` and on `t`. Put the image for `s` on top."
+      "intro": "The function from a Build given only the color can feed two more Builds, one for `s` and one for `t`."
     }
   ],
   "scenes": [
@@ -307,7 +305,7 @@
         },
         {
           "id": "b2",
-          "text": "Values come in at the top and leave at the bottom. Each port is labeled with the type of value it carries: this pipe carries a `Shape`, an arrow.",
+          "text": "Values come in at the top of the board and leave at the bottom. Each port is labeled with a type, here `Shape`, and the pipe between the ports carries a value of that type: an arrow.",
           "board": {
             "statement": "(s : Shape) : Shape",
             "term": "s",
@@ -398,13 +396,16 @@
         },
         {
           "id": "b2",
-          "text": "A blueprint is a zone whose work goes onto a pipe instead of happening in place. That pipe carries the work itself, which is called a function, and each Build uses it on the shape it gets.",
+          "text": "Making the zone a blueprint puts the whole zone on a pipe instead of using it in place. Each Build takes the zone from that pipe and uses it on the shape that reaches it.",
           "board": {
             "statement": "(s t : Shape) : Image",
             "term": "let f := fun x => Image.stack (Image.paint Color.red x) (Image.paint Color.blue x); Image.stack (f s) (f t)",
-            "values": { "s": "Shape.arrow", "t": "Shape.triangle" },
-            "play": "seal"
+            "values": { "s": "Shape.arrow", "t": "Shape.triangle" }
           }
+        },
+        {
+          "id": "b3",
+          "text": "What a blueprint puts on a pipe is called a function. One function can be used on any number of shapes."
         }
       ]
     },
@@ -415,7 +416,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "You have sent functions out of a level. A level can also hand you one: this input carries a painting function, and a Build uses it.",
+          "text": "You have sent functions out of a level. A level can also have a function as an input: this one carries a painting function, and a Build uses it.",
           "board": {
             "statement": "(g : Shape → Image) (s : Shape) : Image",
             "term": "g s",
@@ -463,25 +464,34 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Here are two blueprints: one inside another, and one with two inputs. Each takes a color and a shape and sends out one image.",
+          "text": "A Build on a blueprint that holds another, given only a color, sends out the inner blueprint: a function of type `Shape → Image`. A second Build uses that function on the shape.",
           "board": {
             "statement": "(c : Color) (s : Shape) : Image",
-            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); let g := fun c s => Image.paint c (Shape.turn s); Image.stack (f c s) (g c s)"
+            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); let h := f c; h s",
+            "values": { "c": "Color.red", "s": "Shape.arrow" }
           }
         },
         {
           "id": "b2",
-          "text": "Given the same color and shape, they make the same image. They are one and the same function, of type `Color → Shape → Image`.",
+          "text": "One Build can also take both inputs. Given the color and the shape, it sends out the image straight away.",
           "board": {
             "statement": "(c : Color) (s : Shape) : Image",
-            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); let g := fun c s => Image.paint c (Shape.turn s); Image.stack (f c s) (g c s)",
-            "values": { "c": "Color.red", "s": "Shape.arrow" },
-            "play": "run"
+            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); f c s",
+            "values": { "c": "Color.red", "s": "Shape.arrow" }
           }
         },
         {
           "id": "b3",
-          "text": "So a blueprint with two inputs can also take just the color and send out a function that still wants the shape."
+          "text": "The blueprint on the right has two inputs: it takes a color and a shape and sends out an image. The one on the left takes a color and sends out a `Shape → Image` function.",
+          "board": {
+            "statement": "(c : Color) (s : Shape) : Image",
+            "term": "let f := fun c => fun s => Image.paint c (Shape.turn s); let g := fun c s => Image.paint c (Shape.turn s); Image.stack (f c s) (g c s)",
+            "values": { "c": "Color.red", "s": "Shape.arrow" }
+          }
+        },
+        {
+          "id": "b4",
+          "text": "Given the same color and shape, the two make the same image, so both are functions of type `Color → Shape → Image`. A Build on either one can take both inputs, or only the color."
         }
       ]
     }

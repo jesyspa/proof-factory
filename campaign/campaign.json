@@ -41,9 +41,10 @@
         { "id": "plus_two", "title": "Add two" },
         { "id": "plus_five", "title": "Add five" },
         { "id": "paint_maker", "title": "Make painting functions" },
-        { "id": "paint_any", "title": "Blueprint the paint block" },
+        { "id": "paint_any", "title": "Any color over yellow" },
         { "id": "use_both", "title": "Feed a function both its inputs" },
         { "id": "pick_color", "title": "Feed a function only its color" },
+        { "id": "paint_blueprint", "title": "Blueprint a block" },
         { "id": "one_color_two_shapes", "title": "Two shapes in one color" }
       ],
       "scenes": [

@@ -283,6 +283,8 @@ function sharesWiring(shown: LevelTerms, job: LevelTerms, core: Core) {
     const inner = t.tag === 'lam' ? [t.body] : t.tag === 'match' ? [t.scrutinee, ...t.arms.map((a) => a.body)] : children(t);
     return [...(['var', 'const', 'sort', 'hole'].includes(t.tag) ? [] : [t]), ...inner.flatMap(parts)];
   };
-  const theirs = parts(job.body);
+  // What the job's start already shows gives nothing away.
+  const given = job.start ? parts(job.start.body) : [];
+  const theirs = parts(job.body).filter((b) => !given.some((a) => same(a, b, new Map())));
   return parts(shown.body).some((a) => theirs.some((b) => same(a, b, new Map())));
 }

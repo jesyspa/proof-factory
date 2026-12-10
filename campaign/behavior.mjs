@@ -266,10 +266,10 @@ const records = {
 /** @type {Record<string, Record<string, Case[]>>} */
 const suiteTable = {
   Functions: {
-    pick_shape: examples([[three, red, triangle], [zero, blue, arrow]]),
+    pick_shape: examples([[red, triangle], [blue, arrow]]),
     turn_shape: examples([[arrow], [triangle], [turn(arrow)]]),
     turn_twice: examples([[arrow], [triangle], [turn(arrow)]]),
-    first_floor: examples([[two, blue, arrow], [four, yellow, triangle], [zero, red, turn(arrow)]]),
+    first_floor: examples([[blue, arrow], [yellow, triangle], [red, turn(arrow)]]),
     blue_arrow: examples([[]]),
     plus_two: doubling, plus_five: doubling,
     shape_and_turn: examples([[red, arrow], [yellow, triangle], [blue, turn(arrow)]]),
@@ -281,8 +281,9 @@ const suiteTable = {
     paint_red: [arrow, triangle].flatMap((s) => examples([[]], (f) => app(f, s))),
     paint_with: [red, blue].flatMap((c) => examples([[c]], (f) => app(f, arrow))),
     paint_any: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
+    paint_blueprint: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
     paint_maker: [[red, arrow], [blue, triangle]].flatMap((xs) => examples([[]], (f) => app(f, ...xs))),
-    use_both: examples([[paintAnyFn, red, arrow], [paintAnyFn, blue, triangle], [stackBoth, red, turn(arrow)]]),
+    use_both: examples([[paintAnyFn, red, arrow], [stackBoth, blue, triangle], [stackBoth, red, turn(arrow)]]),
     pick_color: examples([[paintAnyFn, red], [stackBoth, blue]], (f) => app(f, arrow)),
     one_color_two_shapes: examples([[paintAnyFn, blue, arrow, triangle], [stackBoth, yellow, square, arrow], [paintAnyFn, red, triangle, turn(triangle)]]),
   },
