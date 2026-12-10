@@ -24,3 +24,24 @@ test('the board shows a failing example by itself and marks its result', () => {
   assert.equal(shown(shift.machine(i, { solution: true })).outcome?.ok, true);
   assert.equal(shown(shift.machine(i)).outcome, undefined);
 });
+
+test('a failing build selects one example button', () => {
+  const chapter = readChapter('fixtures/values.json');
+  const i = chapter.levels.findIndex((l) => l.id === 'add_one');
+  const wrong = structuredClone(chapter);
+  wrong.levels[i].solution = 'n';
+  const shift = new Shift(chapter), machine = new Shift(wrong).machine(i, { solution: true });
+  const result = shift.check(i, machine);
+  let pressed: string[] = [];
+  const host = {
+    innerHTML: '', hidden: false, addEventListener() {},
+    querySelectorAll() {
+      return [...host.innerHTML.matchAll(/data-example="(-?\d+)"/g)].map(([, k]) => ({ dataset: { example: k },
+        setAttribute(_: string, value: string) { if (value === 'true') pressed.push(k); } }));
+    },
+  };
+  const game = { shift, i, machine, result, solved: false, jobKey: () => 'job' };
+  setupExamples({ game, draw() {} } as unknown as Ctx, host as unknown as HTMLElement).values();
+  assert.equal(pressed.length, 1);
+  assert.equal(host.hidden, false);
+});

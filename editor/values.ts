@@ -51,9 +51,12 @@ function earlierJobs(term: Term, earlier: (name: string) => boolean): Term {
 
 // An example as the board writes it, for picking it.
 export function exampleLabel(shift: Shift, i: number, statement: string, example: Example, core: Core): string {
+  return inputsLabel(shift, i, statement, exampleInputs(shift, i, statement, example), core);
+}
+
+export function inputsLabel(shift: Shift, i: number, statement: string, inputs: Map<string, Term>, core: Core): string {
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
   const shown = shownNames(statement, shift.level(i).showNames);
-  const inputs = exampleInputs(shift, i, statement, example);
   // In the order of the job's inputs, as the board lays them out.
   const order = shift.boardTerms(i, statement, '_').docks.map((d) => d.name);
   return [...inputs].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))

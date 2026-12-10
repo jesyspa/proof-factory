@@ -33,7 +33,7 @@ body:has(dialog.aside[open]) #next-level { visibility: hidden; }
 .to-board .arrow { display: inline-block; color: var(--accent); font-weight: 700; }
 .to-board kbd { font: var(--fs-s) var(--mono); color: var(--quiet); }
 .examples-label { width: 12ch; color: var(--quiet); font-size: var(--fs-s); line-height: 13px; text-align: right; }
-#examples button { white-space: nowrap; }
+#examples button { white-space: nowrap; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
 #carry-layer { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
 /* The left column: the palette at the top; the selection and the layer range
    stand in the bottom corner. */
@@ -125,17 +125,18 @@ body:has(#feedback-open) .side { bottom: 60px; }
 #brief > #problems-box:not([hidden]) { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
 #brief > #problems-box > summary { padding: 4px 0; }
 #brief > #problems-box > :not(summary) { margin: 0 0 4px; }
-#job-target:not([hidden]) + #job:not([hidden]) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+#job-progress { margin-bottom: 8px; }
+#job-progress p { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 6px; color: var(--quiet); font-size: var(--fs-s); }
+#job-progress div { display: flex; gap: 3px; }
+#job-progress div span { flex: 1; height: 7px; border-radius: 2px; background: var(--line); }
+#job-progress div span.done { background: var(--good); }
+#job-progress div span[aria-current] { outline: 2px solid var(--accent); outline-offset: 1px; }
 #job-title { font-size: var(--fs-m); margin: 0 0 6px; }
-/* The task stands out as a card: what to build, at reading size. */
-#job-target { overflow-wrap: anywhere; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); border-inline-start: 4px solid var(--accent); border-radius: 4px; padding: 8px 10px; }
-#job-target h2 { font-size: var(--fs-s); margin: 0; text-transform: uppercase; letter-spacing: .06em; color: var(--quiet); }
-#job-target p { margin: 2px 0 0; font-size: var(--fs-m); line-height: 1.35; font-weight: 600; }
-#job-target:not([hidden]) + #job:not([hidden]) { border-top: 0; margin-top: 6px; padding-top: 0; }
-/* Solved: the title and the target turn green with a check. */
+#job-target { overflow-wrap: anywhere; }
+#job-target p { margin: 0; font-size: var(--fs-m); line-height: 1.35; }
+#job-target:not([hidden]) + #job:not([hidden]) { margin-top: 6px; }
+/* Solved: the title takes a green check. */
 html[data-solved="true"] #job-title::before { content: '✓ '; color: var(--good); }
-html[data-solved="true"] #job-target { background: color-mix(in srgb, var(--good) 12%, var(--panel)); border-inline-start-color: var(--good); }
-html[data-solved="true"] #job-target h2::after { content: ' ✓'; color: var(--good); }
 #job-target details { margin-top: 4px; }
 #job-target summary { cursor: pointer; color: var(--quiet); font-size: var(--fs-s); }
 #job-target ul { margin: 4px 0 0; padding-inline-start: 1.4em; }
@@ -309,7 +310,8 @@ svg#board.placing.sizing { cursor: crosshair; }
 .errors .goto { all: unset; display: inline; vertical-align: top; cursor: pointer; text-decoration: underline dotted; }
 .errors .goto:hover { color: var(--accent); }
 .errors .goto:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.refused { color: var(--bad); }
+.refusal { position: fixed; z-index: 3; max-width: min(22rem, 90vw); padding: 6px 10px; border: 2px solid var(--bad); border-radius: 6px; background: var(--panel); color: var(--bad); font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / .3); pointer-events: none; }
+.refusal[hidden] { display: none; }
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); max-width: 640px; width: 90vw; max-height: 80vh; overflow: auto; }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }
 /* A screen of its own, with nothing of the board behind it. */
@@ -336,15 +338,16 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 #dialog.screen > #privacy-notice { position: fixed; inset: auto 170px 8px; margin: 0; border: 0; background: none; color: var(--quiet); font-size: 12px; gap: 4px 12px; text-align: center; }
 #dialog.screen > #privacy-notice button { font-size: 12px; min-height: 22px; padding-block: 0; }
 /* Beside the board, which stays in sight. */
-#dialog.aside { width: min(420px, 90vw); margin: auto; box-shadow: 0 8px 32px rgb(0 0 0 / .4); }
+#dialog.aside { text-wrap: pretty; width: min(440px, 90vw); margin: auto; box-shadow: 0 8px 32px rgb(0 0 0 / .4); }
 /* The scrim dims the board: while the card is up, the board is out of play. */
 #dialog.aside::backdrop { background: rgb(0 0 0 / .45); }
 /* The solved card: green edge, large heading, one clear way on. */
 #dialog.aside { border: 0; border-top: 5px solid var(--good); background: color-mix(in srgb, var(--good) 8%, var(--panel)); }
-#dialog.aside > h2 { font-size: var(--fs-l); margin-bottom: 8px; color: var(--good); }
-#dialog.aside > h2::before { content: '✓'; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; margin-inline-end: .4em; border-radius: 50%; background: var(--good); color: var(--panel); font-size: .85em; }
+#dialog.aside > h2 { display: flex; align-items: flex-start; font-size: var(--fs-l); margin-bottom: 8px; color: var(--good); text-wrap: balance; }
+#dialog.aside > h2::before { content: '✓'; flex: none; display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; margin-inline-end: .4em; border-radius: 50%; background: var(--good); color: var(--panel); font-size: .85em; }
 #dialog.aside #dialog-buttons { margin-top: 12px; }
-#dialog.aside #dialog-buttons button.primary { flex: 1 1 100%; min-height: 40px; font-size: var(--fs-l); font-weight: 600; }
+#dialog.aside #dialog-buttons button { white-space: nowrap; }
+#dialog.aside #dialog-buttons button.primary { flex: 1; min-height: 40px; font-size: var(--fs-l); font-weight: 600; }
 dialog h2 { margin: 0 0 12px; font-size: var(--fs-l); }
 #dialog-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #dialog.below[open] { display: flex; flex-direction: column; }
@@ -532,7 +535,6 @@ ol.jobs .tick { color: var(--good); font-weight: 400; }
 #level-intro > div { max-width: min(36rem, 90vw); padding: 20px 28px; border-radius: 8px; background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: 0 4px 18px rgb(0 0 0 / .3); }
 #level-intro h2 { margin: 0; font-size: var(--fs-xl); }
 #level-intro p { margin: 8px 0 0; font-size: var(--fs-l); }
-#level-intro .eyebrow-label { font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .06em; color: var(--quiet); margin: 12px 0 0; }
 
 /* Pictures of shapes, colors and painted parts: the outline follows the text color. */
 :root { --paint-metal: #a9b0ad; --paint-red: #d64a3a; --paint-blue: #2a4f9e; --paint-yellow: #f2d33a; }

@@ -60,7 +60,8 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
     if (n && isZone(n) && n.ports.find(p => p.id === port)?.name === value &&
       (bound === undefined || bound === isAbstracted(n, { kind: 'gap', port }))) { rename.close(); return; }
     const refused = value ? game.editParameter(node, port, value, bound) : 'A name is needed.';
-    if (refused) { name.setCustomValidity(refused); name.reportValidity(); return; }
+    // The dialog says it, so the board does not.
+    if (refused) { game.message = ''; name.setCustomValidity(refused); name.reportValidity(); return; }
     rename.close(); ctx.refresh();
   };
 

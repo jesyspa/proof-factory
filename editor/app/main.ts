@@ -15,9 +15,10 @@ import { setupHint } from './interact/hint.ts';
 import { setupKeyboard } from './interact/keyboard.ts';
 import { setupLayerRange } from './interact/layer-range.ts';
 import { setupPalette } from './interact/palette.ts';
-import { renderJob } from './interact/panel.ts';
+import { renderJob, renderProgress } from './interact/panel.ts';
 import { setupPlaytest } from './interact/playtest.ts';
 import { setupProblems } from './interact/problems.ts';
+import { setupRefusal } from './interact/refusal.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
@@ -215,7 +216,8 @@ function main() {
       if (!game.opened) return;
       document.documentElement.dataset.theme = view.scheme;
       document.documentElement.dataset.solved = String(game.solved);
-      toolbar.refresh(); problems.refresh(); hint.refresh(); firstUse.refresh();
+      renderProgress(game, $('job-progress'), !sandbox && !authoring);
+      refusal.refresh(); toolbar.refresh(); problems.refresh(); hint.refresh(); firstUse.refresh();
       leanPanel.invalidate();
       panelsStale = true;
       ctx.draw();
@@ -242,6 +244,7 @@ function main() {
   systemDark.addEventListener('change', () => { if (themeChoice() === 'system') applyTheme(); });
   const theme = () => setTheme(view.scheme === 'dark' ? 'light' : 'dark');
   const behavior = setupBehavior(game, $('job-target'));
+  const refusal = setupRefusal(game, svg, $('refusal'));
   const problems = setupProblems(ctx, $('problems-box'), $('faults'), true);
   const playtest = setupPlaytest(ctx, campaignId, problems.current, $('corner'));
   const toolbar = setupToolbar(ctx, document, playtest.count);
@@ -288,7 +291,7 @@ function main() {
     const goal = $('job-target').querySelector('p');
     if (!goal || authoring || game.job.title === 'Sandbox') return hideIntro();
     intro.querySelector('h2')!.textContent = game.job.title;
-    intro.querySelectorAll('p')[1].textContent = goal.textContent;
+    intro.querySelector('p')!.textContent = goal.textContent;
     intro.classList.add('shown');
     clearTimeout(introTimer);
     introTimer = window.setTimeout(hideIntro, 6000);

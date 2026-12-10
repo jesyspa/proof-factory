@@ -8,7 +8,7 @@ export function setupBehavior(game: Game, target: HTMLElement) {
     open() {
       const spec = game.shift.target(game.i);
       target.hidden = !spec || (!spec.goal && !spec.examples.length);
-      target.innerHTML = target.hidden || !spec ? '' : `<h2>${copy.goal}</h2><p>${esc(spec.goal)}${'claim' in spec ? ` <code>${esc(spec.claim!)}</code>` : ''}</p>`
+      target.innerHTML = target.hidden || !spec ? '' : `<p><b>${copy.goal}</b> ${esc(spec.goal.charAt(0).toLowerCase() + spec.goal.slice(1))}${'claim' in spec ? ` <code>${esc(spec.claim!)}</code>` : ''}</p>`
         + (spec.examples.length ? `<details><summary>${copy.examples}</summary><ul>${spec.examples.map((e) =>
           `<li><code>${inlinePictures(`${e.input} ${'arrow' in e ? '→' : '='} ${e.expected}`)}</code></li>`).join('')}</ul></details>` : '');
     },

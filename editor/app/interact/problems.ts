@@ -12,7 +12,7 @@ import { clearArea } from './toolbar.ts';
 const STATUS_CLASS = { unfinished: 'open', invalid: 'bad', layers: 'bad', unproved: 'open', solved: 'solved' } as const;
 
 // Text with `code` spans.
-const rich = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+export const rich = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 // A number stays on the line of what it is given to, as in `Q 3`.
 const joined = (s: string) => s.replace(/ (\d+)\b/g, '\u00a0$1');
 
@@ -204,7 +204,7 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       list = gameProblems(game);
       const { status, entries, unlisted } = list;
       const hasBehavior = definitionFeedback && game.job.kind === 'def' && status === 'unproved';
-      box.hidden = hasBehavior && !entries.length && !game.message;
+      box.hidden = hasBehavior && !entries.length;
       const total = entries.length + (unlisted ?? 0);
       count.textContent = total ? String(total) : status === 'solved' ? '✓' : '';
       let html = '';
@@ -212,7 +212,6 @@ export function setupProblems(ctx: Ctx, box: HTMLDetailsElement, faults: HTMLEle
       const rows = entries.map((e, i) => entryHTML(e, i, game.flat));
       if (unlisted) rows.splice(entries.filter((e) => e.kind === 'gap').length, 0, `<li class="gap">${unlisted} more ${unlisted === 1 ? 'port' : 'ports'} to pipe</li>`);
       if (rows.length) html += `<ul class="errors">${rows.join('')}</ul>`;
-      if (game.message) html += `<p class="refused">${rich(game.message)}</p>`;
       el.innerHTML = html;
       faults.innerHTML = entries.map((e) => e.kind === 'error' && e.beside ? `<p hidden>${esc(joined(e.text))}</p>` : '').join('');
     },

@@ -10,6 +10,9 @@ import type { Scene } from './scene.ts';
 export function floorCamera(scene: Scene, w: number, h: number): Camera {
   const root = scene.nodes[0];
   const parts: Rect[] = [root, ...root.plugs.flatMap(q => q.pill && q.tag ? [q.pill] : [])];
+  // Room under the output for an example's mark.
+  const output = root.plugs.find(q => q.socket?.kind === 'result')?.pill;
+  if (output) parts.push({ ...output, y: output.y + output.h, h: 30 });
   const x0 = Math.min(...parts.map(r => r.x)), y0 = Math.min(...parts.map(r => r.y));
   const b = { x: x0, y: y0, w: Math.max(...parts.map(r => r.x + r.w)) - x0, h: Math.max(...parts.map(r => r.y + r.h)) - y0 };
   const m = 24, edge = 8;

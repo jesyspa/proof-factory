@@ -52,7 +52,7 @@ export interface DrawOpts {
   canResize?: (id: string) => boolean;
   canDivide?: boolean;
   values?: ReadonlyMap<string, string>; // see `wireValues`
-  outcome?: Outcome; // marked beside the job's output
+  outcome?: Outcome; // marked under the job's output
   labelOpen?: boolean; // see `openLabel`
   nameNote?: boolean; // see `nameLabel`
   unknownNote?: boolean; // see `unknownLabel`; on unless false
@@ -753,7 +753,8 @@ function outcomeTag(scene: Scene, { ok, lines }: Outcome, P: Palette) {
     return look.parts ? look : { ...look, w: textW(line, K.NAME_FONT) + 12 };
   });
   const w = MARK + Math.max(4, ...looks.map(l => l.w)), h = Math.max(24, looks.reduce((sum, l) => sum + l.h, 4));
-  const x = pill.x + pill.w + 10, y = pill.y + (pill.h - h) / 2;
+  // Under the output, clear of the wall its tag stands on.
+  const x = pill.x + (pill.w - w) / 2, y = pill.y + pill.h + 6;
   let top = y + 2;
   const rows = looks.map((look) => {
     const box = { x: x + MARK - 2, y: top, w: look.w, h: look.h };
