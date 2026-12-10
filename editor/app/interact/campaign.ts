@@ -1,6 +1,7 @@
 import type { Scene } from '../../../campaign/schema.mjs';
 import type { CampaignFiles } from '../campaign-files.ts';
 import type { Shift } from '../../level.ts';
+import type { BoardPose } from '../canvas/framing.ts';
 import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
 import type { Ctx, ThemeChoice } from '../view.ts';
@@ -17,7 +18,7 @@ import { welcomeHTML } from './welcome.ts';
 // campaign fetches its manifest, which is all the menu reads; a job's shift
 // loads when the job opens, one shift at a time.
 export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType<typeof setupDialog>, playScene: ReturnType<typeof setupScenes>, hooks: {
-  resetBoard(opening?: boolean): void;
+  resetBoard(opening?: boolean, from?: BoardPose): void;
   theme: { choice(): ThemeChoice; set(choice: ThemeChoice): void };
   leave(): void;
   visit(): void;
@@ -60,15 +61,16 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   async function play(shift: Shift, c: number, scene: Scene, last: string) {
     const seen = game.sceneVariant(shift.chapter.id, scene.id);
     const variant = seen ?? (scene.short && game.sawIntro(scene.introduces!) ? 'short' : 'full');
-    await playScene(shift, c + 1, variant === 'short' ? { ...scene, beats: scene.short! } : scene, last);
+    const from = await playScene(shift, c + 1, variant === 'short' ? { ...scene, beats: scene.short! } : scene, last);
     game.markScene(shift.chapter.id, scene.id, variant, scene.introduces);
+    return from;
   }
   // The scene anchored at `before`, if the player has not seen it.
   const unseen = (shift: Shift, before: string) =>
     shift.chapter.scenes?.find((s) => s.before === before && !game.sawScene(shift.chapter.id, s.id));
 
   // `skipScenes` marks an unseen opening scene as seen instead of playing it.
-  async function open(c: number, i: number, fresh = false, skipScenes = false) {
+  async function open(c: number, i: number, fresh = false, skipScenes = false, from?: BoardPose) {
     const mine = ++request;
     if (!game.outline[c]?.levels[i]) { c = 0; i = 0; }
     if (!files.shift(c)) loading(game.outline[c].title);
@@ -80,13 +82,13 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const shift = files.shift(c)!;
     const scene = unseen(shift, shift.level(i).id);
     if (scene && skipScenes) game.markScene(shift.chapter.id, scene.id);
-    else if (scene) await play(shift, c, scene, 'Start level');
+    else if (scene) from = await play(shift, c, scene, 'Start level');
     if (mine !== request) return;
     game.open(c, i, fresh);
     started = true;
     won = game.solved;
     alreadyWon = game.isSolved(game.c, game.i);
-    hooks.resetBoard(true);
+    hooks.resetBoard(true, from);
     hooks.visit();
     prepareNext();
   }
@@ -159,8 +161,8 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const scene = shift.chapter.scenes?.find((s) => s.id === id);
     if (mine !== request || !scene) return;
     const job = shift.chapter.levels.findIndex((l) => l.id === scene.before);
-    await play(shift, c, scene, job < 0 ? 'Done' : 'Start level');
-    if (mine === request && job >= 0) await open(c, job);
+    const from = await play(shift, c, scene, job < 0 ? 'Done' : 'Start level');
+    if (mine === request && job >= 0) await open(c, job, false, false, from);
   }
 
   // The latest slides before the open job that the player has seen.
@@ -180,18 +182,18 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   // Plays a closing scene still to come, ends a completed shift, then goes on:
   // after a completed shift, to the map, which shows what it opened; with
   // `stay`, nowhere.
-  async function finish(next: () => void, stay = false) {
+  async function finish(next: (from?: BoardPose) => void, stay = false) {
     const scene = closing(), title = owed, c = game.c;
     const then = title && !stay ? () => levels({ landing: c }) : next;
     owed = null;
     dialog.close();
     if (!scene) { hooks.afterOutro(title, then); return; }
-    await play(game.shift, game.c, scene, 'Done');
-    if (!title) { then(); return; }
+    const from = await play(game.shift, game.c, scene, 'Done');
+    if (!title) { then(from); return; }
     const done = () => { dialog.close(); hooks.afterOutro(title, then); };
     dialog.show('Topic complete', prose(title), [['Continue', done]], { primary: true, escape: done });
   }
-  const advance = (job: Job) => finish(() => { open(...job); });
+  const advance = (job: Job) => finish(from => { open(...job, false, false, from); });
 
   function menu() {
     const job = following();
@@ -225,7 +227,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     owed = complete ? chapter.title : null;
     const job = following();
     // After the campaign's last job there is no board to go on to: the map.
-    const onward = () => finish(() => { if (job) open(...job); else levels(); });
+    const onward = () => finish(from => { if (job) open(...job, false, false, from); else levels(); });
     // With no job to move on to, leaving the outro is the end of the shift.
     const stay = scene ? job ? dialog.close : onward : () => finish(() => {}, true);
     dialog.show(`Solved: ${game.job.title}`, prose(outro), [

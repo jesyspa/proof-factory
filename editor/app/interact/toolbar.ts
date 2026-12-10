@@ -4,6 +4,7 @@ import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
 import { floorCamera } from '../canvas/framing.ts';
+import type { BoardPose } from '../canvas/framing.ts';
 import { zoomPreset } from './drag.ts';
 
 type Clear = { left: number; right: number; top: number; bottom: number };
@@ -29,13 +30,15 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
   const zoom = (factor: number) => zoomPreset(ctx, view.camera.scale * factor);
   // A fit requested while the SVG is hidden completes when it has a size,
   // provided the player has not changed the camera in the meantime.
-  let pendingFit: typeof view.camera | undefined;
-  const frame = () => {
+  let pendingFit: { camera: Camera; from?: BoardPose } | undefined;
+  const frame = (from?: BoardPose) => {
     const width = svg.clientWidth, height = svg.clientHeight;
     const clear = clearOf();
-    const camera = floorCamera(game.scene, width - clear.left - clear.right, height - clear.top - clear.bottom);
+    const rect = from && svg.getBoundingClientRect();
+    const aim = from && rect && { scale: from.scale, center: { x: from.center.x - rect.left - clear.left, y: from.center.y - rect.top - clear.top } };
+    const camera = floorCamera(game.scene, width - clear.left - clear.right, height - clear.top - clear.bottom, aim);
     view.camera = { ...camera, x: camera.x - clear.left / camera.scale, y: camera.y - clear.top / camera.scale };
-    pendingFit = width && height ? undefined : view.camera;
+    pendingFit = width && height ? undefined : { camera: view.camera, from };
   };
   const fit = () => { count('fitFloorPresses'); frame(); ctx.draw(); };
   // The board as last shown, to follow it when an edit grows it out of view.
@@ -72,8 +75,8 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     },
     frame, follow,
     resize() {
-      if (pendingFit === view.camera && svg.clientWidth && svg.clientHeight) {
-        frame(); ctx.draw();
+      if (pendingFit?.camera === view.camera && svg.clientWidth && svg.clientHeight) {
+        frame(pendingFit.from); ctx.draw();
       }
     },
     point,

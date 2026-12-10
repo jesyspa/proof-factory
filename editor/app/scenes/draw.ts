@@ -5,6 +5,7 @@ import { portKey, rootOf } from '../../graph.ts';
 import type { Machine } from '../../graph.ts';
 import type { Shift } from '../../level.ts';
 import { blankPresentation } from '../board.ts';
+import type { Rect } from '../board.ts';
 import { context, settle } from '../canvas/geometry.ts';
 import { readParts } from '../canvas/parts.ts';
 import { renderScene } from '../canvas/render.ts';
@@ -24,7 +25,7 @@ const MARGIN = 12;
 // `animation` goes over `markup` to play the beat; without the editor's styles
 // the board stands still as `markup` draws it.
 // `bubble` goes over both.
-export interface BoardDrawing { viewBox: string; markup: string; animation: string; bubble: string; names: Map<string, string> }
+export interface BoardDrawing { viewBox: string; floor: Rect; markup: string; animation: string; bubble: string; names: Map<string, string> }
 
 // The board on the stage at beat i: its own, or else the last one before it,
 // standing still. None before the scene's first board.
@@ -103,7 +104,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
   const width = Math.max(small ? 0 : LEAST.w, stage?.w ?? 0, w + 2 * room), height = Math.max(small ? 0 : LEAST.h, stage?.h ?? 0, h + (room ? 2 * BUBBLE_LANE : 0));
   const said = bubble ? drawBubble(bubble, portTags(machine, scene.nodes[0], bubble.ports), { x, y, w, h }, P) : '';
-  return { bubble: said, animation: played ? played.markup + tags : '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
+  return { floor, bubble: said, animation: played ? played.markup + tags : '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
     names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };
 }
 

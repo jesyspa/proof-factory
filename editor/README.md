@@ -80,7 +80,7 @@ Follow these when changing how the board looks or responds to the player.
 - Show a Build’s set number of argument ports before its function is piped, at least one, so the player can pipe arguments first.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
 - Zooming out removes detail smoothly: at a middle zoom a block shows its input and output types, and further out only its output.
-- A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards.
+- A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards. When a scene hands over to a level, keep the same scale and floor center, shifting or shrinking the board only as needed to clear the level's panels.
 - Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
 - The board uses few text sizes. Blocks on layer 1 and above are drawn smaller on purpose, and their text shrinks with them.
 

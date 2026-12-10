@@ -24,6 +24,7 @@ import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
 import { currentDraft, placementOutcome, placementAreas, sizesOnPlacement } from './interact/placement.ts';
 import { tierWeights } from './camera.ts';
+import type { BoardPose } from './canvas/framing.ts';
 import { detailKey, aimed, ghost, gripTransform, previewPath, renderCarried, renderPlacementAreas, renderScene, sizing, pinned, pinHint } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
@@ -301,12 +302,12 @@ function main() {
     clearTimeout(introTimer);
     introTimer = window.setTimeout(hideIntro, 6000);
   }
-  function resetBoardPanel(opening = false) {
+  function resetBoardPanel(opening = false, from?: BoardPose) {
     if (opening) { leanPanel.close(); hover.reset(); }
     toolbar.reset(); palette.reset(); palette.draw(); $('job-title').textContent = game.job.title; renderJob(game, $('job')); behavior.open();
     layerRange.draw();
     // Framing measures the panels, so they show this job first.
-    ctx.refresh(); toolbar.frame(); ctx.draw();
+    ctx.refresh(); toolbar.frame(from); ctx.draw();
     if (opening) showIntro(); else hideIntro();
   }
   // The corner row wraps where a job's examples are long; the level panel starts under it.

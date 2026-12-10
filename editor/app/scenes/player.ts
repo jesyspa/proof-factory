@@ -1,6 +1,8 @@
 // The full-screen player: one beat at a time, a caption under a board.
 import type { Scene } from '../../../campaign/schema.mjs';
 import type { Shift } from '../../level.ts';
+import type { Rect } from '../board.ts';
+import type { BoardPose } from '../canvas/framing.ts';
 import { esc } from '../canvas/render.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
@@ -16,7 +18,8 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   const caption = dialog.querySelector<HTMLElement>('.scene-caption')!;
   const dots = dialog.querySelector<HTMLElement>('.scene-dots')!;
   const button = (step: string) => dialog.querySelector<HTMLButtonElement>(`[data-step="${step}"]`)!;
-  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; tall: boolean; size: { w: number; h: number }; done(): void } | undefined;
+  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; tall: boolean; size: { w: number; h: number }; done(from?: BoardPose): void } | undefined;
+  let floor: Rect | undefined;
 
   function show() {
     const { shift, number, scene, beat, last } = playing!;
@@ -28,8 +31,10 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
     dialog.classList.toggle('tall', !!(board || card) && playing!.tall);
     stage.classList.toggle('titled', !!card);
     stage.innerHTML = card ? `<div class="scene-card"><p>Topic</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
+    floor = undefined;
     if (board) {
       const drawing = drawBoard(shift, shift.anchor(scene.before), board, palette(), { bubble, room: bubbleRoom(scene.beats), stage: playing!.size });
+      floor = drawing.floor;
       stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup}${drawing.animation}${drawing.bubble}</svg>`);
     }
     // Every caption of the scene takes the same place, the current one shown,
@@ -44,9 +49,18 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   function finish() {
     const current = playing;
     if (!current) return;
+    const svg = dialog.open ? stage.querySelector<SVGSVGElement>('svg') : null;
+    const screen = svg?.getScreenCTM();
+    let from: BoardPose | undefined;
+    if (floor && svg && screen && screen.a > 0) {
+      const center = svg.createSVGPoint();
+      center.x = floor.x + floor.w / 2;
+      center.y = floor.y + floor.h / 2;
+      from = { center: center.matrixTransform(screen), scale: screen.a };
+    }
     playing = undefined;
     dialog.close();
-    current.done();
+    current.done(from);
   }
 
   function step(by: number) {
@@ -73,8 +87,8 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   dialog.addEventListener('close', () => { if (!dialog.open) finish(); });
 
   // Plays `scene` of the shift numbered `number`; `last` names the button
-  // that leaves its final beat. Resolves when the player finishes or skips.
-  return (shift: Shift, number: number, scene: Scene, last: string) => new Promise<void>((done) => {
+  // that leaves its final beat. On finish or skip, return the board's screen pose if it showed one.
+  return (shift: Shift, number: number, scene: Scene, last: string) => new Promise<BoardPose | undefined>((done) => {
     finish();
     // Every beat's board is drawn at the size of the largest. A tall one takes
     // the window's height, with the text beside it.

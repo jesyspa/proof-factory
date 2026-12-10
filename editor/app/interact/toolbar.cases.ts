@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { toScreen } from '../camera.ts';
 import { floorCamera } from '../canvas/framing.ts';
 import type { Ctx } from '../view.ts';
 import { offscreenCue, setupToolbar } from './toolbar.ts';
 
-function board(clientWidth: number, clientHeight: number) {
-  const svg = { clientWidth, clientHeight };
+function board(clientWidth: number, clientHeight: number, clear = { left: 0, right: 0, top: 0, bottom: 0 }) {
+  const svg = { clientWidth, clientHeight, getBoundingClientRect: () => ({ left: 20, top: 40 }) };
   const scene = { range: { lower: 0, upper: 0 }, nodes: [{ x: 10, y: 20, w: 600, h: 400, plugs: [] }] };
   const view = { camera: { x: 0, y: 0, scale: 1 } };
   const ctx = { game: { scene }, svg, view, draw() {} } as unknown as Ctx;
   const el = { querySelector: () => ({}) } as unknown as HTMLElement;
-  return { toolbar: setupToolbar(ctx, el, () => {}, () => ({ left: 0, right: 0, top: 0, bottom: 0 })), svg, view, scene: ctx.game.scene };
+  return { toolbar: setupToolbar(ctx, el, () => {}, () => clear), svg, view, scene: ctx.game.scene };
 }
 
 test('changing the viewport does not reframe a fitted board', () => {
@@ -36,6 +37,27 @@ test('a fit made without a measurable SVG completes once when it is visible', ()
   svg.clientHeight = 550;
   toolbar.resize();
   assert.deepEqual(view.camera, floorCamera(scene, 700, 350));
+});
+
+test('a scene handoff keeps the floor in place, moving or shrinking it only to clear the panels', () => {
+  const { toolbar, svg, view } = board(1000, 800, { left: 60, right: 80, top: 50, bottom: 20 });
+  const pose = { center: { x: 550, y: 440 }, scale: 1.25 };
+  const center = () => toScreen(view.camera, 310, 220);
+  toolbar.frame(pose);
+  assert.equal(view.camera.scale, pose.scale);
+  assert.deepEqual(center(), { x: 530, y: 400 }); // SVG has a screen offset.
+
+  toolbar.frame({ ...pose, center: { ...pose.center, x: 650 } });
+  assert.equal(view.camera.scale, pose.scale);
+  assert.equal(center().y, 400);
+  assert.equal(toScreen(view.camera, 610, 220).x, 912); // Right panel's clearance.
+
+  svg.clientWidth = 740;
+  toolbar.frame(pose);
+  assert.ok(view.camera.scale < pose.scale);
+  assert.ok(Math.abs(toScreen(view.camera, 10, 20).x - 68) < 1e-8);
+  assert.ok(Math.abs(toScreen(view.camera, 610, 420).x - 652) < 1e-8);
+  assert.ok(Math.abs(center().y - 400) < 1e-8);
 });
 
 test('a cue points toward a board left out of the open part of the view', () => {
