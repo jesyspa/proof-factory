@@ -37,6 +37,7 @@ export const K = {
   ADD_PORT_INSET: 5,
   PAD: 40, // a region's margin, wide enough for a wire
   BAND: 30, // layer 1's gutter beside and below the floor
+  STEP_GUTTER: 36, // between a step's foot and the next step's tags
   GAPX: 30, // between blocks in a row
   GAPY: 64, // between rows: a wire run from outlet tags to input tags
   PORTS: 56, // the input tags and the first row's wire lanes
@@ -367,8 +368,12 @@ function neededLayers(ctx: Ctx, zone: NodeId): number {
   return top;
 }
 
-// The head of a layer's region: its row of inputs, or a margin.
-export const headOf = (ctx: Ctx, zone: NodeId, r: number) => (portLayers(ctx, zone).has(r) ? K.PORTS : 14) * regionUnit(ctx, zone, r);
+const stepGutter = (ctx: Ctx, zone: NodeId, r: number, top = (ctx.p.islands[zone]?.length ?? 0) + 1) =>
+  r > 0 && r < top && terraced(ctx.parts.byId.get(zone)!) ? K.STEP_GUTTER * regionUnit(ctx, zone, r) : 0;
+
+// The head of a layer's region: a gutter under the step above, then its input row or margin.
+export const headOf = (ctx: Ctx, zone: NodeId, r: number, top?: number) =>
+  stepGutter(ctx, zone, r, top) + (portLayers(ctx, zone).has(r) ? K.PORTS : 14) * regionUnit(ctx, zone, r);
 
 // Dependency rows: a part sits below the parts that feed it.
 function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u = 1): { w: number; h: number; at: Map<NodeId, Pt> } {
@@ -488,11 +493,12 @@ function column(ctx: Ctx, part: PartInfo): number | undefined {
 
 export function zonePortTags(ctx: Ctx, part: PartInfo) {
   const goal = column(ctx, part);
-  const bands = new Map([...portLayers(ctx, part.id)].map(([r, ports]) => {
+  return [...portLayers(ctx, part.id)].flatMap(([r, ports]) => {
     const above = r > 0 ? ctx.p.islands[part.id]?.[r - 1] : undefined;
     const rail = r === 0 ? ctx.p.floors[part.id] : above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
     const topWall = !above && r === (banded(ctx, part.id) ? 1 : 0);
-    const u = regionUnit(ctx, part.id, r), y = topWall ? 0 : regionTop(ctx, part.id, r);
+    const u = regionUnit(ctx, part.id, r);
+    const y = topWall ? 0 : regionTop(ctx, part.id, r) + stepGutter(ctx, part.id, r);
     const opening = r === 0 && part.kind === 'machine' ? ctx.p.floorInputs : undefined;
     const inset = portInset(part) * u;
     let ordered = ports, gap = 0;
@@ -542,55 +548,8 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
         left = tag.pill.x + tag.pill.w + 12;
       }
     }
-    return [r, tags] as const;
-  }));
-  // A type drops straight onto the input it types, without reordering either row.
-  // One far off keeps its jog: a step's contents stand at its left.
-  const targets = new Map<string, string>();
-  for (const w of ctx.links) {
-    if (w.from.node !== part.id || w.to.node !== part.id || w.to.port.kind !== 'type') continue;
-    const from = portKey(w.from.port);
-    if (!targets.has(from)) targets.set(from, `port:${w.to.port.port}`);
-  }
-  const pills = new Map([...bands.values()].flat().map(q => [q.o.key, q.pill]));
-  // How far right of a tag's type box the block that builds its type gives it.
-  const built = (tag: { o: PlugInfo; pill: Rect; u: number }) => {
-    const w = ctx.links.find(w => w.to.node === part.id && w.to.port.kind === 'type' && `port:${w.to.port.port}` === tag.o.key && w.from.port.kind === 'out');
-    const box = w && ctx.p.boxes[w.from.node];
-    const out = box && outletPill(ctx.parts.byId.get(w.from.node)!, box.w, box.h);
-    if (!out || out.side !== 'bottom') return 0;
-    const dx = box.x + tagAnchor(out.rect, 'bottom', out.boxed).x * factor(ctx, w.from.node) - tag.pill.x - K.TYPEBOX * tag.u / 2;
-    return dx;
-  };
-  // How far a tag stands off a socket it feeds, where that is a step to the side.
-  const fed = (tag: { o: PlugInfo; at: Pt }) => {
-    const near: number[] = [];
-    for (const w of ctx.links) {
-      if (w.from.node !== part.id || portKey(w.from.port) !== tag.o.key || w.to.node === part.id) continue;
-      const to = ctx.parts.byId.get(w.to.node), box = ctx.p.boxes[w.to.node];
-      const socket = to?.shape === 'block' && box && blockTagLayout(to, box.w).find(q => q.s.key === portKey(w.to.port));
-      const dx = socket ? box.x + socket.at.x * factor(ctx, w.to.node) - tag.at.x : Infinity;
-      if (Math.abs(dx) < K.PAD / 2) near.push(dx);
-    }
-    // The nearest: one already straight stays so.
-    return near.sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0;
-  };
-  const floor = ctx.p.floors[part.id];
-  for (const [r, tags] of [...bands].sort(([a], [b]) => a - b)) {
-    if (!r || !terraced(part) || !floor) continue;
-    const end = floor.x + floor.w - (tags.at(-1)!.pill.x + tags.at(-1)!.pill.w) - addPortSpace(part);
-    let slack = Math.max(0, end), left = tags[0].pill.x - K.PAD / 2;
-    for (const tag of tags) {
-      const value = pills.get(targets.get(tag.o.key) ?? '');
-      const desired = value ? value.x + K.TYPEBOX / 2 - tag.at.x : built(tag);
-      const x = Math.max(left, tag.pill.x + (desired > 0 && desired <= tag.pill.w ? Math.min(desired, slack) : Math.min(fed(tag), slack)));
-      slack -= Math.max(0, x - tag.pill.x);
-      tag.at.x += x - tag.pill.x;
-      tag.pill.x = x;
-      left = x + tag.pill.w + 12 * tag.u;
-    }
-  }
-  return [...bands.values()].flat();
+    return tags;
+  });
 }
 
 export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: ReturnType<typeof zonePortTags>) {
@@ -724,7 +683,7 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
       ...[...own.at].map(([id, at]): [NodeId, Pt] => [id, { x: at.x + (w - own.w) / 2, y: at.y + said.h + K.GAPY }]),
     ]) });
   }
-  const head = (r: number) => headOf(ctx, zone, r);
+  const head = (r: number) => headOf(ctx, zone, r, top);
   const contentW = (r: number) => Math.max(flows.get(r)!.w, portsWidth(part, ports.get(r), u(r)));
   const result = part.sockets.find(s => s.key === 'result');
   const flowH = flows.get(0)!.h;
@@ -1044,36 +1003,6 @@ function flankHolders(ctx: Ctx, root: NodeId, board: Pick<Machine, 'nodes' | 'wi
 }
 const FLANK = 18;
 
-// Moves a block that builds an input's type over the tag's type box, where the
-// block has room there and its wire drops clear.
-function dropTypes(ctx: Ctx, zone: NodeId) {
-  const part = ctx.parts.byId.get(zone)!;
-  if (!terraced(part) || !banded(ctx, zone)) return;
-  const ports = zonePortTags(ctx, part);
-  const kids = (ctx.children.get(zone) ?? []).filter(id => ctx.p.boxes[id]);
-  const moved = new Set<NodeId>();
-  const drops = ctx.links.flatMap(w => {
-    if (w.to.node !== zone || w.to.port.kind !== 'type' || w.from.port.kind !== 'out' || !kids.includes(w.from.node)) return [];
-    const port = portKey({ kind: 'port', port: w.to.port.port });
-    const tag = ports.find(t => t.o.key === port);
-    return tag ? [{ id: w.from.node, tag }] : [];
-  }).sort((a, b) => a.tag.pill.x - b.tag.pill.x);
-  for (const { id, tag } of drops) {
-    if (moved.has(id) || ctx.p.moved[id]) continue;
-    moved.add(id);
-    const box = ctx.p.boxes[id], out = outletPill(ctx.parts.byId.get(id)!, box.w, box.h);
-    if (out?.side !== 'bottom') continue;
-    const at = tag.pill.x + K.TYPEBOX * tag.u / 2;
-    const x = at - tagAnchor(out.rect, 'bottom', out.boxed).x * factor(ctx, id);
-    const old = extent(ctx, id), next = { ...old, x: old.x + x - box.x };
-    const lane = { x: at - 8, y: old.y + old.h, w: 16, h: tag.pill.y - old.y - old.h };
-    const others = kids.filter(k => k !== id).map(k => extent(ctx, k));
-    if (next.x < 8 || next.x + next.w > ctx.p.boxes[zone].w - 8 || lane.h < 0) continue;
-    if (others.some(e => overlaps(grown(next, K.GAPX / 2, 0), e) || overlaps(lane, e)) || ports.some(p => p !== tag && (overlaps(lane, p.pill) || overlaps(next, p.pill)))) continue;
-    box.x = x;
-  }
-}
-
 // The width of each layer above a zone's floor, from layer 1 up: what stands on
 // it or higher, and no more than the zone.
 export function stepWidths(ctx: Ctx, zone: NodeId): number[] {
@@ -1135,7 +1064,6 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
   if (simple && floorWires) clearFunctionApproaches(ctx, root, floorWires);
   if (opening) flankHolders(ctx, root, opening === true ? { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] } : opening());
   if (opening) standOverBuilds(ctx, root);
-  for (const id of ctx.parts.order) if (ctx.p.floors[id]) dropTypes(ctx, id);
   terrace(ctx);
 }
 
@@ -1176,7 +1104,7 @@ function region(ctx: Ctx, zone: NodeId, r: number, skip: NodeId): { area: Rect; 
   }
   if (part.shape !== 'zone') return { area: { x: 10, y: K.HEAD, w: box.w - 20, h: box.h - K.HEAD - 10 }, blocked };
   const area = clone(layerRect(ctx, zone, r) ?? ctx.p.floors[zone]);
-  const t = regionTop(ctx, zone, r) + (portLayers(ctx, zone).has(r) ? K.PORTS : 8) * regionUnit(ctx, zone, r);
+  const t = regionTop(ctx, zone, r) + headOf(ctx, zone, r) - (portLayers(ctx, zone).has(r) ? 0 : 6 * regionUnit(ctx, zone, r));
   area.h -= t - area.y; area.y = t;
   if (r === 0) area.h -= K.RESULT;
   if (r >= 1) blocked.push(grown(ctx.p.floors[zone], 4, 4));
@@ -1400,7 +1328,7 @@ function ensureLayers(ctx: Ctx, zone: NodeId) {
   if (top >= 1 && !banded(ctx, zone)) {
     const floor = ctx.p.floors[zone];
     const hasWork = (ctx.children.get(zone) ?? []).some(id => layerOfPart(ctx, id) === 1);
-    const room = headOf(ctx, zone, 1) + (hasWork ? K.PILL + K.BH + K.PILL + K.GAPY : 12) * regionUnit(ctx, zone, 1);
+    const room = headOf(ctx, zone, 1, top) + (hasWork ? K.PILL + K.BH + K.PILL + K.GAPY : 12) * regionUnit(ctx, zone, 1);
     for (const id of ctx.children.get(zone) ?? []) { const b = ctx.p.boxes[id]; if (b) { b.x += K.BAND; b.y += room; } }
     for (const r of ctx.p.islands[zone] ?? []) { r.x += K.BAND; r.y += room; }
     ctx.p.boxes[zone].w += 2 * K.BAND;
@@ -1425,7 +1353,7 @@ function ensureLayers(ctx: Ctx, zone: NodeId) {
   for (let r = islands.length + 2; r <= top; r++) {
     const under = islands.at(-1);
     const u = regionUnit(ctx, zone, r);
-    const h = headOf(ctx, zone, r) + (K.PILL + K.BH + K.PILL + K.GAPY) * u;
+    const h = headOf(ctx, zone, r, top) + (K.PILL + K.BH + K.PILL + K.GAPY) * u;
     for (const id of ctx.children.get(zone) ?? []) {
       const b = ctx.p.boxes[id];
       if (b) b.y += h;

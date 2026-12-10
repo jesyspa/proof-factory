@@ -95,13 +95,21 @@ test('a machine steps up to the left, its inputs on their layer\'s wall', () => 
   }
 });
 
-test('each step starts at the left wall and no wire rises above its layer', () => {
+test('terraced frames keep declaration order and leave a wire lane above the next row', () => {
   const shifts = shiftFixtures('fixtures/boards.json');
   const game = deferredGame(shifts);
   game.open(0, shifts[0].index.get('copies')!, true);
   game.refineRoutes();
-  assert.ok(game.scene.full!.nodes[0].steps!.length > 1);
-  assert.deepEqual(shapeFaults(game.scene.full!), []);
+  const scene = game.scene.full!, frame = scene.nodes[0];
+  const [lower] = frame.steps!;
+  assert.ok(frame.steps!.length > 1);
+  const tags = frame.plugs.filter(q => q.outlet?.kind === 'port' && q.layer === frame.layer + 1);
+  assert.ok(tags.length >= 2 && tags.every((tag, i) => !i || tags[i - 1].pill!.x < tag.pill!.x));
+  const rowY = tags[0].pill!.y;
+  assert.ok(lower.y < rowY);
+  const type = scene.wires.find(w => w.wire.to.node === frame.id && w.wire.to.port.kind === 'type' && w.from.y < lower.y && w.to.y > rowY)!;
+  assert.ok(type.path.some((p, i) => i > 0 && p.y === type.path[i - 1].y && p.x !== type.path[i - 1].x && p.y > lower.y && p.y < rowY));
+  assert.deepEqual(shapeFaults(scene), []);
 });
 
 test('a board stored before the frame was terraced loads terraced', () => {
