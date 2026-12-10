@@ -177,8 +177,8 @@ function main() {
       const core = game.result.core;
       const values = examples.values(), outcome = examples.outcome();
       // A player who has finished no job has yet to learn what an orange dot asks.
-      const labelOpen = !game.outline.some((shift, c) => shift.levels.some((_, i) => game.isSolved(c, i)));
-      const nameNote = game.nameNoteShows();
+      const labelOpen = view.placing ? undefined : !game.outline.some((shift, c) => shift.levels.some((_, i) => game.isSolved(c, i)));
+      const nameNote = !view.placing && game.nameNoteShows();
       const unknownNote = game.unknownNoteFits();
       const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, outcome, labelOpen, nameNote, unknownNote];
       if (shown.some((v, i) => v !== drawn[i])) {
