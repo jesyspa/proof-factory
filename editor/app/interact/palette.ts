@@ -1,5 +1,5 @@
 // The palette: the blocks a job allows, grouped as in the old editor, with
-// digit shortcuts and a line that says how placing a block works.
+// digit shortcuts.
 import { lambdaTitle } from '../../graph.ts';
 import { zoneLabels } from '../../../campaign/container-implementations.mjs';
 import { blockLabel, blockSymbol } from '../../../core/notation.ts';
@@ -26,7 +26,6 @@ export interface Section { title: string; family?: boolean; items: Item[] }
 
 // Free hotkey slots take these first, then the job's other blocks.
 const TOOLS_FIRST = ['build', 'lambda', 'match', 'self', 'number', 'pi', 'map', 'bind'];
-export const PLACING_LINE = 'Click or Enter places it under the pointer (Shift keeps placing)';
 
 // `congrArg` is about equality though Lean names it outside `Eq`.
 const family = (name: string) => name === 'congrArg' ? 'Eq' : name.includes('.') ? name.split('.')[0] : null;
@@ -79,8 +78,6 @@ export function paletteItems(game: Game): Section[] {
   return sections;
 }
 
-export const FEEDING_LINE = 'Click or Enter places it under the pointer, piped to the selected input';
-
 export interface BoardDrop {
   over(e: { clientX: number; clientY: number }): boolean;
   carryTo(e: { clientX: number; clientY: number }): void;
@@ -89,7 +86,7 @@ export interface BoardDrop {
 
 const same = (a: Ctx['view']['placing'], b: Ctx['view']['placing']) => JSON.stringify(a) === JSON.stringify(b);
 
-export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: HTMLElement) {
+export function setupPalette(ctx: Ctx, el: HTMLElement, bar: HTMLElement) {
   const { view } = ctx;
   const carry = document.querySelector<HTMLElement>('#carry')!;
   const carryLayer = carry.querySelector<HTMLElement>('#carry-layer')!;
@@ -283,8 +280,6 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       carry.hidden = !view.placing || !at || (layer === 0 && !ctx.game.hasLayerWork);
       carryLayer.textContent = `Layer ${Math.max(0, layer)}`;
       raise.hidden = lower.hidden = true;
-      // A part that is drawn shows its corner on the board instead of a line.
-      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build block' : !view.placing || sized ? '' : view.feeding ? FEEDING_LINE : PLACING_LINE;
     },
   };
 }
