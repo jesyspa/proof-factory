@@ -157,17 +157,13 @@
         },
         {
           "id": "b2",
-          "text": "Types are made on {canvasLevel:1}, the layer above the values, where one `Nat` block gives the input `n` its type and another gives the output its type. A pink `Type` label marks a place where a type comes out or goes in.",
+          "text": "Types are made on {canvasLevel:1}, above the values: here a `Nat` block gives the output its type, while the input has a fixed `Nat` label. A pink `Type` label marks a place where a type comes out or goes in.",
           "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
         },
         {
           "id": "b3",
-          "text": "A bigger type is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the type of `x`.",
-          "board": {
-            "upper": true,
-            "statement": "(x : Nat × Bool) : Nat",
-            "term": "match x with\n  | Prod.mk a b => a"
-          }
+          "text": "A bigger type is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the type of the pair on the output.",
+          "board": { "upper": true, "statement": "(n : Nat) (b : Bool) : Nat × Bool", "term": "Prod.mk n b" }
         },
         {
           "id": "b4",
