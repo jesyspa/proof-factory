@@ -88,6 +88,8 @@ Follow these when changing how the board looks or responds to the player.
 
 - Feedback appears where the player is looking: test results, example values and the expected output sit on the board, by the pipes and ports they belong to.
 - A blueprint describes a function: no example values or evaluation animation inside it, even when a solved job feeds the function it delivers.
+- A scene keeps its caption area the height of its longest caption on every beat, so that the board keeps its scale and place.
+- A scene board that is not run shows its example values from the start, on the pipes outside any blueprint, so the results it makes can be compared; only a run brings values in one by one.
 - A part being dragged or placed stays under the pointer and shows any conflict while it moves; a placed one that will land elsewhere has that spot outlined as well. The wash over where it is taken is made of plain rectangles. When a dialog blocks the board, the screen shows that it does.
 - The player draws a Match, blueprint or zone at the size they want while placing it.
 - Pause teaching notes on the board while placement is armed, so neither the preview nor the landing outline is covered. Restore any note that still applies when placement ends.

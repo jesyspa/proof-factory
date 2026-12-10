@@ -96,7 +96,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const values = board.values && wireValues(machine, report, result.core, exampleInputs(shift, i, board.statement, board.values), [], idle);
   const played = board.play ? overlay(board.play, scene, P, idle) : undefined;
   const shownValues = values && new Map([...values].filter(([key]) => !played?.covered(key)));
-  const tags = shownValues ? valueRuns(scene, shownValues, P, idle) : '';
+  const tags = shownValues ? valueRuns(scene, shownValues, P, idle, !!played) : '';
   if (played?.folded.size) markup = classed(markup, 'scene-fold', (kind, id) => kind === 'wire' && played.folded.has(id));
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;

@@ -32,7 +32,10 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
       const drawing = drawBoard(shift, shift.anchor(scene.before), board, palette(), { bubble, room: bubbleRoom(scene.beats), stage: playing!.size });
       stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup}${drawing.animation}${drawing.bubble}</svg>`);
     }
-    caption.innerHTML = prose(text);
+    // Every caption of the scene takes the same place, the current one shown,
+    // so the caption area is the height of the longest and the board keeps its scale.
+    caption.innerHTML = scene.beats.map((b, i) => i === beat ? `<div class="scene-line">${prose(text)}</div>`
+      : `<div class="scene-line" aria-hidden="true">${prose(b.text)}</div>`).join('');
     dots.innerHTML = scene.beats.map((_, i) => `<i${i === beat ? ' class="current"' : ''}></i>`).join('');
     button('back').disabled = beat === 0;
     button('next').textContent = beat === scene.beats.length - 1 ? last : 'Next';

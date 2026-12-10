@@ -116,6 +116,22 @@ test('a sealed zone takes the values inside it along', () => {
   for (const [x, y, w, h] of values) assert.ok(x + w < zx || x > zx + zw || y + h < zy || y > zy + zh);
 });
 
+// A board that holds a blueprint is never run, but its results stand on the
+// pipes outside the blueprint from the start, so that they can be compared.
+test('a still board shows its values at once, none of them in a blueprint', () => {
+  const pictures = new Shift(readChapter('fixtures/pictures.json'));
+  const { markup, animation } = drawBoard(pictures, 0, { statement: '(s : Shape) : Image', term: 'let f := fun x => Image.paint Color.blue x; f s', values: { s: 'Shape.arrow' } }, PALETTES.light);
+  assert.equal(animation, '');
+  assert.doesNotMatch(markup, /scene-value/);
+  const values = [...markup.matchAll(/data-value="([^"]*)"/g)].map(([, wire]) => wire);
+  // The shape into the Build and the image out of it.
+  assert.equal(values.length, 2);
+  const shift = pictures, { machine } = shift.sceneBoard(0, { statement: '(s : Shape) : Image', term: 'let f := fun x => Image.paint Color.blue x; f s' });
+  const zone = machine.nodes.find((n) => n.kind === 'lambda')!.id;
+  const inside = new Set(machine.nodes.filter((n) => 'zone' in n && n.zone === zone).map((n) => n.id));
+  assert.ok(machine.wires.filter((w) => values.includes(w.id)).every((w) => !inside.has(w.to.node) && w.to.node !== zone));
+});
+
 test('a beat without a board keeps the one before it on the stage, standing still', () => {
   const beats = [{}, { board: { statement: '(n : Nat) : Nat', term: 'n', play: 'run' as const } }, {}];
   assert.equal(stageBoard(beats, 0), undefined);
