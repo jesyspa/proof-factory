@@ -62,10 +62,10 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['State.mk', ['state']], ['State.run', ['run']],
 
   ['match_and', ['swap', '∧']],
-  ['paint_with', ['paint with']], ['paint_any', ['paint any']], ['paint_maker', ['paint maker']], ['sum_pair', ['add pair']], ['paint_pair', ['paint pair']],
+  ['paint_with', ['paint with']], ['paint_any', ['paint any']], ['paint_maker', ['paint maker']], ['paint_pair', ['paint pair']],
   ['two', ['two']], ['plusTwo', ['+2']], ['pred', ['−1']], ['add', ['add']], ['double', ['double']], ['mul', ['multiply']],
   ['succ_congr', ['∀ a b, a = b → a + 1 = b + 1']], ['zero_add', ['∀ n, 0 + n = n']], ['succ_add', ['∀ m n, m + 1 + n = m + n + 1']], ['add_comm', ['∀ m n, m + n = n + m']],
-  ['iterate', ['repeat']], ['negate', ['not']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['safe_pred', ['−1 if possible']], ['try_pred', ['−1 if possible']], ['both_true', ['both true']],
+  ['iterate', ['repeat']], ['negate', ['not']], ['flag_to_number', ['flag as number']], ['swap', ['swap']], ['try_pred', ['−1 if possible']], ['both_true', ['both true']],
   ['length', ['length']], ['append', ['join']], ['map', ['map']],
   ['append_nil', ['join with empty']], ['reverse', ['reverse']],
   ['reverse_append_singleton', ['∀ xs x, reverse (join xs [x]) = cons x (reverse xs)']],

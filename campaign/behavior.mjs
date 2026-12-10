@@ -326,7 +326,6 @@ const suiteTable = {
     mirror: examples(sumsIn.map((x) => [nat, bool, x])),
     sum_cases: examples(sumsIn.map((x) => [nat, bool, nat, inc, asNum, x])),
     with_default: examples([[nat, none(nat), three], [nat, some(nat, two), three], [bool, some(bool, no), yes]]),
-    safe_pred: examples([[zero], [one], [four]]),
     option_map: examples(optionMaps),
     distribute: examples(sumsIn.map((x) => [nat, nat, bool, pair(nat, call('Sum', nat, bool), three, x)])),
   },
