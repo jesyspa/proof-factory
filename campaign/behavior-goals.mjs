@@ -36,7 +36,6 @@ const choices = {
   pack: 'Pair the number with the flag.',
   copy: 'Pair the number with itself.',
   first_number: 'Return the first number of the pair.',
-  sum_pair: 'Add the two numbers in the pair.',
   swap: 'Return a pair with the flag first and the number second.',
   negate: 'Return the other flag: false for true, and true for false.',
   uncurry: 'Run the function on the two numbers in the pair, one at a time.',
@@ -47,7 +46,6 @@ const choices = {
   try_pred_twice: 'Return the number two smaller, or no number if there is none.',
   is_zero: 'Return true exactly when the number is zero.',
   add: 'Add m and n by counting n down to 0.',
-  is_even: 'Return true exactly when the number is even.',
   mul: numbers.mul,
 };
 
@@ -70,15 +68,14 @@ const goals = {
   Products: {
     order_part: 'Paint the order’s shape in the order’s color.',
     turned_order: 'Return the order with its shape turned a quarter turn clockwise.',
-    double_order: 'Return the order with its count doubled.',
     pack: 'Pair the color with the shape.',
-    with_turn: 'Pair the shape with the shape turned a quarter turn clockwise.',
     first_number: 'Return the number in the pair.',
-    sum_pair: choices.sum_pair,
     paint_pair: 'Paint the shape in the pair in the color in the pair.',
     swap: 'Return a pair with the shape first and the color second.',
     uncurry: 'Use the function on the color and the shape in the pair, one at a time.',
     curry: 'Return a function that takes a color and a shape one at a time and uses the given function on them as a pair.',
+    trade_colors: 'Swap the two colors, keeping the shape in place.',
+    merge_orders: 'Return an order with the first order’s color, the second order’s shape and both counts added.',
   },
   Records: records,
   Sums: {
@@ -93,7 +90,9 @@ const goals = {
     regroup: 'Return a shape or a color on the left, keeping which it is, and a number on the right.',
     same_side: 'Return true exactly when both sums hold the same side.',
   },
-  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(numbers, 'two', 'double', 'iterate') },
+  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(numbers, 'two', 'double', 'iterate'),
+    half: 'Return half of the number, rounding down.',
+    try_sub: 'Subtract n from m, or return no number if the result would be below 0.' },
 
   Polymorphism: {
     same: 'Return the value unchanged.',

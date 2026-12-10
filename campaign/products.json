@@ -46,15 +46,6 @@
       "solution": "Order.mk (Order.color o) (Shape.turn (Order.shape o)) (Order.count o)"
     },
     {
-      "id": "double_order",
-      "title": "Double order",
-      "kind": "def",
-      "statement": "(o : Order) : Order",
-      "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "o": "Order.mk Color.yellow Shape.square 2" }, { "o": "Order.mk Color.red Shape.triangle 4" }],
-      "solution": "Order.mk (Order.color o) (Order.shape o) (Order.count o + Order.count o)"
-    },
-    {
       "id": "pack",
       "title": "Pair",
       "kind": "def",
@@ -64,16 +55,6 @@
       "start": "Prod.mk c _",
       "solution": "Prod.mk c s",
       "leanNote": "Lean writes a pair as `(a, b)`, and “pair” is the constant `Prod.mk`."
-    },
-    {
-      "id": "with_turn",
-      "title": "With its turn",
-      "kind": "def",
-      "statement": "(s : Shape) : Shape × Shape",
-      "allows": { "constants": ["Prod.mk", "Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Prod.mk"],
-      "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "solution": "Prod.mk s (Shape.turn s)"
     },
     {
       "id": "first_number",
@@ -87,23 +68,13 @@
       "solution": "match x with\n  | Prod.mk n s => n"
     },
     {
-      "id": "sum_pair",
-      "title": "Pair total",
-      "kind": "def",
-      "statement": "(x : Nat × Nat) : Nat",
-      "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "values": [{ "x": "Prod.mk 3 5" }, { "x": "Prod.mk 0 4" }],
-      "start": "match x with\n  | Prod.mk m n => m + _",
-      "solution": "match x with\n  | Prod.mk m n => m + n"
-    },
-    {
       "id": "paint_pair",
       "title": "Painted pair",
       "kind": "def",
-      "intro": "Paint the shape in the pair with the color in the pair. Place a Match from the Blocks panel and pipe the pair to it.",
+      "intro": "Paint the shape in the pair with the color in the pair. The Match is open, with the color already piped to “paint”.",
       "statement": "(x : Color × Shape) : Image",
       "allows": { "constants": ["Image.paint"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["match"],
+      "start": "match x with\n  | Prod.mk c s => Image.paint c _",
       "values": [{ "x": "Prod.mk Color.yellow Shape.square" }, { "x": "Prod.mk Color.blue Shape.arrow" }],
       "solution": "match x with\n  | Prod.mk c s => Image.paint c s"
     },
@@ -111,8 +82,10 @@
       "id": "swap",
       "title": "Swap",
       "kind": "def",
+      "intro": "Put the shape first and the color second. Place a Match from the Blocks panel and pipe the pair to it.",
       "statement": "(x : Color × Shape) : Shape × Color",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["match", "Prod.mk"],
       "values": [{ "x": "Prod.mk Color.blue Shape.triangle" }, { "x": "Prod.mk Color.red Shape.square" }],
       "solution": "match x with\n  | Prod.mk c s => Prod.mk s c"
     },
@@ -144,6 +117,32 @@
       "toolValues": ["Color.red", "Shape.arrow"],
       "leanNote": "Turning a function on pairs into one that takes its inputs one at a time is called currying, after the logician Haskell Curry.",
       "outro": "The pipe to the output shows the function fed red and then an arrow. A function on pairs and a two-input function can each be built from the other, so either one can do the other’s work."
+    },
+    {
+      "id": "trade_colors",
+      "title": "Trade colors",
+      "kind": "def",
+      "intro": "Make the two colors trade places and leave the shape where it is. The first value here is itself a pair, and a Match can go inside a case to open it.",
+      "statement": "(x : (Color × Shape) × Color) : (Color × Shape) × Color",
+      "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [
+        { "x": "Prod.mk (Prod.mk Color.red Shape.arrow) Color.blue" },
+        { "x": "Prod.mk (Prod.mk Color.yellow Shape.square) Color.red" }
+      ],
+      "solution": "match x with\n  | Prod.mk p d => match p with\n    | Prod.mk c s => Prod.mk (Prod.mk d s) c"
+    },
+    {
+      "id": "merge_orders",
+      "title": "Merged order",
+      "kind": "def",
+      "intro": "Make one order out of two: the first order’s color, the second order’s shape, and the two counts added together.",
+      "statement": "(x : Order × Order) : Order",
+      "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "values": [
+        { "x": "Prod.mk (Order.mk Color.red Shape.arrow 3) (Order.mk Color.blue Shape.square 2)" },
+        { "x": "Prod.mk (Order.mk Color.yellow Shape.triangle 1) (Order.mk Color.red Shape.arrow 4)" }
+      ],
+      "solution": "match x with\n  | Prod.mk a b => Order.mk (Order.color a) (Order.shape b) (Order.count a + Order.count b)"
     }
   ],
   "scenes": [
