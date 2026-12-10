@@ -49,18 +49,36 @@ export function sizesOnPlacement(tool: Placement) {
   return tool.kind === 'lambda' || tool.kind === 'pi' || tool.kind === 'match' || tool.kind === 'map' || tool.kind === 'bind';
 }
 
+// A part drawn corner to corner: one corner is pinned, and the other follows
+// the pointer. `hint` says how to finish, the first time a corner waits.
 export type ZoneDraft = {
   tool: Placement;
   presentation: Presentation;
   range: Range;
-  camera: Camera;
   press: Pt;
   to?: Pt;
+  hint?: boolean;
 };
 
+// The draft, dropped once the tool, the board or the layer range has changed.
 export function currentDraft(game: Game, view: View) {
   const d = view.zoneDraft;
-  if (d && d.tool === view.placing && d.presentation === game.presentation && d.range === game.range && d.camera === view.camera) return d;
+  if (d && d.tool === view.placing && d.presentation === game.presentation && d.range === game.range) return d;
+  view.zoneDraft = undefined;
+}
+
+// Pins the first corner of a part that is drawn, where there is a zone to take it.
+export function pinCorner(game: Game, view: View, press: Pt): ZoneDraft | undefined {
+  const tool = view.placing;
+  if (!tool || !sizesOnPlacement(tool) || placementAt(game, view, press).zone === undefined) return;
+  return view.zoneDraft = { tool, presentation: game.presentation, range: game.range, press };
+}
+
+// How far on screen the pointer goes from the pinned corner before it draws a
+// size; nearer than that, the part takes its own.
+const DRAWS_FROM = 5;
+export function drawTo(draft: ZoneDraft, camera: Camera, to: Pt) {
+  draft.to = Math.hypot(to.x - draft.press.x, to.y - draft.press.y) * camera.scale > DRAWS_FROM ? to : undefined;
 }
 
 export function placementAim(game: Game, view: View, pointer: Pt) {

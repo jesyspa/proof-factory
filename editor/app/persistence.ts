@@ -112,6 +112,7 @@ export class SaveStore {
   private variants = new Map<string, 'full' | 'short'>();
   private intros = new Set<string>();
   private unknownNoted?: string;
+  private drawHinted = false;
   private storage: Storage | null;
   private prefix: string;
   private failed = false;
@@ -177,6 +178,15 @@ export class SaveStore {
     if (this.unknownNoted !== undefined || text(this.read(this.unknownKey))) return;
     this.unknownNoted = keyOf(job);
     this.write(this.unknownKey, this.unknownNoted);
+  }
+
+  /** Whether to say how a part is drawn: true once, then never again. */
+  takeDrawHint() {
+    const key = `${this.prefix}note:draw`;
+    if (this.drawHinted || this.read(key) === true) return false;
+    this.drawHinted = true;
+    this.write(key, true);
+    return true;
   }
 
   visit(job: JobId) {

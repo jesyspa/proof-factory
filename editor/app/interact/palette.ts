@@ -1,5 +1,5 @@
 // The palette: the blocks a job allows, grouped as in the old editor, with
-// digit shortcuts and a line that says how placing works.
+// digit shortcuts and a line that says how placing a block works.
 import { lambdaTitle } from '../../graph.ts';
 import { zoneLabels } from '../../../campaign/container-implementations.mjs';
 import { blockLabel, blockSymbol } from '../../../core/notation.ts';
@@ -12,7 +12,7 @@ import { esc } from '../canvas/render.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import type { Ctx } from '../view.ts';
 import { cancelAction } from './keyboard.ts';
-import { placementAt, sizesOnPlacement } from './placement.ts';
+import { currentDraft, placementAt, sizesOnPlacement } from './placement.ts';
 import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
 import type { BarEdit } from '../hotbar.ts';
 
@@ -27,7 +27,6 @@ export interface Section { title: string; family?: boolean; items: Item[] }
 // Free hotkey slots take these first, then the job's other blocks.
 const TOOLS_FIRST = ['build', 'lambda', 'match', 'self', 'number', 'pi', 'map', 'bind'];
 export const PLACING_LINE = 'Click or Enter places it under the pointer (Shift keeps placing)';
-export const SIZING_LINE = 'A click places it, a drag sizes it (Shift keeps placing)';
 
 // `congrArg` is about equality though Lean names it outside `Eq`.
 const family = (name: string) => name === 'congrArg' ? 'Eq' : name.includes('.') ? name.split('.')[0] : null;
@@ -81,7 +80,6 @@ export function paletteItems(game: Game): Section[] {
 }
 
 export const FEEDING_LINE = 'Click or Enter places it under the pointer, piped to the selected input';
-const SIZED_FEEDING_LINE = 'A click places it, a drag sizes it, piped to the selected input';
 
 export interface BoardDrop {
   over(e: { clientX: number; clientY: number }): boolean;
@@ -172,6 +170,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
     if (!press.dragging) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
       press.dragging = true;
+      view.zoneDraft = undefined;
       if (!same(view.placing, template(press.item))) choose(press.item);
     }
     target(slotAt(e));
@@ -277,13 +276,15 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, line: HTMLElement, bar: 
       const sized = !!view.placing && sizesOnPlacement(view.placing);
       ctx.svg.classList.toggle('placing', !!view.placing);
       ctx.svg.classList.toggle('sizing', sized);
-      // The layer under the pointer is the one a placed block stands on.
-      const { at } = view.carry;
+      // The layer under the pointer, or under a pinned corner, is the one a
+      // placed block stands on.
+      const at = currentDraft(ctx.game, view)?.press ?? view.carry.at;
       const layer = view.placing && at ? placementAt(ctx.game, view, at).layer : 0;
       carry.hidden = !view.placing || !at || (layer === 0 && !ctx.game.hasLayerWork);
       carryLayer.textContent = `Layer ${Math.max(0, layer)}`;
       raise.hidden = lower.hidden = true;
-      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build block' : view.placing && view.feeding ? sized ? SIZED_FEEDING_LINE : FEEDING_LINE : view.placing ? sized ? SIZING_LINE : PLACING_LINE : '';
+      // A part that is drawn shows its corner on the board instead of a line.
+      line.textContent = view.placing?.kind === 'build-from' ? 'A click places the Build block' : !view.placing || sized ? '' : view.feeding ? FEEDING_LINE : PLACING_LINE;
     },
   };
 }

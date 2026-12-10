@@ -193,6 +193,7 @@ export class Game {
 
   unknownNoteFits = () => this.store.unknownNoteFits(this.jobId);
   markUnknownNote = () => this.store.markUnknownNote(this.jobId);
+  takeDrawHint = () => this.store.takeDrawHint();
 
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }

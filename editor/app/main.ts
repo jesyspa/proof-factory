@@ -22,9 +22,9 @@ import { setupRefusal } from './interact/refusal.ts';
 import { setupSelection } from './interact/selection.ts';
 import { setupHoverActions } from './interact/hover-actions.ts';
 import { setupToolbar } from './interact/toolbar.ts';
-import { currentDraft, placementOutcome, placementAreas } from './interact/placement.ts';
+import { currentDraft, placementOutcome, placementAreas, sizesOnPlacement } from './interact/placement.ts';
 import { tierWeights } from './camera.ts';
-import { detailKey, aimed, ghost, gripTransform, previewPath, renderCarried, renderPlacementAreas, renderScene, sizing } from './canvas/render.ts';
+import { detailKey, aimed, ghost, gripTransform, previewPath, renderCarried, renderPlacementAreas, renderScene, sizing, pinned, pinHint } from './canvas/render.ts';
 import { K } from './canvas/geometry.ts';
 import { PALETTES } from './canvas/theme.ts';
 import type { Scheme } from './canvas/theme.ts';
@@ -147,11 +147,16 @@ function main() {
         preview += renderCarried(game.scene, carriedIds(id), { x: to.x - mv.x, y: to.y - mv.y }, view.camera.scale, P);
         preview += aimed(held, aim, P, view.camera.scale, false);
       }
-      const pointer = currentDraft(game, view)?.press ?? view.carry.at;
+      const draft = currentDraft(game, view);
+      const pointer = draft?.press ?? view.carry.at;
       if (view.placing && pointer) {
-        const { at, options, aim, held } = placementOutcome(game, view, pointer);
-        preview += aimed(held, aim, P, view.camera.scale);
+        const { zone, at, options, aim, held } = placementOutcome(game, view, pointer);
+        // A part that is drawn shows only its corner until it has a size.
+        const drawn = sizesOnPlacement(view.placing);
+        if (!drawn || options.size || !zone) preview += aimed(held, aim, P, view.camera.scale);
         if (options.size) preview += sizing({ ...at, ...options.size }, aim, P, view.camera.scale);
+        if (drawn && zone) preview += pinned(pointer, P, view.camera.scale);
+        if (draft?.hint) preview += pinHint(draft.to ?? draft.press, P, view.camera.scale);
       }
       const areasState = [view.placing, view.feeding, view.moving?.chain[0], game.presentation, game.range];
       if (areasState.some((v, i) => v !== areasShown[i])) {

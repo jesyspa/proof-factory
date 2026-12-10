@@ -55,3 +55,38 @@ test('a block fed to a layer 1 socket of a wide arm stands over it, without wide
   assert.equal(game.scene.byId.get(arm.id)!.w, arm.w);
   assert.ok(made.x <= tool.at.x && tool.at.x <= made.x + made.w);
 });
+
+test('a part that is drawn is pinned by a drop or a click, and sized by a second click', t => {
+  const shifts = shiftFixtures('fixtures/boards.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'mirror_mirror'), true);
+  const on = new Map<string, (e: object) => void>();
+  const svg = { clientWidth: 1280, clientHeight: 800, addEventListener: (type: string, l: (e: object) => void) => void on.set(type, l),
+    contains: () => true, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} };
+  const view = { camera: { x: 0, y: 0, scale: 1 }, placing: { kind: 'match' }, feeding: null, carry: { raise: 0, at: null } } as unknown as View;
+  page(t, () => null);
+  const { cancelAnimationFrame } = globalThis;
+  globalThis.cancelAnimationFrame = () => {};
+  t.after(() => Object.assign(globalThis, { cancelAnimationFrame }));
+  const board = setupBoard({ game, view, svg, draw() {}, refresh() {} } as unknown as Ctx, () => false);
+  const click = (clientX: number, clientY: number) => {
+    const e = { clientX, clientY, button: 0, pointerId: 1, shiftKey: false, target: {}, preventDefault() {} };
+    on.get('pointerdown')!(e);
+    on.get('pointerup')!(e);
+  };
+  // A layer's floor, left of everything standing on it.
+  const root = game.scene.nodes[0], x = root.x + 30, y = root.y + root.h / 2;
+  const count = game.machine.nodes.length;
+  const made = () => game.scene.nodes.filter(v => v.shape === 'match').at(-1)!;
+  board.drop(new Release(x, y));
+  assert.equal(game.machine.nodes.length, count, 'a drop only pins a corner');
+  click(x + 500, y + 300);
+  assert.ok(made().w >= 500 && made().h >= 300);
+  game.undo();
+  view.placing = { kind: 'match' };
+  click(x, y);
+  assert.equal(game.machine.nodes.length, count, 'a click only pins a corner');
+  click(x + 1, y);
+  assert.ok(game.machine.nodes.length > count);
+  assert.ok(made().w < 500, 'the same spot takes its own size');
+});

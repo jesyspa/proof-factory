@@ -897,6 +897,13 @@ export function sizing(drawn: Rect, { box, refusal }: Aim, P: Palette, scale: nu
   if (!box || refusal || (box.w <= drawn.w + 0.5 && box.h <= drawn.h + 0.5)) return outline;
   return outline + `<text x="${n(box.x)}" y="${n(box.y - 6 / scale)}" font-family="${SANS}" font-size="${n(K.NAME_FONT / scale)}" font-weight="650" fill="${P.accent}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">Minimum size</text>`;
 }
+// The corner a part is drawn from, and how to finish drawing it.
+export function pinned(at: Pt, P: Palette, scale: number) {
+  return `<circle cx="${n(at.x)}" cy="${n(at.y)}" r="${n(5 / scale)}" fill="${P.accent}" pointer-events="none"/>`;
+}
+export function pinHint(at: Pt, P: Palette, scale: number) {
+  return `<text x="${n(at.x + 14 / scale)}" y="${n(at.y + 24 / scale)}" font-family="${SANS}" font-size="${n(K.NAME_FONT / scale)}" font-weight="650" fill="${P.accent}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">Click to finish</text>`;
+}
 export function previewPath(points: { x: number; y: number }[], P: Palette) {
   const d = 'M' + points.map(p => `${n(p.x)} ${n(p.y)}`).join('L');
   return `<path d="${d}" fill="none" stroke="${P.select}" stroke-width="3" stroke-dasharray="8 6" pointer-events="none" vector-effect="non-scaling-stroke"/>`;
