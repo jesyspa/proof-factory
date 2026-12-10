@@ -258,6 +258,8 @@ function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], t
   const leads = (points: Pt[]) => [[path[0], path[1], points[0], points[1]], [path.at(-1)!, path.at(-2)!, points.at(-1)!, points.at(-2)!]]
     .every(([p, q, r, s]) => Math.sign(q.x - p.x) === Math.sign(s.x - r.x) && Math.sign(q.y - p.y) === Math.sign(s.y - r.y)
       && length(r, s) >= Math.min(length(p, q), JOG / 4) - epsilon);
+  // One move can undo another, so no path is taken twice.
+  const taken = new Set([JSON.stringify(path)]);
   for (let k = 1; k < path.length - 2; k++) {
     const p = path[k], q = path[k + 1];
     if (length(p, q) >= JOG - epsilon) continue;
@@ -268,10 +270,12 @@ function dejog(path: Pt[], a: Lead, b: Lead, width: number, boxes: Obstacle[], t
       [k + 1, k + 2, p[axis] + 1.3 * wide, 1], [k - 1, k, q[axis] - 1.3 * wide, 1]].flatMap(([i, j, to, extra = 0]) => {
       if (i === 0 || j === path.length - 1) return [];
       const next = simplify(path.map((v, n) => n === i || n === j ? { ...v, [axis]: to } : v));
-      return next.length > 1 && leads(next) && clear(next) && clashes(next) <= clashes(path) + extra ? [next] : [];
+      return next.length > 1 && !taken.has(JSON.stringify(next)) && leads(next) && clear(next)
+        && clashes(next) <= clashes(path) + extra ? [next] : [];
     })[0];
     if (moved) {
       path = moved;
+      taken.add(JSON.stringify(path));
       k = 0;
     }
   }

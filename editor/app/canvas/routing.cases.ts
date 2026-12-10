@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { remember, routeAround, wireWidth } from './routing.ts';
+import { remember, routeAround, straighten, wireWidth } from './routing.ts';
 
 const from = (x: number, y: number) => ({ at: { x, y }, side: 'bottom' as const });
 const to = (x: number, y: number) => ({ at: { x, y }, side: 'top' as const });
@@ -90,4 +90,14 @@ test('a function\'s double line leaves a gap beside another wire', () => {
   const level = (spread: number) => routeAround({ at: { x: 0, y: 44 }, side: 'right', spread }, { at: { x: 200, y: 44 }, side: 'left' }, 2.6, [], track)!;
   assert.ok(level(0).some(p => p.y === 44));
   assert.ok(level(3).slice(2, -2).every(p => Math.abs(p.y - 40) > 5));
+});
+
+test('straightening ends where two moves undo each other', () => {
+  const a = from(261.75, 141), b = to(567.88, 168), other = from(177, 45);
+  const path = [a.at, { x: 261.75, y: 147.4 }, { x: 280.88, y: 147.4 }, { x: 280.88, y: 142.9 },
+    { x: 286.06, y: 142.9 }, { x: 286.06, y: 138.6 }, { x: 567.88, y: 138.6 }, b.at];
+  const tag = { box: { x: 234.84, y: 127.5, w: 49.32, h: 13.5 }, terminal: a };
+  const tracks = remember([{ x: 309.35, y: 144 }, { x: 286.28, y: 144 }, { x: 286.28, y: 168 }], 1.8, other);
+  const out = straighten(path, a, b, 1.8, [tag], undefined, tracks);
+  assert.deepEqual([out[0], out.at(-1)], [a.at, b.at]);
 });
