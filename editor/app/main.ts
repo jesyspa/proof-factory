@@ -151,7 +151,8 @@ function main() {
         const { zone, at, options, aim, held } = placementOutcome(game, view, pointer);
         // A part that is drawn shows only its corner until it has a size.
         const drawn = sizesOnPlacement(view.placing);
-        if (!drawn || options.size || !zone) preview += aimed(held, aim, P, view.camera.scale);
+        // A part drawn to a size has its outline where it lands, not at the pointer.
+        if (!drawn || options.size || !zone) preview += aimed(options.size ? aim.box ?? held : held, aim, P, view.camera.scale);
         if (options.size) preview += sizing({ ...at, ...options.size }, aim, P, view.camera.scale);
         if (drawn && zone) preview += pinned(pointer, P, view.camera.scale);
         if (draft?.hint) preview += pinHint(draft.to ?? draft.press, P, view.camera.scale);

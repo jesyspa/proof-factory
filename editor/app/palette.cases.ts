@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { samePort } from '../graph.ts';
 import { inside } from './canvas/geometry.ts';
+import { aimed } from './canvas/render.ts';
+import { PALETTES } from './canvas/theme.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
 import { NO_ROOM, placementAim, placementAreas, placementOutcome } from './interact/placement.ts';
 import { GRID } from './canvas/geometry.ts';
@@ -161,9 +163,29 @@ test('the wash keeps off spots where a drop finds no room', () => {
     const p = { x, y }, area = areas.findLast((a) => inside(a.box, p));
     if (!area?.fits) continue;
     const refused = placementOutcome(game, view, p).aim.refusal === NO_ROOM;
-    if (area.tints.some((t) => inside(t, p))) { washed++; if (refused) washedRefused++; }
+    if (area.tint && inside(area.tint, p) && !area.holes.some((h) => inside(h, p))) { washed++; if (refused) washedRefused++; }
     else if (refused) keptOff++;
   }
   assert.ok(washed > 0 && keptOff > 0, `${washed} ${keptOff}`);
   assert.ok(washedRefused <= washed / 50, `${washedRefused} of ${washed}`);
+});
+
+// A wash cut round every neighbor reads as a drawing fault, so it is a
+// rectangle less a few rectangles that stand apart from each other.
+test('the wash is made of plain rectangles with no notches', () => {
+  const game = open('de_morgan');
+  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
+  for (const { holes } of placementAreas(game, view)) {
+    holes.forEach((a, i) => {
+      assert.ok(Math.min(a.w, a.h) >= 2 * GRID, `${a.w}×${a.h}`);
+      for (const b of holes.slice(i + 1)) assert.ok(a.x > b.x + b.w || b.x > a.x + a.w || a.y > b.y + b.h || b.y > a.y + a.h);
+    });
+  }
+});
+
+test('a placed block stays under the pointer, with its landing marked apart', () => {
+  const held = { x: 100, y: 100, w: 80, h: 30 };
+  const drawn = (box: typeof held) => [...aimed(held, { box }, PALETTES.light, 1).matchAll(/<rect x="([\d.]+)" y="([\d.]+)"/g)].map(([, x, y]) => [+x, +y]);
+  assert.deepEqual(drawn({ ...held, x: 104 }), [[100, 100]]);
+  assert.deepEqual(drawn({ ...held, x: 160 }), [[160, 100], [100, 100]]);
 });

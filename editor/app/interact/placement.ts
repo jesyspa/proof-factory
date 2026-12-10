@@ -1,6 +1,6 @@
 import type { Presentation, Pt, Rect } from '../board.ts';
 import type { Camera } from '../camera.ts';
-import { K, hasRoom, holdAreas, inside, layerAt } from '../canvas/geometry.ts';
+import { GRID, K, hasRoom, holdAreas, inside, layerAt } from '../canvas/geometry.ts';
 import { samePort } from '../../graph.ts';
 import type { End, NodeId, Socket } from '../../graph.ts';
 import { holderAt, local } from '../canvas/scene.ts';
@@ -130,9 +130,43 @@ export function placementOutcome(game: Game, view: View, pointer: Pt) {
   return { ...aimedAt, aim, held, blocked };
 }
 
-// A layer of a zone: its area, the parts of it a drop is taken in, and whether
-// the layer accepts what is dragged.
-export type Area = { box: Rect; tints: Rect[]; shown: boolean; fits: boolean };
+// A layer of a zone: its area, whether it accepts what is dragged, and the wash
+// over where a drop is taken: `tint` less the `holes`.
+export type Area = { box: Rect; tint?: Rect; holes: Rect[]; shown: boolean; fits: boolean };
+
+const touching = (a: Rect, b: Rect) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
+const around = (rects: readonly Rect[]): Rect => {
+  const x = Math.min(...rects.map(r => r.x)), y = Math.min(...rects.map(r => r.y));
+  return { x, y, w: Math.max(...rects.map(r => r.x + r.w)) - x, h: Math.max(...rects.map(r => r.y + r.h)) - y };
+};
+const NOTCH = 2 * GRID; // a narrower gap in the wash reads as a fault in it
+
+// The wash as plain rectangles: all that spans the spots taking a drop, less one
+// rectangle around each stretch inside that takes none.
+export function plainWash(spots: readonly Rect[]): Pick<Area, 'tint' | 'holes'> {
+  if (!spots.length) return { holes: [] };
+  const tint = around(spots);
+  const cuts = (edges: number[]) => [...new Set(edges.map(v => Math.round(v * 10) / 10))].sort((a, b) => a - b);
+  const xs = cuts(spots.flatMap(r => [r.x, r.x + r.w])), ys = cuts(spots.flatMap(r => [r.y, r.y + r.h]));
+  let holes: Rect[] = [];
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < ys.length; j++) {
+    const at = { x: (xs[i - 1] + xs[i]) / 2, y: (ys[j - 1] + ys[j]) / 2 };
+    if (!spots.some(r => inside(r, at))) holes.push({ x: xs[i - 1], y: ys[j - 1], w: xs[i] - xs[i - 1], h: ys[j] - ys[j - 1] });
+  }
+  // Join what touches, until the rectangles stand apart.
+  for (let joined = true; joined;) {
+    joined = false;
+    const apart: Rect[] = [];
+    for (let hole of holes) {
+      for (let k = apart.length - 1; k >= 0; k--) if (touching(apart[k], hole)) {
+        hole = around([hole, ...apart.splice(k, 1)]); joined = true;
+      }
+      apart.push(hole);
+    }
+    holes = apart;
+  }
+  return { tint, holes: holes.filter(h => h.w >= NOTCH && h.h >= NOTCH) };
+}
 
 const overlap = (a: Rect, b: Rect): Rect[] => {
   const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
@@ -151,7 +185,7 @@ export function placementAreas(game: Game, view: View): Area[] {
   const zones = full.nodes.filter(v => v.shape === 'zone' && !carried(v.id)).sort((a, b) => a.depth - b.depth);
   // A Match's own surface takes nothing, whatever the zone holding it accepts.
   const matches = full.nodes.filter(v => v.shape === 'match' && !carried(v.id));
-  const surfaces = matches.map((v): Area => ({ box: v, tints: [], shown: scene.byId.has(v.id), fits: false }));
+  const surfaces = matches.map((v): Area => ({ box: v, holes: [], shown: scene.byId.has(v.id), fits: false }));
   const out = zones.flatMap(v => {
     // Where the pointer may let go on a layer, as `placementOutcome` and
     // `moveAim` have it: anywhere for a part that feeds a socket.
@@ -173,11 +207,11 @@ export function placementAreas(game: Game, view: View): Area[] {
     const area = (box: Rect, relative: number): Area => {
       const layer = v.layer + relative;
       // Layer 1 takes nothing let go beside or under the floor.
-      const tint = v.banded && v.floor && relative === 1 ? { ...box, h: v.floor.y - box.y } : box;
+      const within = v.banded && v.floor && relative === 1 ? { ...box, h: v.floor.y - box.y } : box;
       const shown = scene.byId.has(v.id) && shows(scene.range, layer);
       const fits = shown && (moving !== undefined ? game.dropFits(moving, v.id, relative)
         : game.placementFits(placing!, v.id, { layer: targetLayer(game, feeding ?? undefined, layer), feeds: feeding ?? undefined }));
-      return { box, tints: fits ? landing(relative, layer).flatMap(r => overlap(r, tint)) : [], shown, fits };
+      return { box, ...plainWash(fits ? landing(relative, layer).flatMap(r => overlap(r, within)) : []), shown, fits };
     };
     const areas = [area(v, v.banded ? 1 : 0)];
     if (v.banded) {

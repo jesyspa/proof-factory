@@ -5,7 +5,7 @@ import { CLOSED_START, FAR_END, OPEN_START, PRESET } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import { portKey } from '../../graph.ts';
 import type { Selection } from '../view.ts';
-import { K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
+import { GRID as GRID_STEP, K, portText, sortBadgeWidth, tagBox, tagCaption, tagLabel, tagOutline, tagTextW, textW } from './geometry.ts';
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
 import { dotCenter, frameOf, headerWidth, plugOf, route, stepsOf, wireUnit, shoulder } from './scene.ts';
@@ -879,7 +879,7 @@ export function renderPlacementAreas(bounds: Rect, areas: readonly Area[]) {
   // Each layer paints over those under it: dimmed where it refuses, and tinted
   // where it accepts.
   return masked('placement-dim', a => fill(a.box, !a.fits)) +
-    masked('placement-fit', a => fill(a.box, false) + a.tints.map(t => fill(t, true)).join(''));
+    masked('placement-fit', a => fill(a.box, false) + (a.tint ? fill(a.tint, true) : '') + a.holes.map(h => fill(h, false)).join(''));
 }
 
 // A part being moved, drawn `by` from where it stands with its wires following.
@@ -904,12 +904,18 @@ export function ghost(r: Rect, P: Palette, ok = true) {
   return rect(r, `fill="${color}" fill-opacity=".15" stroke="${color}" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`);
 }
 // A part being placed or moved: a dashed new edge for the innermost zone that
-// grows to take it, and where a placed one will land. Red, under the pointer, when refused.
+// grows to take it. A placed one's outline stays `held` under the pointer, red
+// when refused, and a second outline marks where it will land when that is
+// elsewhere.
+const ELSEWHERE = 2 * GRID_STEP; // nearer than this, it lands where it is held
 export function aimed(held: Rect, { box, grown, refusal }: Aim, P: Palette, scale: number, outline = true) {
   if (refusal) return ghost(held, P, false) +
     `<text x="${n(held.x)}" y="${n(held.y - 6 / scale)}" font-family="${SANS}" font-size="${n(K.NAME_FONT / scale)}" font-weight="650" fill="${P.bad}" stroke="${P.floor[0]}" stroke-width="${n(4 / scale)}" paint-order="stroke" pointer-events="none">${esc(refusal)}</text>`;
   const edges = (grown ?? []).slice(0, 1).map(r => rect(r, `fill="none" stroke="${P.accent}" stroke-width="2" stroke-dasharray="10 6" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`));
-  return edges.join('') + (outline ? ghost(box ?? held, P) : '');
+  if (!outline) return edges.join('');
+  const away = box && Math.max(Math.abs(box.x - held.x), Math.abs(box.y - held.y)) > ELSEWHERE;
+  const landing = away ? rect(box, `class="landing" fill="none" stroke="${P.accent}" stroke-width="1.5" vector-effect="non-scaling-stroke" pointer-events="none" rx="3"`) : '';
+  return edges.join('') + landing + ghost(held, P);
 }
 // The rectangle dragged out for a part, over where it lands; says so when that
 // is larger because the part cannot be so small.
