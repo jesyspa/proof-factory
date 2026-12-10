@@ -334,6 +334,13 @@ const body = (ctx: Ctx, zone: NodeId): Rect => {
   return { x: 0, y, w: b.w, h: b.h - y };
 };
 
+// What the floor's inputs are spaced along: the floor inside its margins, which
+// places stored from its left edge count from.
+function floorRail(ctx: Ctx, zone: NodeId): Rect {
+  const floor = ctx.p.floors[zone], margin = banded(ctx, zone) ? floorMargin(ctx.parts.byId.get(zone)!) : 0;
+  return { ...floor, x: floor.x + margin, w: floor.w - 2 * margin };
+}
+
 // A layer's whole area in zone coordinates; the areas of higher layers stand on it.
 export function layerRect(ctx: Ctx, zone: NodeId, r: number): Rect | undefined {
   if (r === 0) return ctx.p.floors[zone];
@@ -484,7 +491,7 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
   const goal = column(ctx, part);
   const bands = new Map([...portLayers(ctx, part.id)].map(([r, ports]) => {
     const above = r > 0 ? ctx.p.islands[part.id]?.[r - 1] : undefined;
-    const rail = above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
+    const rail = r === 0 ? floorRail(ctx, part.id) : above ?? layerRect(ctx, part.id, r) ?? ctx.p.floors[part.id];
     const topWall = !above && r === (banded(ctx, part.id) ? 1 : 0);
     const u = regionUnit(ctx, part.id, r), y = topWall ? 0 : regionTop(ctx, part.id, r);
     const opening = r === 0 && part.kind === 'machine' ? ctx.p.floorInputs : undefined;
@@ -845,7 +852,7 @@ function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Reference) {
     const loose = kids.toSorted((a, b) => ctx.p.boxes[a].x - ctx.p.boxes[b].x);
     const order = floorInputOrder(root, keys, { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] }, loose, keys.length > 1 ? reference?.() : undefined,
       key => ports.find(p => p.key === key)!.type ?? key);
-    ctx.p.floorInputs = { order, width: floor.w };
+    ctx.p.floorInputs = { order, width: floorRail(ctx, root).w };
   }
   // A Match only takes the order: its arms hold their own rows.
   if (kids.some(id => ctx.parts.byId.get(id)!.shape === 'match')) return;
@@ -863,7 +870,7 @@ function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[])
   const opening = ctx.p.floorInputs;
   if (!opening) return;
   const tags = zonePortTags(ctx, ctx.parts.byId.get(root)!);
-  const floor = ctx.p.floors[root];
+  const floor = floorRail(ctx, root);
   const approaches: Record<string, number> = {};
   for (const { from, to } of wires) {
     if (from.node !== root || from.port.kind !== 'port' || to.port.kind !== 'fn' || layerOfPart(ctx, to.node) !== 0) continue;
@@ -884,7 +891,7 @@ function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[])
 function flankHolders(ctx: Ctx, root: NodeId, board: Pick<Machine, 'nodes' | 'wires'>) {
   const holders = (ctx.children.get(root) ?? []).filter(id => ctx.parts.byId.get(id)!.shape !== 'block' && layerOfPart(ctx, id) === 0);
   if (holders.length !== 1) return;
-  const span = extent(ctx, holders[0]), floor = ctx.p.floors[root];
+  const span = extent(ctx, holders[0]), floor = floorRail(ctx, root);
   const nodes = new Map(board.nodes.map(n => [n.id, n]));
   const direct = new Set<string>(), nested = new Set<string>();
   for (const { from, to } of board.wires) {
@@ -1559,6 +1566,21 @@ function alignedX(ctx: Ctx, id: NodeId, up: NodeId, at: Pt, w: number): number {
   return at.x + (dx ?? 0);
 }
 
+// A board stored with a floor inside its frame had each step above layer 1 in
+// the middle. Its blocks move to the left, where its inputs now start.
+function leftenSteps(ctx: Ctx) {
+  for (const zone of ctx.parts.order) {
+    const part = ctx.parts.byId.get(zone)!;
+    if (!terraced(part) || !banded(ctx, zone) || !ctx.p.floors[zone].x) continue;
+    ctx.p.islands[zone]?.forEach((isl, i) => {
+      const kids = (ctx.children.get(zone) ?? []).filter(id => ctx.p.boxes[id] && layerOfPart(ctx, id) === i + 2);
+      const dx = kids.length ? K.PAD * regionUnit(ctx, zone, i + 2) - Math.min(...kids.map(id => extent(ctx, id).x)) : 0;
+      for (const id of kids) ctx.p.boxes[id].x += Math.min(0, dx);
+      Object.assign(isl, { x: 0, w: isl.x + isl.w });
+    });
+  }
+}
+
 export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | Reference) {
   const { p, parts } = ctx;
   const ready = new Set<NodeId>();
@@ -1569,6 +1591,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
   };
   for (const map of [p.boxes, p.floors, p.islands, p.moved]) for (const id of Object.keys(map)) if (!parts.byId.has(id)) delete map[id];
   if (!p.boxes[root] || !p.floors[root]) { arrange(ctx, root, opening); return; }
+  leftenSteps(ctx);
   const standing = new Set(Object.keys(p.boxes));
   for (const id of parts.order) {
     const part = parts.byId.get(id)!;

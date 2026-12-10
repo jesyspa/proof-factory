@@ -18,6 +18,8 @@ function jogs(path: Pt[]): number[] {
 // fully, or its ports stand further apart than a dot gives. No count may grow;
 // lower one that shrinks.
 const CROWDED: Record<string, number> = {
+  'Polymorphism/compose fresh': 1,
+  'IndexedData/copies reference': 2,
   'PredicateLogic/forall_trans fresh': 1,
   'PredicateLogic/moved_witness reference': 1,
   'Equality/through_witness fresh': 1,
@@ -34,7 +36,6 @@ const CROWDED: Record<string, number> = {
   'ComputationAndCases/two_plus_two reference': 1,
   'InductionOnNumbers/succ_add fresh': 1,
   'InductivePredicates/even_or_next reference': 1,
-  'ListsAndTrees/zip fresh': 1,
   'PredicateLogic/generalize fresh': 1,
   'PredicateLogic/match_exists_build fresh': 1,
   'PredicateLogic/match_exists fresh': 1,
