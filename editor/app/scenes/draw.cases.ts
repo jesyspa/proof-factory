@@ -66,7 +66,9 @@ test('deliver and run light the wires the wires, a block after what feeds it', (
   const delivered = draw({ statement, term: 'hp', play: 'deliver' });
   assert.equal(steps(delivered.animation).length, 1);
   assert.ok(delivered.markup.includes(`<path d="${steps(delivered.animation)[0].d}"`), 'the step follows a drawn wire');
-  assert.match(delivered.animation, /class="scene-arrived"/);
+  // A scene points with its spotlight and bubbles and draws no frame around a
+  // port or block, because a frame tells the player nothing they can read.
+  assert.doesNotMatch(delivered.markup + delivered.animation, /<rect[^>]*fill="none"/);
 
   const run = steps(draw({ statement, term: 'h hp', play: 'run' }).animation);
   const out = delivery(run), into = run.filter((c) => c !== out);

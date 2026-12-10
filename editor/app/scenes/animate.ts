@@ -14,7 +14,7 @@ const timed = (delay: number, run = RUN) => `--delay:${n(delay)}s;--run:${run}s`
 
 // The steps of a run: one per wire on the floor, after everything its source
 // waits for. None runs on an `idle` wire.
-export function stepRuns(scene: Scene, idle: ReadonlySet<string> = new Set()): { wire: WireView; step: number; last: boolean }[] {
+export function stepRuns(scene: Scene, idle: ReadonlySet<string> = new Set()): { wire: WireView; step: number }[] {
   const root = scene.nodes[0].id;
   const wires = scene.wires.filter((w) => w.info.layer === 0 && w.info.carries !== 'type' && !idle.has(w.wire.id));
   // What has to arrive before a wire's source hands anything out: an arm and a
@@ -27,19 +27,15 @@ export function stepRuns(scene: Scene, idle: ReadonlySet<string> = new Set()): {
   };
   const stepOf = (from: WireView['wire']['from'], seen: ReadonlySet<NodeId>): number => from.node === root || seen.has(from.node) ? 0
     : Math.max(0, ...awaited(from).map((w) => 1 + stepOf(w.wire.from, new Set([...seen, from.node]))));
-  return wires.map((wire) => ({ wire, step: stepOf(wire.wire.from, new Set()), last: wire.wire.to.node === root && wire.wire.to.port.kind === 'result' }));
+  return wires.map((wire) => ({ wire, step: stepOf(wire.wire.from, new Set()) }));
 }
 
-// Each wire on the floor lights up in its step, one after another, and the
-// last one outlines the output.
+// Each wire on the floor lights up in its step, one after another.
 function steps(scene: Scene, P: Palette, idle?: ReadonlySet<string>) {
-  return stepRuns(scene, idle).map(({ wire, step, last }) => {
+  return stepRuns(scene, idle).map(({ wire, step }) => {
     const delay = START + step * RUN;
     const d = 'M' + wire.path.map((p) => `${n(p.x)} ${n(p.y)}`).join('L');
-    let s = `<path class="scene-lit" d="${d}" fill="none" stroke="${P.belt}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" style="${timed(delay)}"/>`;
-    const order = last && scene.nodes[0].plugs.find((q) => q.tag?.result)?.pill;
-    if (order) s = `<rect class="scene-arrived" style="${timed(delay + RUN, .4)}" x="${n(order.x - 4)}" y="${n(order.y - 4)}" width="${n(order.w + 8)}" height="${n(order.h + 8)}" rx="5" fill="none" stroke="${P.belt}" stroke-width="3"/>${s}`;
-    return s;
+    return `<path class="scene-lit" d="${d}" fill="none" stroke="${P.belt}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" style="${timed(delay)}"/>`;
   }).join('');
 }
 
