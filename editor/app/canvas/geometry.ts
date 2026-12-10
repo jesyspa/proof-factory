@@ -45,7 +45,7 @@ export const K = {
   ARM_SIDE: 28, // the outer gutters
   ARM_GUTTER: 40, // between arm columns
   ARM_FOOT: 24, // under the arms
-  ARM_ROOM_TYPED_W: 340, // an empty arm in a machine with a type input: wide enough to take a Prod pair drawn with its type tags
+  ARM_ROOM_TYPED_W: 407, // an empty arm in a machine with a type input: wide enough to take a Prod pair drawn with its type tags
   ARMLESS_W: 150, // a Match with no arms is its band and a line saying so
   ARMLESS_BODY: 28,
   CHIP: 24, // the height of an arm's label and of the result badge's lane
