@@ -271,7 +271,7 @@ const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (
 // The job's solved machine, which orders an opening floor's inputs.
 type Reference = () => Pick<Machine, 'nodes' | 'wires'>;
 
-export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number; floor?: { w: number; h: number } }
+export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number; floor?: { w: number; h: number }; room?: boolean }
 
 // `statement` is the scale of the statement above the floor; 1 where a board is about it.
 export function context(parts: Parts, p: Presentation, wires: readonly Wire[], statement = CONTEXT): Ctx {
@@ -367,6 +367,8 @@ export const headOf = (ctx: Ctx, zone: NodeId, r: number) => (portLayers(ctx, zo
 
 // Dependency rows: a part sits below the parts that feed it.
 function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u = 1): { w: number; h: number; at: Map<NodeId, Pt> } {
+  const aside = ids.filter(id => besideBuilds(ctx, id, ids));
+  if (aside.length && aside.length < ids.length) return flank(ctx, flow(ctx, zone, aside, sizes, u), flow(ctx, zone, ids.filter(id => !aside.includes(id)), sizes, u), u);
   const set = new Set(ids);
   const top = (id: NodeId): NodeId | undefined => {
     const seen = new Set<NodeId>();
@@ -592,6 +594,27 @@ export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: Ret
 }
 
 // Whether the machine takes a type as an input. Its blocks then carry type tags that make them wider.
+// A blueprint whose function only goes to Builds beside it stands to their
+// left, where their function plugs are, out of the way of the pipes between
+// the inputs and the Builds.
+function besideBuilds(ctx: Ctx, id: NodeId, ids: readonly NodeId[]) {
+  const part = ctx.parts.byId.get(id)!;
+  if (!part.blueprint || part.shape !== 'zone') return false;
+  const uses = ctx.links.filter(w => w.from.node === id && w.from.port.kind === 'out');
+  return uses.length > 0 && uses.every(w => w.to.port.kind === 'fn' && ids.includes(w.to.node));
+}
+
+// Two groups of parts side by side, each centred on the taller.
+function flank(ctx: Ctx, left: ReturnType<typeof flow>, right: ReturnType<typeof flow>, u: number): ReturnType<typeof flow> {
+  const gap = 2 * K.GAPX * u, h = Math.max(left.h, right.h);
+  const moved = (f: ReturnType<typeof flow>, x: number) => [...f.at].map(([id, at]): [NodeId, Pt] => [id, { x: at.x + x, y: at.y + (h - f.h) / 2 }]);
+  return { w: left.w + gap + right.w, h, at: new Map([...moved(left, 0), ...moved(right, left.w + gap)]) };
+}
+
+// The room a λ with something left to build opens with: enough for an empty
+// one placed inside it, and clear space beside and under what it already holds.
+const ROOM = { w: 480, h: 460, side: 160, under: 120 };
+
 const typedRoom = (ctx: Ctx) => {
   const root = ctx.parts.order.find(id => ctx.parts.byId.get(id)!.kind === 'machine');
   return root !== undefined && [...portLayers(ctx, root).keys()].some(r => r > 0);
@@ -633,12 +656,15 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const emptyLambda = part.kind === 'lambda' && flowH === 0 && !result?.wired;
   const machine = part.kind === 'machine';
   const least = machine ? ctx.floor?.w ?? K.FLOOR_W : emptyLambda ? 300 : part.kind === 'arm' && flowH === 0 ? typedRoom(ctx) ? K.ARM_ROOM_TYPED_W : 210 : 170;
-  const floorW = Math.max(least, contentW(0) + 2 * K.PAD, (top === 0 || part.kind === 'arm') && ports.has(0) ? portsWidth(part, ports.get(0)) + titleRailExtra(part) : 0,
+  // A board with a statement above its floor is already large.
+  const unbuilt = ctx.room && !typedRoom(ctx) && part.kind === 'lambda' && (!result?.wired || kids.some(id => ctx.parts.byId.get(id)!.sockets.some(s => !s.wired && !s.folded)));
+  const floorW = Math.max(least, unbuilt ? Math.max(ROOM.w, flows.get(0)!.w && contentW(0) + 2 * ROOM.side) : 0, contentW(0) + 2 * K.PAD, (top === 0 || part.kind === 'arm') && ports.has(0) ? portsWidth(part, ports.get(0)) + titleRailExtra(part) : 0,
     result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const workSpace = flowH === 0 ? part.kind === 'arm' ? 10 : 30 : result?.wired ? 0 : 16;
   // An arm still to be built opens with room for a couple of blocks in a row.
   const emptyArm = part.kind === 'arm' && flowH === 0 && !result?.wired;
-  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? ctx.floor?.h ?? (top ? K.FLOOR_H_UNDER : K.FLOOR_H) : 0, head(0) + flowH + K.RESULT + workSpace);
+  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? ctx.floor?.h ?? (top ? K.FLOOR_H_UNDER : K.FLOOR_H) : 0, head(0) + flowH + K.RESULT + workSpace,
+    unbuilt ? Math.max(ROOM.h, flowH && head(0) + flowH + K.RESULT + ROOM.under) : 0);
   const titleW = titleWidth(part);
   const place = (r: number, x: number, y: number, w: number) => {
     const f = flows.get(r)!;
@@ -983,7 +1009,10 @@ function terrace(ctx: Ctx) {
 
 export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
   ctx.p.boxes = {}; ctx.p.floors = {}; ctx.p.islands = {};
+  // A scene's small pictures keep to their own floor.
+  ctx.room = !ctx.floor;
   const s = arrangePart(ctx, root);
+  delete ctx.room;
   ctx.p.boxes[root] = { x: 0, y: 0, ...s };
   const simple = opening && balanceOpeningFloor(ctx, root, opening === true ? undefined : opening);
   const wires = new Map<NodeId, Wire[]>(), uses = new Map<NodeId, number>();

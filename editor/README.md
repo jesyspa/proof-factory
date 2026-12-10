@@ -73,6 +73,8 @@ Follow these when changing how the board looks or responds to the player.
 ### The board
 
 - Values flow from top to bottom: a block's inputs are on top and its output below. A blueprint's output is on its right, and a build takes its function from the left. A pipe enters its block through a port and runs around other blocks and pipes.
+- On a flat board, a level's function zones and blueprints with something left to build open with the room that building takes, including a blueprint inside an empty one.
+- A blueprint that feeds Builds stands to their left, clear of the pipes from the inputs.
 - Ports are the most important part of the board. Draw every port the same way, as an industrial opening in a wall seen from a clear angle.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
 - Zooming out removes detail smoothly: at a middle zoom a block shows its input and output types, and further out only its output.

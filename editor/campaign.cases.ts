@@ -6,12 +6,14 @@ import { readChapter } from '../campaign/read.mjs';
 import { runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspaces } from './campaign.ts';
 import { K, outletPill, topSockets } from './app/canvas/geometry.ts';
+import { deferredGame } from './app/game-fixture.ts';
 import { readParts } from './app/canvas/parts.ts';
 import { assignLayers } from './app/layers.ts';
 import type { Machine } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
+import { isGapError } from './elaborate.ts';
 
 test('manifest validation identifies the bad entry before fetching chapters', () => {
   assert.throws(() => parseManifest({ title: 'Shifts', intro: 'Start here', chapters: ['../other.json'] }), /campaign\.json\.chapters\[0\].*relative/);
@@ -108,4 +110,43 @@ test('no blueprint output and no function input of a Build shows a type', () => 
     }
   }
   assert.ok(blueprints > 0 && builds > 0, `${blueprints} ${builds}`);
+});
+
+// A flat board's function zones with something left to build open with the room
+// that building takes, so that the player need not resize them: an empty one holds a
+// blueprint, and one already holding parts holds blocks beside them. A
+// blueprint feeding Builds stands to their left, where their function plugs
+// are, clear of the pipes from the inputs.
+test('level zones open with room to build in, and blueprints stand left of their Builds', () => {
+  let zones = 0, builds = 0;
+  for (const { chapter } of campaignWorkspaces()) {
+    const shift = new Shift(chapter), game = deferredGame([shift]);
+    chapter.levels.forEach((level, i) => {
+      const start = shift.machine(i);
+      if (!start.nodes.some((n) => n.kind === 'lambda')) return;
+      game.open(0, i, true);
+      const { scene, machine } = game;
+      for (const { from, to } of machine.wires) {
+        if (to.port.kind !== 'fn') continue;
+        const bp = scene.byId.get(from.node)!, build = scene.byId.get(to.node)!;
+        const holder = (id: string) => { const n = machine.nodes.find((n) => n.id === id)!; return 'zone' in n ? n.zone : undefined; };
+        if (bp.kind !== 'lambda' || !bp.blueprint || holder(from.node) !== holder(to.node)) continue;
+        builds++;
+        assert.ok(bp.x + bp.w < build.x, `${level.id}: blueprint left of its Build`);
+      }
+      for (const zone of scene.nodes) {
+        const inner = machine.nodes.filter((n) => 'zone' in n && n.zone === zone.id);
+        const holds = (id: string) => inner.some((n) => n.id === id);
+        const built = machine.wires.some((w) => w.to.node === zone.id && w.to.port.kind === 'result')
+          && !game.problems.some((e) => isGapError(e) && e.at.kind === 'socket' && holds(e.at.node));
+        if (zone.kind !== 'lambda' || zone.locked || scene.nodes[0].banded || built || inner.some((n) => n.kind === 'lambda' || n.kind === 'match')) continue;
+        zones++;
+        const { x, y, h, w } = zone.floor!;
+        const aim = game.placementCheck(inner.length ? { kind: 'build' } : { kind: 'lambda', blueprint: true }, zone.id,
+          { x: x + (inner.length ? 20 : (w - 300) / 2), y: y + h / 2 - (inner.length ? 20 : 145) }, {});
+        assert.deepEqual([aim.refusal, aim.grown], [undefined, []], `${level.id}: room in the zone`);
+      }
+    });
+  }
+  assert.ok(zones && builds);
 });
