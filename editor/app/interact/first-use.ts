@@ -1,10 +1,10 @@
 // First-use highlights: the controls a job lists in `highlights` pulse until
-// the player has used each one more often than the job's starting machine does.
+// the player has used each one more often than the job's starting board does.
 import { numeral } from '../../../core/notation.ts';
 import type { Machine } from '../../graph.ts';
 import type { Ctx } from '../view.ts';
 
-// How often the machine uses each control, by its name in `highlights`.
+// How often the board uses each control, by its name in `highlights`.
 // A map or bind zone counts by its implementation block.
 export function controlUses(machine: Machine, families: { map?: string[]; bind?: string[] } = {}) {
   const uses = new Map<string, number>();

@@ -9,7 +9,7 @@
 // arm keeps its islands inside it instead. The result stands on the floor's
 // bottom wall.
 //
-// The machine's layers above its floor hold the statement, which is context
+// The board's layers above its floor hold the statement, which is context
 // for the work on the floor: its parts and inputs use a smaller scale.
 // A box keeps its part's own size; `held` gives it in its
 // holder's coordinates.
@@ -47,7 +47,7 @@ export const K = {
   ARM_SIDE: 28, // the outer gutters
   ARM_GUTTER: 40, // between arm columns
   ARM_FOOT: 24, // under the arms
-  ARM_ROOM_TYPED_W: 407, // an empty arm in a machine with a type input: wide enough to take a Prod pair drawn with its type tags
+  ARM_ROOM_TYPED_W: 407, // an empty arm in a board with a type input: wide enough to take a Prod pair drawn with its type tags
   ARMLESS_W: 150, // a Match with no arms is its band and a line saying so
   ARMLESS_BODY: 28,
   CHIP: 24, // the height of an arm's label and of the result badge's lane
@@ -62,12 +62,12 @@ export const K = {
   STEM: 4, // the end of a tag no type wire reaches
   SLANT: 10, // a port tag's slanted end
   SHEET: 14, // a blueprint sheet's margin around what it is a blueprint of
-  FLOOR_W: 660, // the least size of the machine's floor: room to build
+  FLOOR_W: 660, // the least size of the board's floor: room to build
   FLOOR_H: 500,
   FLOOR_H_UNDER: 340, // under layers, which take part of the window
 } as const;
 
-// The scale of the statement above the machine's floor, where it is context.
+// The scale of the statement above the board's floor, where it is context.
 export const CONTEXT = 0.75;
 
 export const textW = (s: string, size = 12) => [...s].length * size * 0.62;
@@ -268,7 +268,7 @@ export function naturalSize(part: PartInfo): Size {
 // The relative layer each part and input of a zone stands on.
 const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (parts.byId.get(zone)?.layer ?? 0));
 
-// The job's solved machine, which orders an opening floor's inputs.
+// The job's solved board, which orders an opening floor's inputs.
 type Reference = () => Pick<Machine, 'nodes' | 'wires'>;
 
 export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number; floor?: { w: number; h: number }; room?: boolean }
@@ -308,7 +308,7 @@ export const layerOfPart = (ctx: Ctx, id: NodeId) => {
 export const regionUnit = (ctx: Ctx, zone: NodeId, r: number) => r >= 1 && ctx.parts.byId.get(zone)?.kind === 'machine' ? ctx.statement : 1;
 
 // A part's scale relative to its holder: the statement's parts above the
-// machine's floor stand small, and what they hold follows them.
+// board's floor stand small, and what they hold follows them.
 export function factor(ctx: Ctx, id: NodeId): number {
   const part = ctx.parts.byId.get(id);
   const up = part?.holder === undefined ? undefined : ctx.parts.byId.get(part.holder);
@@ -593,7 +593,7 @@ export function topTagLayout(ctx: Ctx, part: PartInfo, w: number, portTags?: Ret
   return inputTagLayout(sockets, { x: 0, y: 0, w }, false, s => s.socket?.kind === 'gap' ? xs.get(portKey({ kind: 'port', port: s.socket.port })) : undefined);
 }
 
-// Whether the machine takes a type as an input. Its blocks then carry type tags that make them wider.
+// Whether the board takes a type as an input. Its blocks then carry type tags that make them wider.
 // A blueprint whose function only goes to Builds beside it stands to their
 // left, where their function plugs are, out of the way of the pipes between
 // the inputs and the Builds.
@@ -637,7 +637,7 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   }
   const flows = new Map<number, ReturnType<typeof flow>>();
   for (let r = 0; r <= top; r++) flows.set(r, flow(ctx, zone, by.get(r) ?? [], sizes, u(r)));
-  // The player's parts above the machine's floor stand in a row of their own,
+  // The player's parts above the board's floor stand in a row of their own,
   // between the statement and the floor.
   const fixed = (id: NodeId) => !!ctx.parts.byId.get(id)!.locked;
   const one = by.get(1) ?? [];
@@ -1198,9 +1198,9 @@ export function findSpot(ctx: Ctx, zone: NodeId, r: number, { w, h }: Size, skip
   if (spot) return spot;
   // Widen upper layers first: growing them vertically displaces the floor below.
   if (r >= 1) return nearestFit(obstacles, lo, { x: right(), y: Math.max(lo.y, hi.y) }, aim)!;
-  // The machine's floor and the last arm widen toward the pointer without
+  // The board's floor and the last arm widen toward the pointer without
   // moving anything: a window has more room beside the work than under it. The
-  // machine widens to either side, and a spot left of `lo` is for `widenLeft`.
+  // board widens to either side, and a spot left of `lo` is for `widenLeft`.
   const holder = ctx.parts.byId.get(zone);
   if (near && (holder?.kind === 'machine' || holder?.kind === 'arm' && holder.holder !== undefined && ctx.children.get(holder.holder)?.at(-1) === zone)) {
     const left = holder.kind === 'machine' ? Math.min(lo.x, ...obstacles.map(b => b.x)) : lo.x;
@@ -1237,7 +1237,7 @@ function lowerFloor(ctx: Ctx, zone: NodeId, id: NodeId) {
   if (down > 0) shiftFloor(ctx, zone, down);
 }
 
-// Moves a part wired up to layer 1 of the machine below the statement's blocks
+// Moves a part wired up to layer 1 of the board below the statement's blocks
 // there, so that it does not read as one of them. The floor moves down for it.
 function standUnderStatement(ctx: Ctx, root: NodeId, id: NodeId) {
   const said = (ctx.children.get(root) ?? [])
@@ -1259,7 +1259,7 @@ function standUnderStatement(ctx: Ctx, root: NodeId, id: NodeId) {
   lowerFloor(ctx, root, id);
 }
 
-// Widens the machine `dx` to the left, leaving what stands on it where it is.
+// Widens the board `dx` to the left, leaving what stands on it where it is.
 function widenLeft(ctx: Ctx, root: NodeId, dx: number) {
   const box = ctx.p.boxes[root];
   box.x -= dx; box.w += dx;
@@ -1539,7 +1539,7 @@ function makeRoomOver(ctx: Ctx, zone: NodeId, id: NodeId, at: Pt) {
 
 export const center = (b: Rect): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
-// Brings the presentation up to date with the machine: new parts get a free
+// Brings the presentation up to date with the board: new parts get a free
 // place on their layer, a part whose layer changed moves to it, and zones
 // grow just enough to hold what they hold. Nothing else moves.
 export type Placed = { id: NodeId } & ({ corner: Pt; size?: Size } | { center: Pt } | { above: Pt });
@@ -1665,7 +1665,7 @@ export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true |
       // Rather than end up far along a wide layer 1, a part stands where it was
       // aimed.
       if (at && r === 1 && parts.byId.get(up)!.shape === 'zone' && Math.abs(spot.x - at.x) > w) standOverFloor(ctx, up, id, at.x);
-      // Only a spot off the machine's left edge lies this far out.
+      // Only a spot off the board's left edge lies this far out.
       const out = r === 0 && up === root ? ctx.p.floors[root].x + SIDE - extent(ctx, id).x : 0;
       if (out > 0.5) widenLeft(ctx, root, out);
     } else if (parts.byId.get(up)?.shape === 'zone' && layerAt(ctx, up, center(held(ctx, id))) !== r) {

@@ -55,7 +55,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   const scene = buildScene(ctx, machine.wires);
   const root = scene.nodes[0];
   // Show the floor and its tags, as a job's first view does; the statement
-  // blocks above them are cut off unless the board is about them. A machine
+  // blocks above them are cut off unless the board is about them. A board
   // with nothing above its floor has one outline, around all of it.
   const floor = (root.banded && root.floor) || root;
   const shown = board.upper ? [scene.bounds]

@@ -1,6 +1,6 @@
 // What the board shows of each node, before geometry: its name, drawing
 // style, and plugs with their labels, types, layers and state. Read from the
-// machine and its elaboration only.
+// board and its elaboration only.
 import { armLabel, blockLabel, blockSymbol, shownName } from '../../../core/notation.ts';
 import type { Core } from '../../../core/checker.ts';
 import { app, constant, occurs, spine } from '../../../core/terms.ts';
@@ -138,7 +138,7 @@ function typeWords(elab: BoardAnalysis): Set<string> {
   return words;
 }
 
-// The inputs of the player's machine whose names show: those a job declares,
+// The inputs of the player's board whose names show: those a job declares,
 // and those another input's type or the output's type mentions.
 function shownInputs(machine: Machine, elab: BoardAnalysis, declared: readonly string[]): Set<string> {
   const root = rootOf(machine);

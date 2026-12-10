@@ -20,7 +20,7 @@ test('an edited starting board is written as a term that gives the same machine'
   const root = game.machine.nodes[0];
   assert.ok(root.kind === 'machine');
   assert.deepEqual(startOf(chapter, id, game), {}, 'an untouched board keeps what was authored');
-  // A Build of the machine input, left loose: a detached term.
+  // A Build of the board input, left loose: a detached term.
   const input = root.ports.find((p) => p.name === 'h')!;
   game.applyFunction({ node: root.id, port: { kind: 'port', port: input.id } }, root.id, { x: 0, y: 0 });
   assert.deepEqual(startOf(chapter, id, game), { start: { detached: 'h _' } });

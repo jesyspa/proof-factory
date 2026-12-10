@@ -97,7 +97,7 @@ const length = examples([[nat, nil(nat)], [nat, list(nat, three)], [nat, xs], [b
 const listPairs = [[nat, nil(nat), ys], [nat, xs, nil(nat)], [nat, xs, ys], [bool, flags, list(bool, yes)]];
 const append = [...examples(listPairs), open([call('List', nat)], (f, tail) => [app(f, nat, nil(nat), tail), tail])];
 const listMap = examples([[nat, nat, inc, nil(nat)], [nat, nat, twice, xs], [nat, bool, isZero, xs]]);
-// Worked examples can be simpler than the cases that catch wrong machines.
+// Worked examples can be simpler than the cases that catch wrong boards.
 const mapExamples = examples([
   [nat, nat, inc, list(nat, one, two)],
   [nat, pairType(nat, nat), fn(nat, (x) => pair(nat, nat, x, x)), list(nat, one, two)],

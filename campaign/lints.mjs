@@ -39,7 +39,7 @@ const names = [...boardWords.keys()].filter((name) => isJobName(name) || boardWo
 const leanConstant = new RegExp(String.raw`(?<![\w.'])(?:${names.filter((n) => !isJobName(n)).join('|').replaceAll('.', '\\.')})(?![\w']|\.\w)|(?<=\x60)(?:${names.filter(isJobName).join('|')})(?=\x60)`);
 
 const quoted = new Set(boardWords.values());
-/** Text without the machine names it quotes. @param {string | undefined} text */
+/** Text without the block names it quotes. @param {string | undefined} text */
 const unquoted = (text) => text?.replace(/“([^”]*)”/g, (all, name) => quoted.has(name) ? '' : all);
 
 // Level text states how the game works and leaves the order of moves to the
@@ -80,7 +80,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
   const plain = (at, text) => {
     named(at, text);
-    // A machine's name in quotes may hold one, as in “excluded middle”.
+    // A block's name in quotes may hold one, as in “excluded middle”.
     const word = vocabulary && unquoted(text)?.match(leanVocabulary);
     if (word) found.push({ ...at, code: 'lean-vocabulary', term: word[0], message: `“${word[0]}” belongs in the Lean note` });
   };
@@ -128,7 +128,7 @@ function formsTypes(type) {
   return type.tag === 'ident' && (type.name === 'Type' || type.name === 'Prop');
 }
 
-/** @param {Level} job @returns {Problem[]} The allows block, and the connective machines a proof needs. */
+/** @param {Level} job @returns {Problem[]} The allows block, and the connective boards a proof needs. */
 export function paletteShapeProblems({ id, kind, statement, solution, allows }) {
   /** @type {Problem[]} */
   const found = [];

@@ -1,4 +1,4 @@
-// What each wire and Match arm input of a board carries for one choice of the machine's inputs.
+// What each wire and Match arm input of a board carries for one choice of the board's inputs.
 // No DOM here.
 import { evaluate, readable } from '../campaign/behavior.mjs';
 import { shownNames } from '../campaign/names.mjs';
@@ -33,7 +33,7 @@ export function hasTypeInput(shift: Shift, i: number, statement: string): boolea
 export const toolInputs = (shift: Shift, i: number, statement: string, expressions: string[]): Term[] =>
   expressions.map((expression) => shift.boardTerms(i, statement, expression).body);
 
-// An example may name an earlier job, which the checker declares as a machine.
+// An example may name an earlier job, which the checker declares as a board.
 function earlierJobs(term: Term, earlier: (name: string) => boolean): Term {
   const go = (t: Term): Term => {
     switch (t.tag) {

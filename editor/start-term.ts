@@ -1,6 +1,6 @@
 // A board as a job authors it: `start`, a term, with `startingBlocks` for the
 // loose single blocks beside it, or all of it as wired `startingBlocks`. Whatever is written is opened again as the game
-// opens a job, and kept only if it gives the same machine.
+// opens a job, and kept only if it gives the same board.
 import { parseChapter } from '../campaign/schema.mjs';
 import type { Chapter, Level, StartingBlock } from '../campaign/schema.mjs';
 import { implicitInfo } from '../core/lean.ts';
@@ -25,7 +25,7 @@ function reader(m: Machine) {
   };
 }
 
-// What a machine is, whatever its ids: equal for two boards that a player
+// What a board is, whatever its ids: equal for two boards that a player
 // could not tell apart, apart from layout.
 export function shape(game: Pick<Game, 'machine' | 'analysis'>): string {
   const { machine } = game;
@@ -176,7 +176,7 @@ export function opened(chapter: Chapter, id: string, start: Start, play = (shift
   return game;
 }
 
-// The machine `opened` would show, checked but not laid out.
+// The board `opened` would show, checked but not laid out.
 function checked(chapter: Chapter, id: string, start: Start) {
   const { shift, i } = withStart(chapter, id, start);
   const machine = startMachine(shift, i);
@@ -234,7 +234,7 @@ export function startOf(chapter: Chapter, id: string, game: Pick<Game, 'machine'
 // A board element as a comment names it. Ids and positions change; these do not.
 export type Element = { port: string } | { block: string } | { zone: string };
 
-// Where a node is: the sockets it feeds, from the machine down.
+// Where a node is: the sockets it feeds, from the board down.
 function pathOf(m: Machine, id: NodeId): string {
   const { byId, loose } = reader(m);
   const n = byId.get(id)!;

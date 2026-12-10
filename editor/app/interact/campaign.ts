@@ -241,7 +241,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   return {
     open, refresh,
     start: () => hooks.sandbox ? enter() : welcome(),
-    // Reference loads inspect the finished machine without the outro covering it.
+    // Reference loads inspect the finished board without the outro covering it.
     skipOutro() { won = game.solved; },
   };
 }

@@ -1,5 +1,5 @@
 // @ts-check
-// The result each machine must deliver, independent of how it is built.
+// The result each board must deliver, independent of how it is built.
 const numbers = {
   two: 'Return the number 2.',
   plusTwo: 'Return the number plus two.',

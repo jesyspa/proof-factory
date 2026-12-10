@@ -206,7 +206,7 @@ async function author(page, origin) {
 
 const dataDir = await mkdtemp(join(tmpdir(), 'proving-with-pipes-browser-'));
 const server = createPlaytestServer({ dataDir });
-// A scratch comment log, never the machine's own, holding one made-up record.
+// A scratch comment log, never the board's own, holding one made-up record.
 const [firstChapter] = readManifest().chapters, first = readChapter(firstChapter);
 const shift = new Shift(first);
 await writeFile(join(dataDir, 'made-up.png'), Buffer.from(

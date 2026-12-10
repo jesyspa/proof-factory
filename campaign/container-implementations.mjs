@@ -54,7 +54,7 @@ export function resolveContainerImplementations(chapter, core, definitions, inde
         catch (cause) { throw new Error(`${at} names unknown constant ${name}`, { cause }); }
       } else {
         const { docks, resultType } = definitions[j];
-        // A returned function is not another input on the earlier job's machine.
+        // A returned function is not another input on the earlier job's board.
         if (docks.length !== 4) throw new Error(`${at}: ${name} must have four explicit inputs`);
         type = docks.reduceRight((body, d) => pi(d.v, d.type, body), resultType);
       }

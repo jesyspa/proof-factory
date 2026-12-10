@@ -1,5 +1,5 @@
-// Edits to a machine: the operations the editor offers, each a function on a
-// Machine that either changes it or says why not. Nothing here draws.
+// Edits to a board: the operations the editor offers, each a function on a
+// Board that either changes it or says why not. Nothing here draws.
 import type { Core } from '../core/checker.ts';
 import { spine } from '../core/terms.ts';
 import type { Term } from '../core/terms.ts';
@@ -33,7 +33,7 @@ const nodeMap = (m: Machine) => new Map(m.nodes.map((n) => [n.id, n]));
 export const usedNames = (m: Machine): Set<string> => new Set(m.nodes.flatMap((n) =>
   (isZone(n) && !(n.kind === 'pi' && n.locked) ? n.ports.map((d) => d.name) : [])));
 
-// A name not yet in use among the machine's inputs, from `hint` or the letters.
+// A name not yet in use among the board's inputs, from `hint` or the letters.
 export function freshName(m: Machine, hint?: string, extra: Iterable<string> = []): string {
   const used = new Set([...usedNames(m), ...extra]);
   const ok = hint && hint !== 'unused' && hint !== '_' && hint !== 'h';
@@ -141,7 +141,7 @@ export function removeWire(m: Machine, id: string): string | undefined {
   return undefined;
 }
 
-// The machine with a block blueprint's input at `to` open to a wire. A λ's
+// The board with a block blueprint's input at `to` open to a wire. A λ's
 // capped input is its parameter, which no wire replaces.
 export function uncapped(m: Machine, to: End<Socket>): Machine {
   const n = m.nodes.find((x) => x.id === to.node);

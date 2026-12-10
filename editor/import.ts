@@ -1,4 +1,4 @@
-// Turns core terms into a machine graph, without layout. Holes in a term,
+// Turns core terms into a board graph, without layout. Holes in a term,
 // `{ tag: 'hole' }`, stay unwired for the elaborator to fill in.
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
@@ -196,9 +196,9 @@ const piArity = (t: Term) => {
 };
 
 // A chapter as one workspace: its types, then every job's reference solution
-// as a machine, each a constant to the jobs after it.
+// as a board, each a constant to the jobs after it.
 // Bare references in old boards keep their meaning; new references to a
-// machine that shares a prelude name must specify which one they mean.
+// board that shares a prelude name must specify which one they mean.
 export function machineBlockName(core: Core, name: string) {
   try { core.declaration(name); return floorConstant(name); } catch { return name; }
 }

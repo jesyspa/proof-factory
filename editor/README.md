@@ -1,6 +1,6 @@
 # editor/
 
-The game, in TypeScript: the machine graph and the elaborator that turns a machine into a core definition, the level layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. The type check covers `editor/` and all of `core/`; shared term shapes live in `core/terms.ts`. Imported `campaign/` modules marked `// @ts-check` are checked from their JSDoc. `campaign/solution.mjs` uses JSDoc to type its parsed syntax without checking its body.
+The game, in TypeScript: the board graph and the elaborator that turns a board into a core definition, the level layer, and the editor in `app/`. Outside `app/` nothing lays out or draws. The type check covers `editor/` and all of `core/`; shared term shapes live in `core/terms.ts`. Imported `campaign/` modules marked `// @ts-check` are checked from their JSDoc. `campaign/solution.mjs` uses JSDoc to type its parsed syntax without checking its body.
 
 Node 26 runs the `.ts` files directly. [The root README](../README.md#tests) covers type checking and tests.
 
@@ -9,11 +9,11 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 | file | what it is |
 | --- | --- |
 | `graph.ts` | The graph model: nodes, zone nesting, pipes, blueprint flags. Ports are structured values (`{ kind: 'arg', index: 0 }`); `portKey` gives a string for maps. The editor keeps geometry separately in `app/board.ts` as a `Presentation` keyed by node id. |
-| `import.ts` | Core terms to a machine, without layout; `importChapter` makes a campaign chapter one workspace of its reference solutions. |
+| `import.ts` | Core terms to a board, without layout; `importChapter` makes a campaign chapter one workspace of its reference solutions. |
 | `metas.ts` | Metavariables with local contexts, and unification: Miller patterns with pruning, Match motives by abstracting the discriminants, and a constant approximation as a last resort. `Metas.show` writes a term for labels and messages through `core/show.ts`, with unsolved metavariables as `?`. |
 | `elaborate.ts` | `elaborateMachine(core, machine)`: per-port expected types, filled inputs, errors on the pipe, port or node at fault, `mentions` (which ports' values each port's type mentions), and the definition. |
-| `workspace.ts` | `elaborateWorkspace`: machines in order, each a constant to later ones, printed as one Lean program; a rejected last machine as `rejectedLean`. |
-| `level.ts` | `Shift`: a campaign chapter's levels on the machine model, each built when first opened; `prepare` builds one ahead and `validate` (for tests) builds all and checks that no start already solves its level. A level has a machine with its statement locked; `workspace` puts earlier levels it uses first; `solved` checks the machine's type against the reference solution's and, for a definition, the [campaign's behavioral cases](../campaign/README.md#behavioral-cases). Map and bind zones are found here (`zones`). |
+| `workspace.ts` | `elaborateWorkspace`: boards in order, each a constant to later ones, printed as one Lean program; a rejected last board as `rejectedLean`. |
+| `level.ts` | `Shift`: a campaign chapter's levels on the board model, each built when first opened; `prepare` builds one ahead and `validate` (for tests) builds all and checks that no start already solves its level. A level has a board with its statement locked; `workspace` puts earlier levels it uses first; `solved` checks the board's type against the reference solution's and, for a definition, the [campaign's behavioral cases](../campaign/README.md#behavioral-cases). Map and bind zones are found here (`zones`). |
 | `edit.ts` | The edits a player makes: add a block, pipe, delete, blueprint a port, add or rename an input, and `syncArms`, which gives each Match an arm per constructor of its scrutinee's family. Each returns the reason it refuses, or nothing. |
 | `campaign.ts` | The campaign chapters as workspaces. The authoring format and its parsers are `campaign/schema.mjs`, and the Node reader is `campaign/read.mjs`. |
 | `wired-start.ts` | Starting blocks with their piping: reading them onto a board and writing a board as them. |
@@ -26,9 +26,9 @@ Follow [Running the editor](../README.md#running-the-editor) to build and serve 
 
 | file | what it is |
 | --- | --- |
-| `state.ts`, `board.ts`, `history.ts` | `Game` checks the machine, derives every block's and port's layer (`Game.layers`) and asks the canvas for a scene. The mechanics never read the scene. Each edit copies the board, including the presentation (boxes, floors, islands, chosen layers), as one undo step. Progress and boards are in `localStorage` under `proving-with-pipes-next:`; boards from before the fixed-geometry canvas keep their machine and layers and are arranged afresh. |
+| `state.ts`, `board.ts`, `history.ts` | `Game` checks the board, derives every block's and port's layer (`Game.layers`) and asks the canvas for a scene. The mechanics never read the scene. Each edit copies the board, including the presentation (boxes, floors, islands, chosen layers), as one undo step. Progress and boards are in `localStorage` under `proving-with-pipes-next:`; boards from before the fixed-geometry canvas keep their board and layers and are arranged afresh. |
 | `layers.ts` | The layer rules. The presentation stores each block's layer. `assignLayers` takes those, derives the rest (the statement's blocks stand on the layer of what they feed), sets port layers relative to their block from `Elaboration.mentions`, and puts an input on the highest layer it is used on. `wireFault` says why a pipe cannot join two layers: an edit that adds one is refused (in `layerRefusal`'s words for a pipe from a block), and one that a later edit causes is a Problem and keeps the level unsolved. |
-| `canvas/` | The board. `parts.ts` reads each node's name, plugs, types and state from the machine. `geometry.ts` holds the layer regions, the arrangement of a fresh board, and `settle`, the least change after an edit. `scene.ts` places plugs and routes pipes; `render.ts` draws the SVG, using `theme.ts` for colors and `signature.ts` for constant signature insets. |
+| `canvas/` | The board. `parts.ts` reads each node's name, plugs, types and state from the board. `geometry.ts` holds the layer regions, the arrangement of a fresh board, and `settle`, the least change after an edit. `scene.ts` places plugs and routes pipes; `render.ts` draws the SVG, using `theme.ts` for colors and `signature.ts` for constant signature insets. |
 | `camera.ts` | Zoom around the pointer, pan, and keep a grown board in view. Opening a level, Fit (`canvas/framing.ts`) and growth zoom out as far as showing the whole board takes. |
 | `problem-list.ts` | The Problems panel's content: a status line, the ports still to pipe named by block, layer and type (only the first step: ports inference cannot fill, then those other ports' types depend on, then plumbing), the level inputs on a higher layer that can feed them, and the checker's other errors, each with the block, port or pipe it sits on and that one's layer. |
 | `interact/`, `lean-panel.ts`, `main.ts` | Campaign dialogs, the level palette, board input, Problems navigation and the Lean export. Level prose uses `campaign/text.mjs` for Lean examples and layer names. |
@@ -103,7 +103,7 @@ Every unknown is a metavariable of one store, and every equation a constraint th
 
 A metavariable's context lists the local variables its solution may mention. `Metas.lam` and `Metas.pi` keep the invariant that no binder encloses a metavariable whose context holds the binder's variable (Lean's elimMVarDeps), so substitution needs no delayed holes. A parameter's type sees only the parameters before it (`Metas.prune`).
 
-For inference on incomplete boards, an inferable port (a constant's, Self's or Build's argument unless the level's `noInfer` lists it, a Match index, an unpiped parameter type or motive) stands for a metavariable. The workspace carries each level's `noInfer` rules by machine name, so a machine or a saved board never holds them. A pipe into it does not feed inference: once inference is stuck, piped values are checked against their metavariables one at a time, upstream first, and a disagreement is an error on that pipe. A metavariable inference leaves open takes the piped value. The definition uses the piped values.
+For inference on incomplete boards, an inferable port (a constant's, Self's or Build's argument unless the level's `noInfer` lists it, a Match index, an unpiped parameter type or motive) stands for a metavariable. The workspace carries each level's `noInfer` rules by board name, so a board or a saved board never holds them. A pipe into it does not feed inference: once inference is stuck, piped values are checked against their metavariables one at a time, upstream first, and a disagreement is an error on that pipe. A metavariable inference leaves open takes the piped value. The definition uses the piped values.
 
 The solver loop (`elaborate.ts::solve`): inference constraints and tasks to a fixpoint; then one pipe check; then a constant approximation of a stuck `?n a… =?= t`; repeat until nothing moves. It runs first on the constraints of the values the definition uses, then on all of them, so a conflict between a used block and an unused one is blamed on the unused one.
 
@@ -111,8 +111,8 @@ For dependent Match, see `core/terms.ts::refinement`. Scrutinee substitution fol
 
 ## Known gaps
 
-- Campaign only: no Sandbox, file access or multi-machine tabs. Playtest logging and feedback are off by default; see the [playtest setup](../README.md#hosting-a-playtest).
-- The Lean panel shows diagnostics or a rejected program when the machine does not check. It does not generate a `sorry` draft for missing inputs.
+- Campaign only: no Sandbox, file access or multi-board tabs. Playtest logging and feedback are off by default; see the [playtest setup](../README.md#hosting-a-playtest).
+- The Lean panel shows diagnostics or a rejected program when the board does not check. It does not generate a `sorry` draft for missing inputs.
 - A Match case input's type cannot be edited.
 - The open tier shows forced values, not how each port's type is built from them.
 - A map or bind zone's container family is fixed when it is placed (the palette has one per family, and a starting zone takes the family of the level's reference solution); it does not follow what is piped into it.

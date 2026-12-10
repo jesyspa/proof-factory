@@ -1,6 +1,6 @@
-// Jobs on the machine model. A job's floor is a machine whose statement (the
+// Jobs on the board model. A job's floor is a board whose statement (the
 // inputs, their types and the result type) is locked; earlier jobs it can
-// use come first as hidden machines built from their reference solutions.
+// use come first as hidden boards built from their reference solutions.
 import { behaviorGoal } from '../campaign/behavior-goals.mjs';
 import { behaviorCounterexample, behaviorExamples, behaviorOutcome } from '../campaign/behavior.mjs';
 import { shownNames } from '../campaign/names.mjs';
@@ -106,7 +106,7 @@ export class Shift extends ChapterJobs {
   get length() { return this.chapter.levels.length; }
   level(i: number): Level { return this.chapter.levels[i]; }
 
-  // Job i as a machine. The statement is locked; the body is empty, or the
+  // Job i as a board. The statement is locked; the body is empty, or the
   // reference solution with `solution`.
   machine(i: number, { solution = false, locked = !solution }: { solution?: boolean; locked?: boolean } = {}): Machine {
     const d = this.defs[i];
@@ -120,7 +120,7 @@ export class Shift extends ChapterJobs {
     return earlier !== undefined && earlier < i ? machineBlockName(this.core, name) : name;
   }
 
-  // The earlier machines job i may use, with the rules of those jobs and of job i.
+  // The earlier boards job i may use, with the rules of those jobs and of job i.
   private prerequisites(i: number): Workspace {
     const jobs = this.dependencies(i);
     const machines = jobs.map((j) => this.machine(j, { solution: true }));
@@ -128,7 +128,7 @@ export class Shift extends ChapterJobs {
     return { ...(this.chapter.types ? { types: this.chapter.types } : {}), machines, noInfer };
   }
 
-  // The earlier machines job i may use, then the player's machine.
+  // The earlier boards job i may use, then the player's board.
   workspace(i: number, own: Machine): Workspace {
     const prefix = this.prerequisites(i);
     return { ...prefix, machines: [...prefix.machines, own] };

@@ -17,7 +17,7 @@ const infix: ReadonlyMap<string, Infix> = new Map([
   ['Nat.lt', [' < ', 2, equality]],
 ]);
 
-// A machine's definition lives in the core under a name no prelude, declared
+// A board's definition lives in the core under a name no prelude, declared
 // type or player-written name can take, since ':' is not an identifier
 // character. Everything the player sees uses the bare name.
 const FLOOR = 'floor:';
@@ -34,7 +34,7 @@ export const numeral = (name: string) => /^(0|[1-9][0-9]*)$/.test(name);
 // proves. A constant that Lean users know by a short name (`refl`, `cons`,
 // `map`) keeps that name, and the rest say what they do. Match arms use their constructor's word. A
 // `Classical.em` block shows its proposition, as `q ∨ ¬q`, once one is known.
-// Names without a dot, other than `congrArg`, are jobs, whose finished machines
+// Names without a dot, other than `congrArg`, are jobs, whose finished boards
 // are blocks of later jobs.
 const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<string, [string, string?]>([
   ['True.intro', ['trivial', '⊤']],

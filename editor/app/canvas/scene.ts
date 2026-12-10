@@ -1,5 +1,5 @@
 // The scene: every part, plug and wire at its place on the board, from the
-// machine's parts and the presentation's boxes. Nothing here moves anything.
+// board's parts and the presentation's boxes. Nothing here moves anything.
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
@@ -126,7 +126,7 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
     const text = portText(result), pill = resultPill(part, floor, result), box = tagBox(pill);
     const boxed = isBoxed(result, resultTyped(part));
     plugs.push({ ...result, at: tagAnchor(pill, 'top', boxed), side: 'top', pill, boxed, text, tag: { result: true, typeSocket: !!type && !type.folded } });
-    // Its wire comes from above layer 0. The machine's comes down the band beside
+    // Its wire comes from above layer 0. The board's comes down the band beside
     // the floor and in at the type box's end; a zone's, through the band below.
     if (type && !type.folded) plugs.push({ ...type, at: { x: box.x + box.w / 2, y: box.y + box.h / 2 }, side: part.kind === 'machine' ? 'left' : 'bottom' });
   }

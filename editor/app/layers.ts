@@ -27,7 +27,7 @@ export const choosesLayer = (n: Node): n is Extract<Node, { zone: NodeId }> => '
 // The zone or Match a node stands in, whose layer it cannot go below.
 const holder = (n: Node) => n.kind === 'machine' ? undefined : n.kind === 'arm' ? n.match : n.zone;
 
-// A gap is on its parameter's layer, the parameter's type and the machine's
+// A gap is on its parameter's layer, the parameter's type and the board's
 // result type one above what they type.
 const alias = (node: NodeId, p: Port): [key: string, up: number] =>
   p.kind === 'type' || p.kind === 'gap' ? [portLayerKey(node, { kind: 'port', port: p.port }), p.kind === 'type' ? 1 : 0]
@@ -150,7 +150,7 @@ export function uphillLoops(machine: Machine, { mentions }: BoardAnalysis): Set<
   return loops;
 }
 
-// The wires at fault. Loose work cannot spoil a machine that checks.
+// The wires at fault. Loose work cannot spoil a board that checks.
 export function layerFaults(machine: Machine, layers: Layers, resultOnly: boolean) {
   const { wires } = resultOnly ? resultGraph(machine, rootOf(machine)) : machine;
   return wires.flatMap((w) => {

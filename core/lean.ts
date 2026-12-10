@@ -309,8 +309,8 @@ export function printChecked(core: Core, d: Printable, { keepParameterNames = fa
 // The rendering state for one declaration: `name` is what Self prints as,
 // and `terms` are scanned for names a binder must not shadow.
 function printer(core: Core, name: string, terms: readonly Term[], explicitInputs = false) {
-  // The export sits in a namespace whose machines may share a bare name with
-  // a prelude constant; only the machine is then reachable unqualified.
+  // The export sits in a namespace whose boards may share a bare name with
+  // a prelude constant; only the board is then reachable unqualified.
   const machines = new Set(core.names().filter(isFloorConstant).map(shownName));
   const global = (name: string) => !isFloorConstant(name) && machines.has(name.split('.')[0]) ? `_root_.${globalName(name)}` : globalName(name);
   const implicit = {

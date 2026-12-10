@@ -1,5 +1,5 @@
 import type { NoInferRule } from '../campaign/no-infer.mjs';
-// The machine graph: nodes, zone nesting, wires and blueprint flags. It holds
+// The board graph: nodes, zone nesting, wires and blueprint flags. It holds
 // no geometry, and nothing here checks terms.
 import type { DeclaredType } from '../campaign/schema.mjs';
 
@@ -18,7 +18,7 @@ export type Socket =
   | { kind: 'type'; port: PortId } // a parameter's type
   | { kind: 'gap'; port: PortId } // the argument a λ zone used in place takes
   | { kind: 'result' } // a zone's result
-  | { kind: 'resultType' }; // the machine's result type
+  | { kind: 'resultType' }; // the board's result type
 
 // Where a value leaves a node: its value, or a zone's parameter.
 export type Outlet = { kind: 'out' } | { kind: 'port'; port: PortId };
@@ -55,13 +55,13 @@ export type Node = Zone | MatchNode | ConstNode | SortNode | ArrowNode | SelfNod
 export interface End<P> { node: NodeId; port: P }
 export interface Wire { id: WireId; from: End<Outlet>; to: End<Socket>; locked?: boolean }
 
-// A machine is only the player's graph. Its job's rules, such as noInfer,
+// A board is only the player's graph. Its job's rules, such as noInfer,
 // come from the job each time it is checked, never from a saved board.
 export interface Machine { name: string; nodes: Node[]; wires: Wire[] }
 
-// Earlier machines are constants to later ones. `types` are declared first.
+// Earlier boards are constants to later ones. `types` are declared first.
 // `noInfer` holds each job's inputs the elaborator leaves for the player to
-// wire, by machine name.
+// wire, by board name.
 export interface Workspace { types?: DeclaredType[]; machines: Machine[]; noInfer?: Record<string, NoInferRule[]> }
 
 const ZONES = new Set(['machine', 'lambda', 'pi', 'arm']);
@@ -84,7 +84,7 @@ export const isAbstracted = (n: Node, s: Socket) =>
 export const abstractedName = (n: Node, s: Socket) =>
   'blueprint' in n ? n.blueprint?.abstract.find((a) => samePort(a.socket, s))?.name : undefined;
 
-// A λ, Π or machine parameter whose type is a socket: every machine and Π
+// A λ, Π or board parameter whose type is a socket: every board and Π
 // parameter, and a λ parameter the blueprint abstracts instead of applying.
 export const typedPort = (z: Zone, port: PortId) =>
   z.kind === 'machine' || z.kind === 'pi' || (z.kind === 'lambda' && isAbstracted(z, { kind: 'gap', port }));

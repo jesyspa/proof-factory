@@ -1,6 +1,6 @@
 // Random edits to the campaign's reference solutions, comparing the
-// elaborator's verdict with Lean's: a machine it accepts must export Lean
-// that Lean accepts, and a complete machine it rejects must export Lean that
+// elaborator's verdict with Lean's: a board it accepts must export Lean
+// that Lean accepts, and a complete board it rejects must export Lean that
 // Lean rejects. Run with `node editor/fuzz.ts [runs] [edits] [seed]`.
 import { runLean } from '../core/run-lean.ts';
 import type { Term } from '../core/terms.ts';
@@ -29,7 +29,7 @@ const piCount = (t: Term) => {
   return n;
 };
 
-// One random edit to the machine; a description, or undefined if none applied.
+// One random edit to the board; a description, or undefined if none applied.
 function edit(r: Rng, ws: Workspace, result: WorkspaceResult): string | undefined {
   const machine = ws.machines.at(-1)!;
   const elaboration = result.machines.at(-1)!.analysis;
@@ -103,7 +103,7 @@ function edit(r: Rng, ws: Workspace, result: WorkspaceResult): string | undefine
   }
 }
 
-// Whether Lean can judge a rejected machine's export. Faults in blocks the
+// Whether Lean can judge a rejected board's export. Faults in blocks the
 // definition does not use are the game's, not Lean's, and so is an unwired
 // input whose value inference found. The Lean printer leaves out match
 // motives and indices, so a fault in one does not show.

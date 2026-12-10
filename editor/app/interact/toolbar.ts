@@ -38,7 +38,7 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     pendingFit = width && height ? undefined : view.camera;
   };
   const fit = () => { count('fitFloorPresses'); frame(); ctx.draw(); };
-  // The machine as last shown, to follow it when an edit grows it out of view.
+  // The board as last shown, to follow it when an edit grows it out of view.
   let shown: (Framed & { job: string }) | undefined;
   const follow = () => {
     const root = game.scene.nodes[0], { x, y, w, h } = root;
@@ -91,9 +91,9 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
   };
 }
 
-// Where to point when no block, the machine's floor included, shows in the open
+// Where to point when no block, the board's floor included, shows in the open
 // part of the view by more than a sliver: a place near the edge of that part, on
-// the line from its middle to the machine's.
+// the line from its middle to the board's.
 export function offscreenCue(scene: Scene, camera: Camera, width: number, height: number, clear: Clear) {
   const left = clear.left, right = width - clear.right, top = clear.top, bottom = height - clear.bottom;
   const seen = (start: number, size: number, from: number, to: number) =>

@@ -1,4 +1,4 @@
-// Elaborates a workspace's machines in order, each a constant to the ones
+// Elaborates a workspace's boards in order, each a constant to the ones
 // after it, and prints the checked ones as a Lean program.
 import { declareTypes } from '../campaign/elaborate.mjs';
 import type { NoInferRule } from '../campaign/no-infer.mjs';
@@ -32,12 +32,12 @@ export interface MachineResult {
 export interface WorkspaceResult {
   core: Core;
   machines: MachineResult[];
-  // The checked machines as Lean, with the declared types they use.
+  // The checked boards as Lean, with the declared types they use.
   lean: string;
-  // The last machine's rejected candidate after the checked machines, for
+  // The last board's rejected candidate after the checked boards, for
   // comparing the elaborator's verdict with Lean's.
   rejectedLean?: string;
-  // The last machine's draft is not part of the checked program.
+  // The last board's draft is not part of the checked program.
   draftLean?: string;
 }
 
@@ -180,8 +180,8 @@ export function elaborateWorkspace(workspace: Workspace, { resultOnly = false } 
 }
 
 // Compile the fixed prefix once. No part of the stored checker or reports is
-// exposed to callers, and only the player machine uses result-only checking.
-// The player machine takes its rules from `prerequisites.noInfer` by name.
+// exposed to callers, and only the player board uses result-only checking.
+// The player board takes its rules from `prerequisites.noInfer` by name.
 export function prepareWorkspace(prerequisites: Workspace): (own: Machine) => WorkspaceResult {
   const prefix = start(prerequisites.types);
   const rules = (m: Machine) => prerequisites.noInfer?.[m.name];

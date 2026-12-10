@@ -1,4 +1,4 @@
-// The game: the job being played, its machine, and everything computed from
+// The game: the job being played, its board, and everything computed from
 // it. No DOM here; the interaction code calls these and redraws.
 import { CONTAINER_KINDS, zoneLabels } from '../../campaign/container-implementations.mjs';
 import type { ContainerKind } from '../../campaign/container-implementations.mjs';
@@ -950,7 +950,7 @@ export class Game {
     return true;
   }
 
-  // The Lean for the machine, or why there is none.
+  // The Lean for the board, or why there is none.
   lean(): { text: string; ok: boolean } {
     const { verdict, problems: errors } = this.result.machines.at(-1)!;
     if (verdict.lean) return { text: this.result.lean, ok: true };

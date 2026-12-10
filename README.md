@@ -1,6 +1,6 @@
 # Proving with Pipes
 
-A prototype for building Lean proofs and programs as factory machines: blocks joined by pipes on nested zones, checked by a small dependent type checker and exported as Lean 4.
+A prototype for building Lean proofs and programs on boards: blocks joined by pipes on nested zones, checked by a small dependent type checker and exported as Lean 4.
 
 ## Map
 
@@ -8,7 +8,7 @@ A prototype for building Lean proofs and programs as factory machines: blocks jo
 | --- | --- |
 | [core/](core/) | Terms, type checking, unification, the Lean prelude signatures, and printers for Lean and board labels. |
 | [campaign/](campaign/) | Campaign topics as JSON, with the parser and elaborator for reference solutions. |
-| [editor/](editor/) | The machine graph and elaborator in TypeScript, with the browser editor in `editor/app/`. |
+| [editor/](editor/) | The board graph and elaborator in TypeScript, with the browser editor in `editor/app/`. |
 | [playtest/](playtest/) | Feedback and playtest recording in the browser, and the shared event schema. |
 
 See [AGENTS.md](AGENTS.md) for contributor rules.

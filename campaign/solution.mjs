@@ -54,7 +54,7 @@ const operators = {
   '+': { name: '+', prec: 65 },
   '*': { name: '*', prec: 70 },
 };
-// Arithmetic is notation for these constants, which machines on a floor show
+// Arithmetic is notation for these constants, which boards on a floor show
 // as the operator (core/notation.ts::blockLabel).
 const arithmetic = { '+': 'Nat.add', '*': 'Nat.mul', '≤': 'Nat.le', '<': 'Nat.lt' };
 
@@ -286,7 +286,7 @@ export function requirements(body, docks, { arity, self, zones = {}, supplied })
         return head(term.fn, args, scope);
       }
       case 'fun':
-        // A function on a wire is a blueprint: of one machine whose inputs
+        // A function on a wire is a blueprint: of one board whose inputs
         // the binders fill directly, or else of a λ zone.
         needs.blueprint = true;
         if (!machineBlueprint(term, scope)) needs.lambda = true;
@@ -318,7 +318,7 @@ export function requirements(body, docks, { arity, self, zones = {}, supplied })
       default: throw new Error(`Unknown term ${term.tag}`);
     }
   };
-  // Constants and Self are machines with one socket per explicit argument. A
+  // Constants and Self are boards with one socket per explicit argument. A
   // floor cannot leave one unapplied, and applying its result is a Build.
   const head = (fn, args, scope) => {
     if (fn.tag !== 'ident' || scope.has(fn.name)) {

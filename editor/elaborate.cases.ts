@@ -120,7 +120,7 @@ test('a Match on a value that is not of an inductive type blames the scrutinee w
   assert.deepEqual(e.errors.map((x) => x.at), [{ kind: 'wire', wire: w.id }]);
 });
 
-// A campaign machine after edits, elaborated after the machines before it.
+// A campaign board after edits, elaborated after the boards before it.
 function campaignMachine(name: string, change: (m: Machine) => void) {
   const { workspace } = campaignWorkspaces()
     .find(({ workspace }) => workspace.machines.some((m) => m.name === name))!;

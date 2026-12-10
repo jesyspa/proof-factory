@@ -1,10 +1,10 @@
-// Cameras that frame the machine or a place in it.
+// Cameras that frame the board or a place in it.
 import { CLOSED_END, fit } from '../camera.ts';
 import type { Camera } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import type { Scene } from './scene.ts';
 
-// Frame the whole machine, with any job tags beyond it, however small that makes
+// Frame the whole board, with any job tags beyond it, however small that makes
 // it, as opening a job and Fit do. Layers out of range count too: they show
 // faded, and the layer control brings them up without reframing.
 export function floorCamera(scene: Scene, w: number, h: number): Camera {

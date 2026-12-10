@@ -470,7 +470,7 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
   if (q.badge) s += drawBadge(q, o, v.result?.level);
-  // Far out, a part inside the machine says only what it gives.
+  // Far out, a part inside the board says only what it gives.
   else if (q.pill) s += drawPill(q, o, kind, typed, v.kind !== 'machine' && q.outlet?.kind !== 'out');
   // The stub joining a Build's function plug to its wall.
   if (q.socket?.kind === 'fn') s += `<path d="M${n(q.at.x)} ${n(q.at.y)}h${q.side === 'right' ? -K.FN_STUB : K.FN_STUB}" stroke="${color}" stroke-width="2"/>`;
@@ -501,7 +501,7 @@ function inTheWay(scene: Scene, P: Palette) {
 }
 
 // Says what a `?` in a tag means, beside one of them: where it covers least of
-// the board and stays on the machine, by the lowest tag of those as clear,
+// the board and stays on the board, by the lowest tag of those as clear,
 // which leaves the highest to the orange label. `others` are the values and
 // notes already drawn there.
 function unknownLabel(scene: Scene, P: Palette, others: readonly Rect[]) {

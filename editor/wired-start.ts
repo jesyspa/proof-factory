@@ -2,7 +2,7 @@
 // has an id, the zone it is in, and the source of each of its inputs.
 //
 // A source is a block's id (its value), `zone.k` (the k-th input of a λ, Π or
-// `match/Ctor` arm), `@name` (a machine input) or `#k` (the statement's k-th
+// `match/Ctor` arm), `@name` (a board input) or `#k` (the statement's k-th
 // block). `match/Ctor` also names the zone of an arm.
 import type { StartingBlock, WiredBlock } from '../campaign/schema.mjs';
 import { addWire, fresh } from './edit.ts';
@@ -24,7 +24,7 @@ function socketAt(n: Node, label: string): Socket {
 
 const statementBlocks = (m: Machine) => m.nodes.filter((n) => n.locked && n.kind !== 'machine');
 
-// Adds the wired blocks among `blocks` to the machine. `layers` takes theirs.
+// Adds the wired blocks among `blocks` to the board. `layers` takes theirs.
 export function placeWired(m: Machine, blocks: readonly StartingBlock[], blockName: (name: string) => string, layers: Record<NodeId, number>) {
   const wired = blocks.filter((b): b is Extract<StartingBlock, WiredBlock> => b.id !== undefined);
   if (!wired.length) return;
@@ -86,7 +86,7 @@ export function placeWired(m: Machine, blocks: readonly StartingBlock[], blockNa
   }
 }
 
-// Every block the player placed, wired as it stands. The machine's output, when
+// Every block the player placed, wired as it stands. The board's output, when
 // an input feeds it directly, is left to `start`.
 export function wiredBlocks(m: Machine, constantName: (name: string) => string, layers: Readonly<Record<NodeId, number>>): StartingBlock[] {
   const root = rootOf(m)!;

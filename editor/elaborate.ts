@@ -1,4 +1,4 @@
-// Elaborates a machine into a core definition. Every unknown is a
+// Elaborates a board into a core definition. Every unknown is a
 // metavariable of one store (metas.ts); every equation is a constraint that
 // waits until it can be decided; work that needs a type first (a Build needs
 // its function's type, a Match its scrutinee's family, an arm its
@@ -20,8 +20,8 @@ import type { ArmZone, BuildNode, End, Machine, MatchNode, Node, NodeId, Outlet,
 import { FAIL, Metas, OK, STUCK } from './metas.ts';
 import type { Outcome } from './metas.ts';
 
-// Old boards use bare names for machines. A qualified reference selects a
-// machine even when the board also has a prelude constant of that name.
+// Old boards use bare names for boards. A qualified reference selects a
+// board even when the board also has a prelude constant of that name.
 export function boardDeclaration(core: Core, name: string) {
   try { return core.declaration(name); }
   catch (error) {
@@ -110,10 +110,10 @@ export interface BoardAnalysis {
 }
 
 export interface Elaboration extends BoardAnalysis {
-  // The machine as a core definition when it has no errors and no unknowns,
+  // The board as a core definition when it has no errors and no unknowns,
   // with the values the player wired.
   definition?: Definition;
-  // A complete machine that has errors, with the values the player wired, so
+  // A complete board that has errors, with the values the player wired, so
   // its export can be compared with Lean's verdict.
   candidate?: Definition;
   // Preview only: never registered or used as a proof verdict.
@@ -285,7 +285,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     return true;
   }
 
-  // A wire's age is its place in the machine, which edits append to; what
+  // A wire's age is its place in the board, which edits append to; what
   // does not come from a wire is as old as the board.
   const ages = new Map(machine.wires.map((w, i) => [w.id, i + 1]));
   const age = (c: Constraint) => (c.kind === 'unify' && c.at?.kind === 'wire' ? ages.get(c.at.wire)! : 0);
@@ -880,7 +880,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     return check;
   }
 
-  // ---------- the machine ----------
+  // ---------- the board ----------
 
   // A node is ready once every arm around it is open.
   function ready(n: Node): boolean {

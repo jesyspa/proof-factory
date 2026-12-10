@@ -51,7 +51,7 @@ function proof({ core, state, binders, scope, body, type, decreasing }: ProofCon
     const familyName = family.tag === 'const' ? family.name : undefined;
     const params = args.slice(0, args.length - indices.length);
     // `cases` and `induction` abstract the discriminants from the goal.
-    // Keep an explicit match when that changes the machine's motive or
+    // Keep an explicit match when that changes the board's motive or
     // when other hypotheses would also have to be reverted and reintroduced.
     const vs = ds.map(() => variable());
     const sigma = new Map(ds.map((v, i) => [v, vs[i]]));
