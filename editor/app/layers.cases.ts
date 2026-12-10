@@ -93,3 +93,30 @@ test('a machine steps up to the left, its inputs on their layer\'s wall', () => 
     assert.ok(q.pill!.x + q.pill!.w <= own.x + own.w);
   }
 });
+
+test('a board stored with its floor inside the frame loads terraced', () => {
+  const shifts = layered(shiftFixtures('fixtures/boards.json'));
+  const saved = new Map<string, string>();
+  const storage: Storage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => { saved.set(k, v); } };
+  const job = shifts[0].index.get('succ_congr')!;
+  const game = deferredGame(shifts, storage);
+  game.open(0, job, true);
+  const root = game.machine.nodes[0].id;
+  const places = (g: typeof game) => g.scene.full!.nodes[0].plugs.filter(q => q.outlet).map(q => [q.key, q.pill!.x, q.pill!.y]);
+  const before = structuredClone({ boxes: game.presentation.boxes, tags: places(game) });
+  // The earlier shape: the floor 30 in from either side, the top step and its blocks further right.
+  const p = game.presentation, floor = p.floors[root];
+  Object.assign(floor, { x: 30, w: floor.w - 60 });
+  p.islands[root][0].x = 100;
+  const top = game.scene.full!.nodes.filter(v => v.holder === root && v.layer === 2);
+  assert.ok(top.length);
+  for (const v of top) p.boxes[v.id].x += 100;
+  game.save();
+
+  const again = deferredGame(shifts, storage);
+  again.open(0, job);
+  assert.equal(again.presentation.floors[root].x, 0);
+  assert.equal(again.presentation.floors[root].w, again.presentation.boxes[root].w);
+  assert.equal(again.presentation.islands[root][0].x, 0);
+  assert.deepEqual({ boxes: again.presentation.boxes, tags: places(again) }, before);
+});
