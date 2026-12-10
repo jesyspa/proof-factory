@@ -86,7 +86,7 @@ const CONTROLS: [action: string, mouse: string, key: string][] = [
   ['Add input', '+ on the zone', 'I'],
   ['Use function', 'Hover or select an output, then Use function', 'A'],
   ['Change number or Build', 'Hover or select, then − or +', '[, ]'],
-  ['Make blueprint', 'Hover or select, then Make blueprint; Turn back into a zone undoes it', 'B'],
+  ['Make blueprint', 'Hover or select, then Make blueprint; Turn back undoes it', 'B'],
   ['Raise or lower', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
   ['Show layers', 'Drag the arrows of Layers', 'Arrows on an arrow'],
   ['Hint', 'Show hint', ''],

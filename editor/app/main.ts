@@ -65,8 +65,6 @@ function main() {
   const cameraLayer = svg.firstElementChild as SVGGElement;
   const [sceneLayer, placementLayer, previewLayer] = cameraLayer.children as unknown as [SVGGElement, SVGGElement, SVGGElement];
   let drawn: unknown[] = [], areasShown: unknown[] = [];
-  // The levels whose note on the board the player has closed.
-  const notesClosed = new Set<string>();
   let gripScale = NaN, previewShown = '';
   // What the side panels show besides the camera: a frame that changes only
   // the camera updates only the controls that follow it.
@@ -179,7 +177,7 @@ function main() {
       const values = examples.values(), outcome = examples.outcome();
       // A player who has finished no job has yet to learn what an orange dot asks.
       const labelOpen = !game.outline.some((shift, c) => shift.levels.some((_, i) => game.isSolved(c, i)));
-      const nameNote = game.job.nameNote && !notesClosed.has(game.jobKey());
+      const nameNote = game.nameNoteShows();
       const unknownNote = game.unknownNoteFits();
       const shown = [game.scene, game.machine, core, view.scheme, JSON.stringify(view.selected), view.wiring, busy, firstUse.inputPending, detailKey(game.scene, scale, core), values, outcome, labelOpen, nameNote, unknownNote];
       if (shown.some((v, i) => v !== drawn[i])) {
@@ -204,6 +202,7 @@ function main() {
       cameraLayer.setAttribute('transform', `translate(${+(-x * scale).toFixed(1)} ${+(-y * scale).toFixed(1)}) scale(${scale})`);
       if (preview !== previewShown) previewLayer.innerHTML = previewShown = preview;
       board.moved();
+      examples.place(view.camera);
       problems.moved();
       svg.dataset.scale = view.camera.scale.toFixed(3);
       const panels = panelState();
@@ -278,7 +277,7 @@ function main() {
   svg.addEventListener('pointerdown', (e) => {
     if (!(e.target as Element).closest('[data-dismiss-note]')) return;
     e.stopPropagation();
-    notesClosed.add(game.jobKey());
+    game.closeNameNote();
     ctx.draw();
   }, true);
   palette.connect(setupBoard(ctx, selection.renameInput));

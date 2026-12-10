@@ -32,6 +32,9 @@ body:has(dialog.aside[open]) #next-level { visibility: hidden; }
 .to-board[hidden] { display: none; }
 .to-board .arrow { display: inline-block; color: var(--accent); font-weight: 700; }
 .to-board kbd { font: var(--fs-s) var(--mono); color: var(--quiet); }
+/* Placed above the board's inputs, which it fills. */
+.float.examples { position: fixed; display: flex; flex-wrap: wrap; justify-content: center; width: max-content; padding: 4px 6px; }
+.float.examples[hidden] { display: none; }
 .examples-label { width: 12ch; color: var(--quiet); font-size: var(--fs-s); line-height: 13px; text-align: right; }
 #examples button { white-space: nowrap; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; }
 #carry-layer { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
@@ -525,6 +528,9 @@ ol.jobs .tick { color: var(--good); font-weight: 400; }
   #campaign-map { --map-side-w: 0px; }
   #map-side { position: static; width: auto; }
 }
+
+/* Board notes and menus wait until the level's opening card is gone. */
+body:has(#level-intro.shown) :is(#board :is(.open-label, .name-label, .tool-note, .unknown-label), #hover-actions, #formula-tooltip) { visibility: hidden; }
 
 /* The level's title and target, centerd over the board when it opens. */
 #level-intro { position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; pointer-events: none; opacity: 0; transition: opacity .4s; }

@@ -1,7 +1,7 @@
 // The actions of the block, outlet or wire under the pointer, beside it, each with
-// its key. They appear once the pointer rests on the item, and their keys act on
-// it from the moment it is hovered. A pointer on its way to them may cross other
-// items without losing them.
+// its key. A click on a block or pipe shows them at once; otherwise they appear
+// once the pointer rests on the item. Their keys act on it from the moment it is
+// hovered. A pointer on its way to them may cross other items without losing them.
 import type { Ctx, Selection } from '../view.ts';
 import type { Action } from './selection.ts';
 import { esc } from '../canvas/render.ts';
@@ -24,6 +24,8 @@ export function headingFor(from: Point, p: Point, box: Box, slack = 12) {
 // moves over a newly opened level before any does.
 export const REST_MS = 600;
 const WAKE = 8;
+// How far a press may travel and still count as a click.
+const CLICK = 6;
 
 export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
   actionsFor(sel: Selection): Action[];
@@ -36,6 +38,8 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
   let asleep: Point | 'unseen' | null = 'unseen';
   // Where the pointer last was on the subject.
   let from: Point = { x: 0, y: 0 };
+  // The press under way, with the block or pipe it began on.
+  let press: (Point & { id: string }) | null = null;
 
   const busy = () => !!(view.placing || view.wiring || view.moving || view.resizing || view.dividing || view.preview?.dragging);
   const stay = () => { clearTimeout(leaving); clearTimeout(resting); };
@@ -56,19 +60,38 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
     y = Math.max(8, Math.min(innerHeight - b.height - 8, y));
     bar.style.left = `${x}px`; bar.style.top = `${y}px`;
   }
+  const same = (a: Selection, b: Selection) => JSON.stringify(a) === JSON.stringify(b);
+  function fill(sel: Selection, el: Element) {
+    const list = actions.actionsFor(sel);
+    if (!list.length) { hide(); return false; }
+    subject = { sel, el, list };
+    bar.innerHTML = list.filter((a) => !a.keyOnly).map((a) => `<button type="button" data-action="${a.id}" aria-keyshortcuts="${a.press}"${a.title ? ` title="${esc(a.title)}"` : ''}><span>${esc(a.label)}</span><kbd>${esc(a.key)}</kbd></button>`).join('');
+    return true;
+  }
   function show(sel: Selection, el: Element, pointer: { x: number; y: number }) {
     stay();
-    if (subject?.el === el) {
+    // A redraw replaces the element; the item and its actions stay.
+    if (subject && same(subject.sel, sel)) {
+      subject.el = el;
       if (bar.hidden) reveal(el, pointer);
       return;
     }
-    const list = actions.actionsFor(sel);
-    if (!list.length) { hide(); return; }
-    subject = { sel, el, list };
-    bar.innerHTML = list.filter((a) => !a.keyOnly).map((a) => `<button type="button" data-action="${a.id}" aria-keyshortcuts="${a.press}"${a.title ? ` title="${esc(a.title)}"` : ''}><span>${esc(a.label)}</span><kbd>${esc(a.key)}</kbd></button>`).join('');
+    if (!fill(sel, el)) return;
     bar.hidden = true;
     reveal(el, pointer);
   }
+  function openNow(el: Element, pointer: Point) {
+    clearTimeout(opening);
+    if (subject!.list.every((a) => a.keyOnly)) return;
+    bar.hidden = false;
+    place(el, pointer);
+  }
+  // The drawn block or pipe `sel` names.
+  const drawnAs = (sel: Selection) => {
+    const id = CSS.escape(sel.id);
+    return sel.kind === 'wire' ? svg.querySelector(`[data-wire="${id}"]`)
+      : sel.kind === 'node' && !sel.outlet ? svg.querySelector(`.sheet[data-node="${id}"]`) ?? svg.querySelector(`[data-node="${id}"]`) : null;
+  };
   // Shows the bar after the pointer has rested; each move starts the wait again.
   function reveal(el: Element, pointer: Point) {
     clearTimeout(opening);
@@ -126,7 +149,28 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
       resting = window.setTimeout(() => { if (el) over(); else hide(); }, 400);
     } else { clearTimeout(resting); over(); }
   });
-  svg.addEventListener('pointerleave', () => { clearTimeout(resting); if (subject) later(); });
+  svg.addEventListener('pointerleave', (e) => { clearTimeout(resting); if (subject && e.pointerType === 'mouse') later(); });
+  svg.addEventListener('pointerdown', (e) => {
+    asleep = null;
+    const t = (e.target as Element).closest('[data-wire], [data-node], [data-resize]');
+    const id = t?.getAttribute('data-wire') ?? t?.getAttribute('data-node') ?? t?.getAttribute('data-resize');
+    press = e.button === 0 && id && !busy() ? { x: e.clientX, y: e.clientY, id } : null;
+  });
+  svg.addEventListener('pointerup', (e) => {
+    const p = press, pointer = { x: e.clientX, y: e.clientY };
+    press = null;
+    if (!p || Math.hypot(pointer.x - p.x, pointer.y - p.y) > CLICK) return;
+    // Once the board has handled the release and redrawn.
+    setTimeout(() => {
+      const sel = view.selected, el = sel?.id === p.id && !busy() ? drawnAs(sel) : null;
+      // The whole board has no actions to offer.
+      if (!sel || !el || ctx.game.scene.byId.get(sel.id)?.kind === 'machine') return;
+      stay();
+      if (!fill(sel, el)) return;
+      from = pointer;
+      openNow(el, pointer);
+    });
+  });
   bar.addEventListener('pointerenter', stay);
   bar.addEventListener('pointerleave', later);
   bar.addEventListener('click', (e) => {
@@ -139,8 +183,15 @@ export function setupHoverActions(ctx: Ctx, bar: HTMLElement, actions: {
   return {
     // A level opened under a pointer that has not asked for anything yet.
     reset() { hide(); asleep = 'unseen'; },
-    // The scene was redrawn: the hovered element is gone.
-    draw() { if (subject && (!subject.el.isConnected || busy())) hide(); },
+    // The scene was redrawn: follow the item to its new element, if it is still there.
+    draw() {
+      if (!subject) return;
+      if (busy()) { hide(); return; }
+      if (subject.el.isConnected) return;
+      const el = drawnAs(subject.sel);
+      if (!el) { hide(); return; }
+      if (fill(subject.sel, el) && !bar.hidden) place(el, from);
+    },
     key(k: string) {
       const action = subject?.list.find((a) => a.press === k || (k === 'backspace' && a.id === 'delete'));
       if (!action || !subject) return false;

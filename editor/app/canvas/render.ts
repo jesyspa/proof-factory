@@ -572,7 +572,8 @@ function openLabel(scene: Scene, P: Palette) {
 }
 
 // Says what a name on an input is for, below the first named input of the
-// board's root zone and its example value, until the player closes it.
+// board's root zone and its example value, until the player closes it or
+// edits the board.
 const NAME_NOTE = 'A name tells inputs of one type apart';
 function nameLabel(scene: Scene, P: Palette) {
   const root = (scene.full ?? scene).nodes[0];

@@ -38,7 +38,7 @@ Every visit opens on the main menu before anything of the campaign loads. For a 
 
 Drag a part by its body to move it or by its lower-right grip, which shows on hover or selection, to resize it. Match arms cannot move independently; drag the divider to resize neighboring arms. The containing zone can grow to keep its contents inside their layers. A part that a pipe makes grow into the one above moves down. A fresh board lays everything out.
 
-Drag between an output and an input, or click the two ends in turn; a pipe into a block blueprint's capped input opens it. Rest the pointer on a block, zone or pipe to see its actions beside it, with their keys; the keys act on what you hover. The Selected box lists the selection's name, type and actions. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open port and choose a palette block to place that block on the port's layer, piped to it. Hold Shift while placing to keep the palette block chosen. Drag a palette entry onto the board to place it where you let go. A Match, blueprint or zone is drawn corner to corner: a click, a press or a drop from the palette or bar pins one corner, and a drag or a second click sets the other. A second click on the pinned corner places the part at its own size, and a size too small is raised to the least. The board says how to finish the first time only. Drag an entry onto a slot of the bottom bar to give it that slot's key; drag a slot onto another to swap them, or off the bar to empty it. The bar is kept across levels; a slot never set holds the function with that digit. Right click on the board cancels like Escape.
+Drag between an output and an input, or click the two ends in turn; a pipe into a block blueprint's capped input opens it. Click a block, zone or pipe, or rest the pointer on it, to see its actions beside it, with their keys; the keys act on what you hover. The Selected box lists the selection's name, type and actions. Double-click an editable input to change its name. In a λ blueprint, Edit input also sets whether the blueprint binds that parameter or takes a value from outside. Save commits the name and binding together. Select an open port and choose a palette block to place that block on the port's layer, piped to it. Hold Shift while placing to keep the palette block chosen. Drag a palette entry onto the board to place it where you let go. A Match, blueprint or zone is drawn corner to corner: a click, a press or a drop from the palette or bar pins one corner, and a drag or a second click sets the other. A second click on the pinned corner places the part at its own size, and a size too small is raised to the least. The board says how to finish the first time only. Drag an entry onto a slot of the bottom bar to give it that slot's key; drag a slot onto another to swap them, or off the bar to empty it. The bar is kept across levels; a slot never set holds the function with that digit. Right click on the board cancels like Escape.
 
 | Keys | Action |
 | --- | --- |
@@ -63,7 +63,8 @@ Follow these when changing how the board looks or responds to the player.
 ### The screen
 
 - A window narrower than 600 px or shorter than 450 px, such as a phone, shows a notice that the screen is too small instead of the game, because the board and its panels do not fit.
-- Keep the screen spacious and calm: decoration stays muted, what the player works on stands out, and each control sits beside what it affects.
+- Keep the screen spacious and calm: decoration stays muted, what the player works on stands out, and each control sits beside what it affects. The example picker stands above the board's inputs.
+- A button is drawn at the size of the others. To make one easier to hit, enlarge only its unseen press area.
 - Everything on screen follows one style: text and pictures are smooth, readable and consistent in size, and inactive parts are drawn in that style too.
 - Use color sparingly: red marks errors, and build and blueprint each pair a color with a second cue.
 - The screen shows where the player is: the topic, the level, and how far through the topic.
@@ -84,7 +85,10 @@ Follow these when changing how the board looks or responds to the player.
 - Feedback appears where the player is looking: test results, example values and the expected output sit on the board, by the pipes and ports they belong to.
 - A dragged part follows the pointer and shows any conflict while it moves. When a dialog blocks the board, the screen shows that it does.
 - The player draws a Match, blueprint or zone at the size they want while placing it.
-- The interface keeps little standing guidance: it explains a control once, while the control is new, and keeps no instructions on screen after that.
+- The interface keeps little standing guidance: it explains a control once, while the control is new, and keeps no instructions on screen after that. A note on the board leaves at the player's first edit.
+- A level's opening card has the screen to itself: board notes and menus wait until it is gone.
+- A click on a block, zone or pipe opens its actions at once. Only hovering waits for the pointer to rest.
+- An action's name says what it does to the thing in hand: a blueprint made from a block turns back into a block, one made from a zone into a zone.
 
 ### Code
 

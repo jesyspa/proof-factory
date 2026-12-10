@@ -8,7 +8,17 @@ import { zoomPreset } from './drag.ts';
 
 type Clear = { left: number; right: number; top: number; bottom: number };
 
-export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCount) => void, clearOf: () => Clear = () => clearArea(ctx.svg)) {
+// Between the example picker and the board it stands above.
+export const PICKER_GAP = 6;
+
+// The open part of the view, less the strip the example picker takes above the board.
+function boardArea(svg: SVGSVGElement): Clear {
+  const clear = clearArea(svg), picker = document.getElementById('examples');
+  if (picker && !picker.hidden) clear.top += picker.offsetHeight + PICKER_GAP;
+  return clear;
+}
+
+export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCount) => void, clearOf: () => Clear = () => boardArea(ctx.svg)) {
   const { game, view, svg } = ctx;
   const button = (id: string) => root.querySelector<HTMLButtonElement>(`#${id}`)!;
   const undo = button('undo'), redo = button('redo');

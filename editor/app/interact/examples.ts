@@ -8,9 +8,13 @@ import { exampleInputs, exampleLabel, inputsLabel, readableRows, toolInputs, wir
 import type { Ctx } from '../view.ts';
 import { esc } from '../canvas/render.ts';
 import type { Outcome } from '../canvas/render.ts';
+import { toScreen } from '../camera.ts';
+import type { Camera } from '../camera.ts';
+import { clearArea, PICKER_GAP } from './toolbar.ts';
 import { inlinePictures, PAGE_INK, parsePicture, pictureWords, sameDrawing } from '../canvas/picture.ts';
 
-export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
+// `clear` is the part of the board no panel covers.
+export function setupExamples({ game, draw, svg }: Ctx, host: HTMLElement, clear = () => clearArea(svg)) {
   let job = '', chosen = 0, usable: number[] = [];
   // The button standing for the counterexample: the given example with its
   // inputs, else -1, a button of its own where it has a label.
@@ -57,6 +61,21 @@ export function setupExamples({ game, draw }: Ctx, host: HTMLElement) {
   return {
     // What the shown example gives: right, wrong, or nothing to say yet.
     outcome: () => outcome,
+    // Stands the picker just above the board's inputs, and in the open part of
+    // the view when they are out of it.
+    place(camera: Camera) {
+      if (host.hidden) return;
+      const root = game.scene.nodes[0];
+      const pills = root.plugs.flatMap((q) => q.outlet?.kind === 'port' && q.pill ? [q.pill] : []);
+      const across = pills.length ? pills : [root];
+      const middle = (Math.min(...across.map((r) => r.x)) + Math.max(...across.map((r) => r.x + r.w))) / 2;
+      const at = toScreen(camera, middle, root.y), board = svg.getBoundingClientRect(), open = clear();
+      const within = (v: number, from: number, to: number) => Math.max(from, Math.min(v, to));
+      host.style.maxWidth = `${board.width - open.left - open.right}px`;
+      const { offsetWidth: w, offsetHeight: h } = host;
+      host.style.left = `${board.left + within(at.x - w / 2, open.left, board.width - open.right - w)}px`;
+      host.style.top = `${board.top + within(at.y - h - PICKER_GAP, open.top, board.height - open.bottom - h)}px`;
+    },
     // The chosen example's values by wire, or undefined for a job without any.
     values() {
       if (job !== game.jobKey()) {

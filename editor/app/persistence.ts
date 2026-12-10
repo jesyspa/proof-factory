@@ -180,6 +180,17 @@ export class SaveStore {
     this.write(this.unknownKey, this.unknownNoted);
   }
 
+  private nameKey(job: JobId) { return `${this.prefix}note:name:${keyOf(job)}`; }
+  private namesClosed = new Set<string>();
+
+  /** Whether `job`'s note on input names has yet to be closed. */
+  nameNoteOpen(job: JobId) { return !this.namesClosed.has(keyOf(job)) && this.read(this.nameKey(job)) !== true; }
+
+  closeNameNote(job: JobId) {
+    this.namesClosed.add(keyOf(job));
+    this.write(this.nameKey(job), true);
+  }
+
   /** Whether to say how a part is drawn: true once, then never again. */
   takeDrawHint() {
     const key = `${this.prefix}note:draw`;

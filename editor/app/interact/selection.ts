@@ -4,6 +4,9 @@ import type { End, Outlet } from '../../graph.ts';
 import type { Ctx, Selection } from '../view.ts';
 
 // What the blueprint button does, said on the button.
+// Names what the action does to the node: only a λ is a zone once it is no blueprint.
+export const blueprintLabel = (n: { kind: string; blueprint?: unknown }) =>
+  !n.blueprint ? 'Make blueprint' : n.kind === 'lambda' ? 'Turn back into a zone' : 'Turn back into a block';
 const blueprintTitle = (blue: boolean) => blue ? 'Runs it where it stands, so it is no longer a blueprint' : 'Turns it into a blueprint for Build';
 
 export interface Action { id: 'edit' | 'apply' | 'less' | 'more' | 'add' | 'blueprint' | 'raise' | 'lower' | 'delete'; label: string; key: string; press: string; title?: string; keyOnly?: true }
@@ -160,7 +163,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       if (from && owner && isZone(owner) && owner.kind !== 'arm' && !isLocked(owner) && from.port.kind === 'port') list.push({ id: 'edit', label: 'Edit input', key: 'F2', press: 'f2' });
       // The zone's own + is the button for this; the list only gives it its key.
       if (n && game.canAddPort(n.id)) list.push({ id: 'add', label: 'Add input', key: 'I', press: 'i', keyOnly: true });
-      if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: 'blueprint' in bp && bp.blueprint ? 'Turn back into a zone' : 'Make blueprint', title: blueprintTitle('blueprint' in bp && !!bp.blueprint), key: 'B', press: 'b' });
+      if (bp && game.canBlueprint(bp.id)) list.push({ id: 'blueprint', label: blueprintLabel(bp), title: blueprintTitle('blueprint' in bp && !!bp.blueprint), key: 'B', press: 'b' });
       const s = steps();
       if (s) {
         const [fewer, more] = stepLabels(s.number);
@@ -211,7 +214,7 @@ export function setupSelection(ctx: Ctx, host: HTMLElement, count: (key: Playtes
       host.querySelector<HTMLElement>('#build-note')!.hidden = build.hidden;
       blueprint.hidden = !bp || !game.canBlueprint(bp.id);
       const blue = !!(n && 'blueprint' in n && n.blueprint);
-      blueprint.textContent = blue ? 'Turn back into a zone' : 'Make blueprint';
+      blueprint.textContent = n ? blueprintLabel(n) : 'Make blueprint';
       blueprint.title = blueprintTitle(blue);
       raise.hidden = lower.hidden = !(canShift() && game.hasLayerWork);
       del.hidden = !canDelete();

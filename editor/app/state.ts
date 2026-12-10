@@ -194,6 +194,14 @@ export class Game {
   unknownNoteFits = () => this.store.unknownNoteFits(this.jobId);
   markUnknownNote = () => this.store.markUnknownNote(this.jobId);
   takeDrawHint = () => this.store.takeDrawHint();
+  closeNameNote = () => this.store.closeNameNote(this.jobId);
+  // The level's note on input names: until the player closes it or edits the board.
+  nameNoteShows() {
+    if (!this.job.nameNote || !this.store.nameNoteOpen(this.jobId)) return false;
+    if (!this.history.canUndo) return true;
+    this.closeNameNote();
+    return false;
+  }
 
   get machine() { return this.board.machine; }
   get presentation() { return this.board.presentation; }

@@ -69,6 +69,10 @@ async function play(page, origin) {
   const intro = page.locator('#level-intro.shown');
   await intro.waitFor();
   const vw = page.viewportSize();
+  // Board notes wait for the card, and the feedback button is no taller than the others.
+  assert.equal(await page.locator('#board .open-label').isVisible(), false);
+  const height = async locator => (await locator.boundingBox()).height;
+  assert.ok(await height(page.locator('#feedback-open')) <= await height(button('Help')) + 4);
   await shot(page, 'level');
   const board = page.locator('#board');
   // Dragging empty board pans it, with the intro up.
@@ -138,6 +142,20 @@ async function play(page, origin) {
   assert.equal(await upper.getAttribute('aria-valuenow'), '0');
   await upper.press('ArrowUp');
   assert.equal(await upper.getAttribute('aria-valuenow'), '1');
+
+  // The example picker stands just above the board's inputs.
+  await openJob(page, 'two_colors');
+  const picker = await page.locator('#examples').boundingBox();
+  const input = await page.locator('#board [data-outlet*="|port:"] circle').first().boundingBox();
+  assert.ok(picker.y + picker.height <= input.y && input.y - picker.y < 120, 'The example picker is far from the inputs');
+
+  // A click on a block opens its actions at once.
+  await openJob(page, 'symmetric');
+  await page.mouse.click(...await center(page.locator('button[data-palette]').first()));
+  await page.mouse.click(...await center(board.locator('.part.zone.arm').first()));
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...await center(board.locator('.part.block[data-node]').last()));
+  await page.locator('#hover-actions:visible').waitFor({ timeout: 300 });
 
   // A quick drag leaves the block list in its first move.
   const parts = board.locator('[data-node]'), before = await parts.count();
