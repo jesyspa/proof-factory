@@ -1,15 +1,15 @@
 // A job's or a scene beat's board as a standalone SVG, drawn by the editor's
 // renderer without a browser.
 import type { Anchor } from '../campaign/comments.mjs';
-import { allBeats, parseChapter } from '../campaign/schema.mjs';
-import type { SceneBoard } from '../campaign/schema.mjs';
+import { parseChapter } from '../campaign/schema.mjs';
+import type { Bubble, SceneBoard } from '../campaign/schema.mjs';
 import type { Core } from '../core/checker.ts';
 import { renderScene } from './app/canvas/render.ts';
 import type { Scene } from './app/canvas/scene.ts';
 import { PALETTES } from './app/canvas/theme.ts';
 import type { Palette, Scheme } from './app/canvas/theme.ts';
 import { decodeBoard, LAYOUT_VERSION } from './app/persistence.ts';
-import { drawBoard } from './app/scenes/draw.ts';
+import { drawBoard, stageBoard } from './app/scenes/draw.ts';
 import { Game } from './app/state.ts';
 import { Shift } from './level.ts';
 
@@ -40,14 +40,14 @@ function jobSvg(shift: Shift, i: number, colors: Scheme) {
   return svgOf(game.scene, game.result.core, colors);
 }
 
-function beatSvg(shift: Shift, before: string, { focus: _, values: __, play: ___, ...board }: SceneBoard, colors: Scheme) {
+function beatSvg(shift: Shift, before: string, { focus: _, values: __, play: ___, ...board }: SceneBoard, bubble: Bubble | undefined, colors: Scheme) {
   const palette = PALETTES[colors];
-  const { viewBox, markup } = drawBoard(shift, shift.anchor(before), board, palette);
-  return standaloneSvg(viewBox, palette, () => markup);
+  const drawing = drawBoard(shift, shift.anchor(before), board, palette, { bubble });
+  return standaloneSvg(drawing.viewBox, palette, () => drawing.markup + drawing.bubble);
 }
 
-// The anchored board, or null when the anchor names none. A scene anchored
-// without a beat shows its first board.
+// The anchored board, or null when the anchor names none. A bubble can point
+// at an inherited board; a scene anchored without a beat shows its first board.
 export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown, colors: Scheme = 'light'): string | null {
   const shift = new Shift(parseChapter(chapter, file));
   if (job !== undefined) {
@@ -55,8 +55,15 @@ export function anchorSvg({ file, job, scene, beat }: Anchor, chapter: unknown, 
     return i === undefined ? null : jobSvg(shift, i, colors);
   }
   const found = shift.chapter.scenes?.find((s) => s.id === scene);
-  const frame = beat === undefined ? found?.beats.find((b) => b.board) : found && allBeats(found).find((b) => b.id === beat);
-  return found && frame?.board ? beatSvg(shift, found.before, frame.board, colors) : null;
+  if (!found) return null;
+  for (const beats of beat === undefined ? [found.beats] : [found.beats, found.short ?? []]) {
+    const i = beats.findIndex((b) => beat === undefined ? !!b.board : b.id === beat);
+    if (i === -1) continue;
+    const frame = beats[i];
+    const board = frame.bubble ? stageBoard(beats, i) : frame.board;
+    return board ? beatSvg(shift, found.before, board, frame.bubble, colors) : null;
+  }
+  return null;
 }
 
 // A job's board as a playtest record holds it, or null when it can't be read.

@@ -14,6 +14,7 @@ import { el, scheme } from './dom.ts';
 import { setKey, toggled } from './model.ts';
 
 const sceneOrder = ['id', 'before', 'title', 'card', 'introduces', 'beats', 'short'];
+const beatOrder = ['id', 'text', 'board', 'bubble'];
 const boardOrder = ['statement', 'term', 'focus', 'play', 'spelledOut', 'values', 'upper'];
 
 // Random, so that a deleted beat's id does not come back under its comments.
@@ -137,7 +138,7 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
   }
 
   function fill() {
-    const b = beat();
+    const b = beat(), bubble = b.bubble;
     form.replaceChildren(
       field('beat', el('span', {}, `${current + 1} of ${beats().length} `, el('button', {
         type: 'button', disabled: beats().length === 1,
@@ -145,11 +146,18 @@ export function sceneEditor(chapter: Chapter, scene: Scene, pickBeat: (beat: str
       }, 'Delete beat'))),
       input('text', b.text, (v) => { b.text = v; }, { long: true }),
       field('board', toggle('has a board', 'checkbox', !!b.board, (v) => {
-        if (v) b.board = { statement: '(p : Prop) (hp : p) : p', term: 'hp' };
-        else delete b.board;
+        setKey(b, 'board', v ? { statement: '(p : Prop) (hp : p) : p', term: 'hp' } : undefined, beatOrder);
         fill();
       }), 'board'),
-      ...(b.board ? boardFields(b.board) : []));
+      ...(b.board ? boardFields(b.board) : []),
+      ...(bubble || stageBoard(beats(), current) ? [field('bubble', toggle('has a bubble', 'checkbox', !!bubble, (v) => {
+        setKey(b, 'bubble', v ? { text: 'Output', ports: ['output'] } : undefined, beatOrder);
+        fill();
+      }), 'bubble')] : []),
+      ...(bubble ? [
+        input('bubble text', bubble.text, (v) => { bubble.text = v; }, { key: 'bubble.text' }),
+        input('bubble ports', bubble.ports.join(', '), (v) => { bubble.ports = words(v); }, { mono: true, key: 'bubble.ports' }),
+      ] : []));
   }
 
   const before = el('select', { onchange: () => { scene.before = before.value; edit(); rebuild(); } },

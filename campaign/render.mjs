@@ -34,7 +34,7 @@ function scene(scene) {
   for (const [version, beats] of [['', scene.beats], ['Short version: ', scene.short ?? []]]) {
     for (const beat of beats) {
       lines.push(`${version}**${beat.id}.** ${beat.text ?? ''}${beat.bubble ? ` (bubble: ${beat.bubble.text})` : ''}`, '');
-      const png = beat.board && picture(`scene-${scene.id}-${beat.id}`, { campaign: 'main', file, scene: scene.id, beat: beat.id });
+      const png = picture(`scene-${scene.id}-${beat.id}`, { campaign: 'main', file, scene: scene.id, beat: beat.id });
       if (png) lines.push(`![${scene.id} ${beat.id}](${png})`, '');
     }
   }

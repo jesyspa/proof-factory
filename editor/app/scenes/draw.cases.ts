@@ -166,7 +166,7 @@ test('a bubble points at each named port from outside it, and the board stays pu
   const shift = new Shift(readChapter('fixtures/scenes.json'));
   const board = { statement: '(p q : Prop) (hp : p) (h : p → q) : q', term: 'h hp', play: 'run' as const };
   const bubble = { text: 'Ports', ports: ['hp', 'h', 'output'] };
-  const room = bubbleRoom([{ id: 'a', text: '', board, bubble }]);
+  const room = bubbleRoom([{ bubble }]);
   const said = drawBoard(shift, 0, board, PALETTES.light, { bubble, room });
   const quiet = drawBoard(shift, 0, board, PALETTES.light, { room });
   assert.equal(quiet.bubble, '');
@@ -188,6 +188,27 @@ test('a bubble points at each named port from outside it, and the board stays pu
   }
   const [bx, by, bw, bh] = said.bubble.match(/<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/)!.slice(1).map(Number);
   assert.ok(bx >= vx && by >= vy && bx + bw <= vx + vw && by + bh <= vy + vh);
+});
+
+test('pointers on an upper board stay clear of its blocks', () => {
+  const shift = new Shift(readChapter('fixtures/scenes.json'));
+  const board = { statement: '(n : Nat) (b : Bool) : Nat × Bool', term: 'Prod.mk n b', upper: true };
+  const bubble = { text: 'Ports', ports: ['n', 'b', 'output'] };
+  const drawing = drawBoard(shift, 0, board, PALETTES.light, { bubble });
+  const boxes = [...drawing.markup.matchAll(/class="part block [^>]+>(?:<title>[^<]*<\/title>)?<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/g)]
+    .map(m => m.slice(1).map(Number));
+  assert.ok(boxes.length);
+  const pointers = [...drawing.bubble.matchAll(/data-points="([^"]*)"><path d="([^"]*)"[^>]*\/><path d="([^"]*)"/g)];
+  assert.deepEqual(pointers.map(([, name]) => name), bubble.ports);
+  for (const [, name, stem, head] of pointers) {
+    const path = [...points(stem), points(head)[0]];
+    for (const [i, [x, y]] of path.slice(1).entries()) {
+      const [a, b] = path[i];
+      assert.ok(a === x || b === y, name);
+      assert.ok(!boxes.some(([left, top, w, h]) =>
+        Math.max(a, x) > left && Math.min(a, x) < left + w && Math.max(b, y) > top && Math.min(b, y) < top + h), name);
+    }
+  }
 });
 
 test('every campaign bubble finds its ports on its board', () => {
@@ -212,14 +233,34 @@ test('campaign beat pictures preserve the player’s board frame and visible lay
       if (!beat.board || checked.has(!!beat.board.upper)) continue;
       checked.add(!!beat.board.upper);
       const at = `${file}/${scene.id}/${beat.id}`;
-      const player = drawBoard(shift, shift.anchor(scene.before), beat.board, PALETTES.light);
+      const player = drawBoard(shift, shift.anchor(scene.before), beat.board, PALETTES.light, { bubble: beat.bubble });
       const picture = anchorSvg({ campaign: 'main', file, scene: scene.id, beat: beat.id }, chapter);
       assert.ok(picture, at);
       assert.equal(picture.match(/viewBox="([^"]*)"/)?.[1], player.viewBox, at);
       assert.equal(picture.match(frame)?.[0], player.markup.match(frame)![0], at);
       assert.deepEqual(elements(picture), elements(player.markup.replace(/ scene-(?:halo|fold)\b/g, '')), at);
-      assert.doesNotMatch(picture, /scene-halo|scene-fold|data-value=|data-points=|class="scene-lit"/, at);
+      assert.doesNotMatch(picture, /scene-halo|scene-fold|data-value=|class="scene-lit"/, at);
     }
+  }
+});
+
+test('standalone beat and comment pictures draw the player’s bubble on fresh and inherited boards', () => {
+  const bubble = { text: 'Ports', ports: ['n', 'output'] };
+  const board = { statement: '(n : Nat) : Nat', term: 'n' };
+  const pictureScene = { id: 'picture', title: 'Picture', before: 'end', introduces: 'picture',
+    beats: [{ id: 'full', text: 'Board.', board, bubble }],
+    short: [{ id: 'setup', text: 'Board.', board: { ...board, upper: true } }, { id: 'kept', text: 'Same board.', bubble }] };
+  const file = 'fixtures/scenes.json';
+  const chapter = { ...readChapter(file), scenes: [pictureScene] };
+  const shift = new Shift(chapter), at = shift.anchor(pictureScene.before);
+  for (const beats of [pictureScene.beats, pictureScene.short]) {
+    const i = beats.length - 1;
+    const player = drawBoard(shift, at, stageBoard(beats, i)!, PALETTES.light, { bubble });
+    const picture = anchorSvg({ campaign: 'main', file, scene: pictureScene.id, beat: beats[i].id }, chapter);
+    assert.ok(player.bubble);
+    assert.ok(picture?.includes(player.markup + player.bubble));
+    const [x, y, w, h] = player.bubble.match(/<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/)!.slice(1).map(Number);
+    assert.ok(fits({ x, y, w, h }, picture!.match(/viewBox="([^"]*)"/)![1]));
   }
 });
 

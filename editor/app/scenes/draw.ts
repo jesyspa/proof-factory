@@ -11,7 +11,7 @@ import type { SceneLanding } from '../canvas/framing.ts';
 import { context, settle } from '../canvas/geometry.ts';
 import { readParts } from '../canvas/parts.ts';
 import { renderScene } from '../canvas/render.ts';
-import { buildScene } from '../canvas/scene.ts';
+import { buildScene, stepsOf } from '../canvas/scene.ts';
 import type { Part } from '../canvas/scene.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { assignLayers } from '../layers.ts';
@@ -137,8 +137,14 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
-  const said = bubble ? drawBubble(bubble, portTags(machine, root, bubble.ports), frame, P) : '';
-  return { floor, bubble: said, animation: played ? played.markup + tags : '', viewBox: svgViewBox(viewFrame(frame, room, small ? { w: 0, h: 0 } : LEAST)), markup,
+  // The root is a frame, not a solid block: its upper layers hold the tags.
+  const obstacles = bubble && board.upper ? nodes.flatMap(part => [
+    ...(part === root ? [] : [{ box: part.sheet ?? part }, ...stepsOf(part)]),
+    ...part.plugs.flatMap(plug => plug.pill ? [{ box: plug.pill }] : []),
+  ]) : undefined;
+  const said = bubble ? drawBubble(bubble, portTags(machine, root, bubble.ports), frame, P, obstacles) : '';
+  const reserved = Math.max(room, bubbleRoom([{ bubble }]));
+  return { floor, bubble: said, animation: played ? played.markup + tags : '', viewBox: svgViewBox(viewFrame(frame, reserved, small ? { w: 0, h: 0 } : LEAST)), markup,
     names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };
 }
 
