@@ -8,8 +8,8 @@ export const MIN_SCALE = 0.15;
 export const MAX_SCALE = 16;
 // Tier edges: far below FAR_END, closed from CLOSED_START to CLOSED_END, open
 // above OPEN_START. The port plates can carry 14 px text from CLOSED_START.
-export const FAR_END = 0.42, CLOSED_START = 0.56, CLOSED_END = 1.3, OPEN_START = 1.8;
-export const PRESET = { far: 0.3, closed: 1, open: 2.2, inside: 4.4 } as const;
+export const FAR_END = 0.42, CLOSED_START = 0.56, CLOSED_END = 2, OPEN_START = 2.5;
+export const PRESET = { far: 0.3, closed: 1, open: 2.6, inside: 4.4 } as const;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
