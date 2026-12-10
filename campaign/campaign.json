@@ -65,15 +65,14 @@
       "levels": [
         { "id": "order_part", "title": "Ordered image" },
         { "id": "turned_order", "title": "Turned order" },
-        { "id": "double_order", "title": "Double order" },
         { "id": "pack", "title": "Pair" },
-        { "id": "with_turn", "title": "With its turn" },
         { "id": "first_number", "title": "The number" },
-        { "id": "sum_pair", "title": "Pair total" },
         { "id": "paint_pair", "title": "Painted pair" },
         { "id": "swap", "title": "Swap" },
         { "id": "uncurry", "title": "Pair input" },
-        { "id": "curry", "title": "Two inputs" }
+        { "id": "curry", "title": "Two inputs" },
+        { "id": "trade_colors", "title": "Trade colors" },
+        { "id": "merge_orders", "title": "Merged order" }
       ],
       "scenes": [
         { "id": "opening", "before": "order_part" },
@@ -120,9 +119,10 @@
         { "id": "try_pred_twice", "title": "Maybe two back" },
         { "id": "double", "title": "Double" },
         { "id": "add", "title": "Addition" },
-        { "id": "is_even", "title": "Even?" },
         { "id": "mul", "title": "Multiplication" },
-        { "id": "iterate", "title": "Repeat" }
+        { "id": "iterate", "title": "Repeat" },
+        { "id": "half", "title": "Half" },
+        { "id": "try_sub", "title": "Maybe subtract" }
       ],
       "scenes": [
         { "id": "counting", "before": "two", "title": "What a number is made of" },

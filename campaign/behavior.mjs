@@ -208,6 +208,9 @@ const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]]
 /** @param {Term} c @param {Term} s @param {Term} n */
 const order = (c, s, n) => call('Order.mk', c, s, n);
 const orders = [[order(red, arrow, three)], [order(blue, turn(triangle), zero)]];
+const orderType = constant('Order');
+/** @param {Term} c @param {Term} s @param {Term} d */
+const tradeInput = (c, s, d) => pair(pairType(colorType, shapeType), colorType, pair(colorType, shapeType, c, s), d);
 const paintPairs = [[pair(colorType, shapeType, red, arrow)], [pair(colorType, shapeType, blue, turn(square))]];
 const stackPair = fn(pairType(colorType, shapeType), (p) => app(stackBoth,
   call('Prod.fst', colorType, shapeType, p), call('Prod.snd', colorType, shapeType, p)));
@@ -216,7 +219,6 @@ const choices = {
   pack: examples([[three, yes], [zero, no]]),
   copy: examples([[four], [zero]]),
   first_number: examples(choicePairs),
-  sum_pair: examples(choicePairs),
   swap: examples([[pair(nat, bool, three, yes)], [pair(nat, bool, zero, no)]]),
   negate: examples([[no], [yes]]),
   uncurry: examples([[combine, pair(nat, nat, one, three)], [combine, pair(nat, nat, four, zero)]]),
@@ -227,7 +229,6 @@ const choices = {
   try_pred_twice: examples([[zero], [one], [two], [four]]),
   is_zero: examples([[zero], [one], [three]]),
   add: addition(false),
-  is_even: examples([[zero], [one], [two], [three], [four]]),
   mul: naturals.mul,
 };
 
@@ -297,7 +298,9 @@ const suiteTable = {
     same_side: examples([[shapeLeft(arrow), shapeLeft(square)], [shapeLeft(arrow), colorRight(red)],
       [colorRight(blue), shapeLeft(triangle)], [colorRight(red), colorRight(yellow)]]),
   },
-  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'is_even', 'mul'), ...only(naturals, 'two', 'double', 'iterate') },
+  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(naturals, 'two', 'double', 'iterate'),
+    half: examples([[zero], [one], [two], [three], [four]]),
+    try_sub: examples([[four, one], [three, three], [one, three], [zero, zero], [zero, one]]) },
   Polymorphism: polymorphism,
   InductionOnNumbers: naturals,
   ListsAndTrees: {
@@ -334,14 +337,15 @@ const suiteTable = {
     double: doubling,
   },
   Products: {
-    order_part: examples(orders), turned_order: examples(orders), double_order: examples(orders),
+    order_part: examples(orders), turned_order: examples(orders),
     pack: examples([[red, arrow], [yellow, turn(square)]]),
-    with_turn: examples([[arrow], [turn(triangle)]]),
     first_number: examples([[pair(nat, shapeType, three, arrow)], [pair(nat, shapeType, zero, square)]]),
-    sum_pair: choices.sum_pair,
     paint_pair: examples(paintPairs), swap: examples(paintPairs),
     uncurry: examples(paintPairs.map(([x]) => [stackBoth, x])),
     curry: [[red, arrow], [blue, turn(square)]].flatMap((xs) => examples([[stackPair]], (f) => app(f, ...xs))),
+    trade_colors: examples([[tradeInput(red, arrow, blue)], [tradeInput(yellow, turn(square), red)]]),
+    merge_orders: examples([[pair(orderType, orderType, order(red, arrow, three), order(blue, square, one))],
+      [pair(orderType, orderType, order(yellow, turn(triangle), zero), order(red, arrow, four))]]),
   },
   Records: records,
 
