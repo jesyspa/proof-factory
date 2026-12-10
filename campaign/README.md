@@ -62,7 +62,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - Text says what each blueprint takes and sends out as the board shows it: one that holds another takes its own input and sends out the inner blueprint, a function, while one with two inputs takes both and sends out the result, though both have the same type.
 - The campaign is made of topics, and a topic of levels.
 - A level title is a short name, usually one to three words, for what the player builds, such as “Identity”, “Regroup”, “Red?” or “Not both”. The goal line states the required result, so the title need not. A title uses only words the player has met by then.
-- Every sentence helps the player. Text is plain, specific and connected, with every phrase meaning something in plain English.
+- Every sentence helps the player. Text reads as written by a person for a person: plain, specific and connected, with every phrase meaning something in plain English.
 - Text names things concretely: "red, green, or blue" rather than "one of three colors".
 - Text refers to inputs by their names and uses a control’s label as the subject of a statement about what it does: “Make blueprint turns a block into a blueprint.”
 - The game uses US English, as Lean and Mathlib do: in player text, level and scene ids, identifiers, comments and docs.
