@@ -4,7 +4,7 @@ import { readChapter, readChapters } from '../../../campaign/read.mjs';
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { bubbleRoom } from './bubble.ts';
-import { drawBoard, stageBoard } from './draw.ts';
+import { drawBoard, stageBoard, stageSize } from './draw.ts';
 
 test('fixture boards draw without a browser, and focus only adds halo classes', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
@@ -167,4 +167,16 @@ test('every campaign bubble finds its ports on its board', () => {
       if (bubble) assert.ok(drawBoard(shift, shift.anchor(scene.before), stageBoard(beats, i)!, PALETTES.light, { bubble }).bubble);
     });
   }
+});
+
+// Consecutive slides keep the board's scale: every beat is drawn at the size
+// of the scene's largest board, with the smaller ones centered in it.
+test('every beat of a scene is drawn at one size', () => {
+  const shift = new Shift(readChapter('fixtures/scenes.json'));
+  const scene = shift.chapter.scenes!.find((s) => s.id === 'workshop')!;
+  const i = shift.anchor(scene.before), beats = [scene.beats[0], scene.beats[2]];
+  const size = (b: number, stage?: { w: number; h: number }) => drawBoard(shift, i, beats[b].board!, PALETTES.light, { stage }).viewBox.split(' ').slice(2).join(' ');
+  assert.notEqual(size(0), size(1));
+  const stage = stageSize(shift, i, beats, PALETTES.light);
+  assert.equal(size(0, stage), size(1, stage));
 });

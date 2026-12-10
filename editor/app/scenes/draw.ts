@@ -1,6 +1,6 @@
 // A scene board as static SVG, drawn by the game's renderer. No DOM here.
 import { zoneLabels } from '../../../campaign/container-implementations.mjs';
-import type { Bubble, SceneBoard } from '../../../campaign/schema.mjs';
+import type { Beat, Bubble, SceneBoard } from '../../../campaign/schema.mjs';
 import { portKey, rootOf } from '../../graph.ts';
 import type { Machine } from '../../graph.ts';
 import type { Shift } from '../../level.ts';
@@ -14,7 +14,7 @@ import type { Palette } from '../canvas/theme.ts';
 import { assignLayers } from '../layers.ts';
 import { exampleInputs, wireValues } from '../../values.ts';
 import { overlay, valueRuns } from './animate.ts';
-import { BUBBLE_LANE, drawBubble } from './bubble.ts';
+import { BUBBLE_LANE, bubbleRoom, drawBubble } from './bubble.ts';
 
 // A small board keeps the scale of one this size instead of filling the screen.
 const LEAST = { w: 480, h: 270 };
@@ -42,9 +42,23 @@ export function stageBoard(beats: readonly { board?: SceneBoard }[], i: number, 
   return whole;
 }
 
+// The size of the stage every beat of a scene shown before job i is drawn on:
+// the largest board's, so that the scale stays the same from slide to slide.
+export function stageSize(shift: Shift, i: number, beats: readonly Beat[], P: Palette, card = false): { w: number; h: number } {
+  const room = bubbleRoom(beats);
+  const sizes = beats.flatMap((_, b) => {
+    const board = stageBoard(beats, b, card);
+    if (!board) return [];
+    const [, , w, h] = drawBoard(shift, i, board, P, { room }).viewBox.split(' ').map(Number);
+    return [{ w, h }];
+  });
+  return { w: Math.max(0, ...sizes.map((s) => s.w)), h: Math.max(0, ...sizes.map((s) => s.h)) };
+}
+
 // The board as shown before job i. `room` is kept free on each side for the
-// scene's bubbles, on every beat alike, so that the board does not move.
-export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette, { bubble, room = 0, small }: { bubble?: Bubble; room?: number; small?: { w: number; h: number } } = {}): BoardDrawing {
+// scene's bubbles, on every beat alike, so that the board does not move, and
+// `stage`, from `stageSize`, keeps the scale of the scene's other beats.
+export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette, { bubble, room = 0, small, stage }: { bubble?: Bubble; room?: number; small?: { w: number; h: number }; stage?: { w: number; h: number } } = {}): BoardDrawing {
   const { machine, result } = shift.sceneBoard(i, board);
   const report = result.machines.at(-1)!, { analysis } = report;
   const layers = assignLayers(machine, analysis);
@@ -87,7 +101,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // A run brings the values with it; a still board has them all along.
   if (!played) markup += tags;
   markup = `<clipPath id="scene-frame"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#scene-frame)">${markup}</g>`;
-  const width = Math.max(small ? 0 : LEAST.w, w + 2 * room), height = Math.max(small ? 0 : LEAST.h, h + (room ? 2 * BUBBLE_LANE : 0));
+  const width = Math.max(small ? 0 : LEAST.w, stage?.w ?? 0, w + 2 * room), height = Math.max(small ? 0 : LEAST.h, stage?.h ?? 0, h + (room ? 2 * BUBBLE_LANE : 0));
   const said = bubble ? drawBubble(bubble, portTags(machine, scene.nodes[0], bubble.ports), { x, y, w, h }, P) : '';
   return { bubble: said, animation: played ? played.markup + tags : '', viewBox: [x + (w - width) / 2, y + (h - height) / 2, width, height].map((v) => +v.toFixed(1)).join(' '), markup,
     names: elementNames(machine, shift.chapter.levels.slice(0, i).map((job) => job.id), (name) => shift.blockName(i, name)) };

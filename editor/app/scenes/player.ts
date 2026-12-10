@@ -5,7 +5,7 @@ import { esc } from '../canvas/render.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
 import { bubbleRoom } from './bubble.ts';
-import { drawBoard, stageBoard } from './draw.ts';
+import { drawBoard, stageBoard, stageSize } from './draw.ts';
 
 export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   dialog.innerHTML = `<div class="scene-stage" inert></div><div class="scene-caption prose" aria-live="polite"></div>
@@ -16,7 +16,7 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   const caption = dialog.querySelector<HTMLElement>('.scene-caption')!;
   const dots = dialog.querySelector<HTMLElement>('.scene-dots')!;
   const button = (step: string) => dialog.querySelector<HTMLButtonElement>(`[data-step="${step}"]`)!;
-  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; tall: boolean; done(): void } | undefined;
+  let playing: { shift: Shift; number: number; scene: Scene; beat: number; last: string; tall: boolean; size: { w: number; h: number }; done(): void } | undefined;
 
   function show() {
     const { shift, number, scene, beat, last } = playing!;
@@ -29,7 +29,7 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
     stage.classList.toggle('titled', !!card);
     stage.innerHTML = card ? `<div class="scene-card"><p>Topic</p><h2>${esc(shift.chapter.title)}</h2></div>` : '';
     if (board) {
-      const drawing = drawBoard(shift, shift.anchor(scene.before), board, palette(), { bubble, room: bubbleRoom(scene.beats) });
+      const drawing = drawBoard(shift, shift.anchor(scene.before), board, palette(), { bubble, room: bubbleRoom(scene.beats), stage: playing!.size });
       stage.insertAdjacentHTML('beforeend', `<svg class="scene-board" viewBox="${drawing.viewBox}" xmlns="http://www.w3.org/2000/svg">${drawing.markup}${drawing.animation}${drawing.bubble}</svg>`);
     }
     caption.innerHTML = prose(text);
@@ -73,14 +73,11 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
   // that leaves its final beat. Resolves when the player finishes or skips.
   return (shift: Shift, number: number, scene: Scene, last: string) => new Promise<void>((done) => {
     finish();
-    // A tall board takes the window's height, with the text beside it.
-    const tall = scene.beats.some((_, i) => {
-      const board = stageBoard(scene.beats, i, scene.card);
-      if (!board) return false;
-      const [, , width, height] = drawBoard(shift, shift.anchor(scene.before), board, palette()).viewBox.split(' ').map(Number);
-      return height > width;
-    });
-    playing = { shift, number, scene, beat: 0, last, tall, done };
+    // Every beat's board is drawn at the size of the largest. A tall one takes
+    // the window's height, with the text beside it.
+    const size = stageSize(shift, shift.anchor(scene.before), scene.beats, palette(), scene.card);
+    const tall = size.h > size.w;
+    playing = { shift, number, scene, beat: 0, last, tall, size, done };
     dialog.setAttribute('aria-label', scene.title ?? shift.chapter.title);
     show();
     dialog.showModal();
