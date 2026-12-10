@@ -199,12 +199,12 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Reversing `7 :: t` twice should give it back. The first “reverse” reverses `t`, then joins `[7]` on the end.",
+          "text": "Reversing `7 :: t` twice should give it back. The result of the first “reverse” goes into the second.",
           "board": { "statement": "(t : List Nat) : List Nat", "term": "reverse Nat (reverse Nat (List.cons 7 t))" }
         },
         {
           "id": "b2",
-          "text": "The second “reverse” now gets a joined list. It can’t go on, because the front of that list depends on the unknown `t`.",
+          "text": "The first “reverse” has turned into “join”: it puts `[7]` after the reversed `t`. The second “reverse” can’t go on, because the front of that joined list depends on the unknown `t`.",
           "board": {
             "statement": "(t : List Nat) : List Nat",
             "term": "reverse Nat (append Nat (reverse Nat t) (List.cons 7 List.nil))"
