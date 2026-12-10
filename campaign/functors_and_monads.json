@@ -169,12 +169,7 @@
         },
         {
           "id": "b2",
-          "text": "That check can be made once, for any step. Here the `Option α` input may hold a value, and the `α → Option β` input is a step for that value.",
-          "board": {
-            "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
-            "term": { "detached": "_" },
-            "focus": ["box", "f"]
-          }
+          "text": "The first result here is an `Option Nat`, but the same check works on any `Option α`. If the option holds an `α`, the next step takes that value and returns an `Option β`."
         }
       ],
       "title": "A step that can fail"
@@ -196,12 +191,7 @@
         },
         {
           "id": "b2",
-          "text": "The step takes one value, not a list. To use it on a whole list, run it on every value and join the lists that come out.",
-          "board": {
-            "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
-            "term": { "detached": "_" },
-            "focus": ["xs", "f"]
-          }
+          "text": "The step takes one number, not a list. To use it on a whole list, run the same step on each number and join the lists that come out."
         }
       ]
     },
