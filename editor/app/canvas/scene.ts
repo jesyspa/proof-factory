@@ -235,36 +235,50 @@ const SLIDE = 4, MEET = 3;
 function alignDots(scene: Scene, wires: readonly Wire[]) {
   const homes = new Map<Plug, number>();
   const ends = wires.flatMap(w => wireEnds(scene, w) ?? []);
-  const slide = (plug: Plug, x: number, always = false, anyway = false) => {
+  const slide = (plug: Plug, x: number, { preserve = false, travel = SLIDE, dry = false, partner }:
+    { preserve?: boolean; travel?: number; dry?: boolean; partner?: Plug } = {}) => {
     const { pill, badge, unit = 1 } = plug;
     if (!pill || badge) return false;
     // An input standing in its zone's result column stays there unless that removes a jog.
-    if (always && plug.tag && !plug.tag.result && scene.nodes.some(v => v.plugs.includes(plug)
+    if (preserve && !partner && plug.tag && !plug.tag.result && scene.nodes.some(v => v.plugs.includes(plug)
       && v.plugs.some(q => q.tag?.result && Math.abs(q.at.x - plug.at.x) < 0.5))) return false;
     const home = homes.get(plug) ?? plug.at.x;
-    if (Math.abs(x - home) > (SLIDE + MEET) * unit + 0.5) return false;
+    if (Math.abs(x - home) > (travel + MEET) * unit + 0.5) return false;
     // Keep it on the tag's free edge.
     if (x < pill.x + K.PLUG_R * unit || x > pill.x + pill.w - K.SLANT / 2 * unit) return false;
     // Leave no other wire at this dot with a jog it did not have.
     const jogs = (to: number) => ends.filter(({ a, b }) => {
       const other = a === plug ? b : b === plug ? a : undefined;
       const off = other ? Math.abs(other.at.x - to) : 0;
-      return off > 0.5 && off < JOG;
+      return other !== partner && off > 0.5 && off < JOG;
     }).length;
-    if (!anyway && (always ? jogs(x) > jogs(plug.at.x) : jogs(x) >= jogs(plug.at.x))) return false;
+    if (preserve ? jogs(x) > jogs(plug.at.x) : jogs(x) >= jogs(plug.at.x)) return false;
+    if (dry) return true;
     homes.set(plug, home);
     plug.at = { x, y: plug.at.y };
-    plug.nudge = home + Math.max(-SLIDE * unit, Math.min(SLIDE * unit, x - home)) - x;
+    plug.nudge = home + Math.max(-travel * unit, Math.min(travel * unit, x - home)) - x;
     return true;
   };
-  for (const { a, b } of ends) {
+  for (const { from, to, a, b } of ends) {
     // A dot overhead of a left function socket moves out far enough to turn in once.
     if (b.socket?.kind === 'fn' && b.side === 'left' && a.side === 'bottom' && b.at.y > a.at.y
-      && a.at.x > b.at.x - JOG && a.at.x < b.at.x + JOG) slide(a, b.at.x - JOG, true);
+      && a.at.x > b.at.x - JOG && a.at.x < b.at.x + JOG) slide(a, b.at.x - JOG, { preserve: true });
     const off = Math.abs(b.at.x - a.at.x);
     if (a.side !== 'bottom' || b.side !== 'top' || b.at.y <= a.at.y || off <= 0.5 || off >= 2 * JOG) continue;
     // A step just too long to count as a jog still reads as one.
-    if (!slide(a, b.at.x, off >= JOG)) slide(b, a.at.x, off >= JOG);
+    const preserve = off >= JOG;
+    if (slide(a, b.at.x, { preserve }) || slide(b, a.at.x, { preserve })) continue;
+    // Split a short offset between the two tag dots instead of asking either
+    // dot to move the full distance. Other branches must stay free of new jogs.
+    if (off >= JOG || !from.steps || !a.tag || a.tag.result || a.layer !== b.layer || to.shape !== 'block' || b.socket?.kind !== 'arg') continue;
+    const unitA = a.unit ?? 1, unitB = b.unit ?? 1;
+    const middle = (a.at.x * unitB + b.at.x * unitA) / (unitA + unitB);
+    const travel = Math.min(8, Math.max(SLIDE, off / (unitA + unitB) - MEET));
+    const together = { preserve: true, travel };
+    if (slide(a, middle, { ...together, dry: true, partner: b }) && slide(b, middle, { ...together, dry: true, partner: a })) {
+      slide(a, middle, { ...together, partner: b });
+      slide(b, middle, { ...together, partner: a });
+    }
   }
   // A dot left over a zone's wall slides off it, so its wire need not step aside.
   const walls = scene.nodes.flatMap(v => v.shape === 'block' ? [] : [{ x: v.x, y: v.y }, { x: v.x + v.w, y: v.y }]);
@@ -274,7 +288,8 @@ function alignDots(scene: Scene, wires: readonly Wire[]) {
     // Toward a function socket facing back at it, which it then reaches in one turn.
     const toward = ends.some(e => e.a === a && e.b.side === 'left' && e.b.at.x > wall.x) || b.at.x > wall.x;
     const aside = (toward ? 1 : -1) * (2 * RIM + 1);
-    if (!slide(a, wall.x + aside, false, true)) slide(a, wall.x - aside, false, true);
+    // Clearing a wall on one branch must not kink another branch.
+    if (!slide(a, wall.x + aside, { preserve: true })) slide(a, wall.x - aside, { preserve: true });
   }
 }
 

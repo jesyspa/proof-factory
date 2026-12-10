@@ -18,6 +18,7 @@ import type { Machine, NodeId, Wire } from '../../graph.ts';
 import type { Presentation, Pt, Rect, Size } from '../board.ts';
 import type { PartInfo, Parts, PlugInfo } from './parts.ts';
 import { floorInputOrder } from './floor-inputs.ts';
+import { JOG } from './routing.ts';
 
 export const K = {
   BH: 28, // a block's height
@@ -546,6 +547,46 @@ export function zonePortTags(ctx: Ctx, part: PartInfo) {
       for (const tag of tags) {
         shift(tag, Math.max(0, left - tag.pill.x, rail.x + (opening.beyond?.[tag.o.key] ?? -Infinity) - tag.at.x));
         left = tag.pill.x + tag.pill.w + 12;
+      }
+    }
+    if (step) {
+      // Let a tag meet a nearby inlet on its own step without moving any
+      // type-building block out of the left-hand column or reordering tags.
+      const floor = ctx.p.floors[part.id];
+      const last = tags.at(-1)!.pill;
+      const spare = Math.max(0, floor.x + floor.w - last.x - last.w - addPortSpace(part));
+      let left = tags[0].pill.x - K.PAD * u / 2;
+      for (const [i, tag] of tags.entries()) {
+        let nearest = Infinity;
+        for (const wire of ctx.links) {
+          if (wire.from.node !== part.id || portKey(wire.from.port) !== tag.o.key) continue;
+          const to = ctx.parts.byId.get(wire.to.node), box = ctx.p.boxes[wire.to.node];
+          if (to?.holder !== part.id || to.shape !== 'block' || !box) continue;
+          const socket = blockTagLayout(to, box.w).find(q => q.s.key === portKey(wire.to.port));
+          if (socket?.s.layer !== tag.o.layer) continue;
+          const dx = box.x + socket.at.x * factor(ctx, to.id) - tag.at.x;
+          if (Math.abs(dx) < Math.abs(nearest)) nearest = dx;
+        }
+        let want = Math.abs(nearest) < K.PAD * u / 2 ? nearest : 0;
+        // If a type already comes sideways from the step above, give its short
+        // run room to turn rather than moving the type block over this tag.
+        if (above && tag.boxed && Math.abs(nearest) >= K.PAD * u / 2) {
+          const port = tag.o.outlet;
+          const wire = ctx.links.find(w => w.to.node === part.id && w.to.port.kind === 'type' && port?.kind === 'port'
+            && w.to.port.port === port.port && w.from.port.kind === 'out');
+          const source = wire && ctx.parts.byId.get(wire.from.node), box = wire && ctx.p.boxes[wire.from.node];
+          const outlet = source?.holder === part.id && box && outletPill(source, box.w, box.h);
+          if (outlet && outlet.side === 'bottom' && source && box) {
+            const gap = box.x + tagAnchor(outlet.rect, 'bottom', outlet.boxed).x * factor(ctx, source.id) - tag.pill.x - K.TYPEBOX * u / 2;
+            if (Math.abs(gap) >= JOG - 4 * u && Math.abs(gap) < JOG) want = gap - Math.sign(gap) * JOG;
+          }
+        }
+        const next = tags[i + 1]?.pill, right = next ? next.x - 4 * u - tag.pill.w : tag.pill.x + spare;
+        const x = Math.max(left, Math.min(right, tag.pill.x + want));
+        const dx = x - tag.pill.x;
+        tag.pill.x = x;
+        tag.at.x += dx;
+        left = x + tag.pill.w + 4 * u;
       }
     }
     return tags;
