@@ -203,7 +203,7 @@
         },
         {
           "id": "b2",
-          "text": "Self takes the same inputs as your board, in the same order. With 3, the “+1” case feeds Self 2 and the same Bool, so your board runs again on 2.",
+          "text": "Self has a `Nat` port and a `Bool` port, one for each input of your board. With 3, the “+1” case feeds Self 2 and the same Bool, so your board runs again on 2.",
           "board": {
             "statement": "(n : Nat) (b : Bool) : Bool",
             "values": { "n": "3", "b": "Bool.true" },
