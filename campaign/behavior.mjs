@@ -240,8 +240,6 @@ const polymorphism = {
   same: examples([[nat, three], [bool, yes]]),
   swap: examples([[nat, bool, pair(nat, bool, two, yes)], [nat, nat, pair(nat, nat, zero, three)]]),
   swap_numbers: examples([[pair(nat, bool, two, yes)], [pair(nat, bool, zero, no)]]),
-  swap_back: examples([[nat, bool, pair(bool, nat, yes, two)], [nat, nat, pair(nat, nat, zero, three)]]),
-  mirror: examples(sumsIn.map((x) => [nat, bool, x])),
   twice: examples([[nat, inc, three], [nat, twice, three], [bool, flip, no]]),
   twice_both: examples([[inc, flip, three, no], [twice, flip, one, yes]]),
   compose: [
@@ -249,7 +247,10 @@ const polymorphism = {
     ...examples([[nat, nat, bool, isZero, inc]], (value) => app(value, zero)),
   ],
   flip: examples([[nat, nat, nat, combine]], (value) => app(value, one, three)),
-  uncurry: examples([[nat, nat, nat, combine, pair(nat, nat, one, three)], [nat, nat, nat, combine, pair(nat, nat, four, zero)]]),
+  assoc: examples([left(nat, call('Sum', bool, nat), two), right(nat, call('Sum', bool, nat), left(bool, nat, yes)),
+    right(nat, call('Sum', bool, nat), right(bool, nat, three))].map((x) => [nat, bool, nat, x])),
+  spread: examples([left(bool, nat, yes), right(bool, nat, three)].map((x) => [nat, bool, nat, pair(nat, call('Sum', bool, nat), two, x)])),
+  swap_twice: examples([[nat, bool, inc, flip, pair(nat, bool, three, no)], [nat, nat, twice, inc, pair(nat, nat, one, zero)]]),
 };
 
 const records = {
@@ -351,7 +352,10 @@ const suiteTable = {
 
   TypeOperators: {
     with_default: examples([[three, none(nat)], [three, some(nat, two)]]),
-    safe_pred: examples([[zero], [one], [four]]),
+    first_of: examples([[none(nat), none(nat), three], [none(nat), some(nat, two), three], [some(nat, one), some(nat, two), three]]),
+    split_sides: examples([[left(nat, bool, three)], [right(nat, bool, yes)]]),
+    // An equation, so that no example spells out the type.
+    MaybePair: [open([], (f) => [f, call('Option', pairType(nat, bool))])],
   },
   FunctorsAndMonads: {
     option_map: examples(optionMaps.filter(([a, b]) => a === nat && b === nat).map(([, , f, o]) => [f, o])),

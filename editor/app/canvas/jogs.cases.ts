@@ -24,6 +24,8 @@ const CROWDED: Record<string, number> = {
   'PredicateLogic/forall_trans fresh': 1,
   'PredicateLogic/forall_trans reference': 2,
   'PredicateLogic/match_exists reference': 1,
+  'Polymorphism/spread fresh': 1,
+  'Polymorphism/swap_twice fresh': 1,
   'PredicateLogic/moved_witness reference': 1,
   'Equality/symmetric fresh': 1,
   'Equality/symmetric reference': 1,

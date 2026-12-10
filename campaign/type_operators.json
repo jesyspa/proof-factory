@@ -17,17 +17,63 @@
       "values": [{ "d": "7", "o": "Option.none" }, { "d": "7", "o": "Option.some 2" }]
     },
     {
-      "id": "safe_pred",
-      "title": "Step back",
+      "id": "first_of",
+      "title": "First number",
       "kind": "def",
-      "intro": "A Match on a number has a “0” case and a “+1” case, and the “+1” case hands on the number one smaller: for 3 it hands on 2. Send out that smaller number, or an empty option when there is none.",
-      "statement": "(n : Nat) : Option Nat",
-      "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "intro": "Send out the number in `a`. If `a` is empty, send out the one in `b`, and if both are empty, send out `d`.",
+      "statement": "(a b : Option Nat) (d : Nat) : Nat",
+      "showNames": ["a", "b", "d"],
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match a with\n  | Option.none => match b with\n    | Option.none => d\n    | Option.some y => y\n  | Option.some x => x",
+      "values": [
+        { "a": "Option.none", "b": "Option.some 5", "d": "9" },
+        { "a": "Option.some 2", "b": "Option.some 5", "d": "9" },
+        { "a": "Option.none", "b": "Option.none", "d": "9" }
+      ]
+    },
+    {
+      "id": "split_sides",
+      "title": "Split sides",
+      "kind": "def",
+      "intro": "Send out two options: the first holds the number if the sum has one, and the second holds the Bool if it has one. The other option is empty.",
+      "statement": "(x : Nat ⊕ Bool) : Option Nat × Option Bool",
+      "allows": { "constants": ["Option.none", "Option.some", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Option.none", "Option.some"],
-      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
-      "solution": "match n with\n  | Nat.zero => Option.none\n  | Nat.succ k => Option.some k",
-      "values": [{ "n": "1" }, { "n": "0" }],
-      "outro": "Stepping back from 1 gives the number 0, but stepping back from 0 gives an empty option, so you can tell the two apart."
+      "solution": "match x with\n  | Sum.inl n => Prod.mk (Option.some n) Option.none\n  | Sum.inr b => Prod.mk Option.none (Option.some b)",
+      "values": [{ "x": "Sum.inl 3" }, { "x": "Sum.inr Bool.true" }]
+    },
+    {
+      "id": "MaybePair",
+      "title": "Maybe a pair",
+      "kind": "def",
+      "intro": "This board makes a type, not a value. Make the type of an option that holds a number and a Bool together, or nothing.",
+      "statement": ": Type",
+      "allows": { "constants": ["Option", "Prod", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "Option _",
+      "solution": "Option (Nat × Bool)",
+      "outro": "`Option` takes a type and gives back another type. Something that does that is called a type operator."
+    },
+    {
+      "id": "MaybeTwo",
+      "title": "Maybe two",
+      "kind": "def",
+      "intro": "Make a type operator of your own. For whatever type arrives at the blueprint’s input, give the type of an option that holds two values of it.",
+      "statement": ": Type → Type",
+      "allows": { "constants": ["Option", "Prod"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "start": "fun α => Option _",
+      "solution": "fun α => Option (α × α)",
+      "outro": "Your operator works like `Option`: give it `Nat` and it makes `Option (Nat × Nat)`, give it `Bool` and it makes `Option (Bool × Bool)`."
+    },
+    {
+      "id": "TwoDeep",
+      "title": "Two deep",
+      "kind": "def",
+      "intro": "`F` is a type operator you know nothing about. Make an operator that uses `F` on a type and then uses `F` again on what comes out.",
+      "statement": "(F : Type → Type) : Type → Type",
+      "showNames": ["F"],
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "solution": "fun α => F (F α)",
+      "outro": "With `Option` as `F`, your operator makes an option that holds an option. You used a function twice before, and here the function works on types."
     }
   ],
   "scenes": [
@@ -52,6 +98,26 @@
             "statement": "(o : Option Nat) : Nat",
             "term": "match o with\n  | Option.none => _\n  | Option.some a => _"
           }
+        }
+      ]
+    },
+    {
+      "id": "type_blocks",
+      "before": "MaybePair",
+      "title": "Blocks that make types",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Each option so far came with its type already made. A pair that may be missing needs a type nobody has made for you."
+        },
+        {
+          "id": "b2",
+          "text": "Here the board itself makes a type. The `Option` block takes the type `Nat` and makes the type `Option Nat`.",
+          "board": { "statement": ": Type", "term": "Option Nat" }
+        },
+        {
+          "id": "b3",
+          "text": "No values run on such a board: you pipe types into each other, and the output takes the one you made."
         }
       ]
     }

@@ -46,29 +46,6 @@
       "outro": "The type inputs of “swap” take the types in the order in which the pair holds its parts, so `Nat` and then `Bool` fit the `Nat × Bool` on the input."
     },
     {
-      "id": "swap_back",
-      "title": "Swap back",
-      "kind": "def",
-      "intro": "Use “swap” again, where the types come in on inputs. Pipe them to its type inputs on {canvasLevel:1}.",
-      "statement": "(γ δ : Type) (x : δ × γ) : γ × δ",
-      "allows": { "constants": ["swap"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["swap 0", "swap 1"],
-      "solution": "swap δ γ x",
-      "values": [{ "γ": "Nat", "δ": "Bool", "x": "Prod.mk Bool.true 3" }],
-      "outro": "The type pipes say what each block is handed, and the board checks them against the values that arrive. Here the pipes come from the inputs `γ` and `δ`, so your function works whatever types they bring."
-    },
-    {
-      "id": "mirror",
-      "title": "Swap sides",
-      "intro": "Move what the sum holds to the other side. On {canvasLevel:1} a `Sum` block makes `α ⊕ β` from two types, as `Prod` makes `α × β`.",
-      "kind": "def",
-      "statement": "(α β : Type) (x : α ⊕ β) : β ⊕ α",
-      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Sum.inl a => Sum.inr a\n  | Sum.inr b => Sum.inl b",
-      "values": [{ "α": "Bool", "β": "Nat", "x": "Sum.inl Bool.true" }, { "α": "Bool", "β": "Nat", "x": "Sum.inr 5" }],
-      "outro": "As with pairs, your function never looks inside the values it moves, so it works for any two types."
-    },
-    {
       "id": "twice",
       "title": "Twice",
       "intro": "`f` takes a value of type `α` and sends out a value of type `α`, whatever `α` is. Use it twice on `x`.",
@@ -97,13 +74,14 @@
     {
       "id": "compose",
       "title": "Chain",
-      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a function that turns an `α` into a `γ`.",
+      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a function that turns an `α` into a `γ`: the blueprint already ends in `f`, so give `f` the `β` it needs.",
       "kind": "def",
       "statement": "(α β γ : Type) (f : β → γ) (g : α → β) : α → γ",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "outro": "The types decide the order: only `g` takes an `α`, and only `f` makes a `γ`.",
       "showNames": ["f", "g"],
-      "solution": "fun x => f (g x)"
+      "solution": "fun x => f (g x)",
+      "start": "fun x => f _"
     },
     {
       "id": "flip",
@@ -115,15 +93,36 @@
       "solution": "fun b a => f a b"
     },
     {
-      "id": "uncurry",
-      "title": "Pair input",
+      "id": "assoc",
+      "title": "Regroup",
       "kind": "def",
-      "intro": "You did this with a color and a shape in “Pair input”. Now do it for any three types.",
-      "statement": "(α β γ : Type) (f : α → β → γ) (x : α × β) : γ",
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "solution": "match x with\n  | Prod.mk a b => f a b",
-      "values": [{ "α": "Nat", "β": "Nat", "γ": "Nat", "f": "fun a b => a + b", "x": "Prod.mk 1 3" }],
-      "outro": "One function now does this for every function of two inputs and every pair that fits it."
+      "intro": "Regroup the three alternatives for any three types. `α ⊕ β ⊕ γ` means `α ⊕ (β ⊕ γ)`, so the “right” case holds a sum of its own, and on {canvasLevel:1} a `Sum` block makes `⊕` from two types as `Prod` makes `×`.",
+      "statement": "(α β γ : Type) (x : α ⊕ (β ⊕ γ)) : (α ⊕ β) ⊕ γ",
+      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Sum.inl a => Sum.inl (Sum.inl a)\n  | Sum.inr y => match y with\n    | Sum.inl b => Sum.inl (Sum.inr b)\n    | Sum.inr c => Sum.inr c"
+    },
+    {
+      "id": "spread",
+      "title": "Spread",
+      "kind": "def",
+      "intro": "`x` holds an `α` together with either a `β` or a `γ`. Send out the `α` paired with whichever of the two it is.",
+      "statement": "(α β γ : Type) (x : α × (β ⊕ γ)) : (α × β) ⊕ (α × γ)",
+      "showNames": ["x"],
+      "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "solution": "match x with\n  | Prod.mk a y => match y with\n    | Sum.inl b => Sum.inl (Prod.mk a b)\n    | Sum.inr c => Sum.inr (Prod.mk a c)",
+      "outro": "The one `α` value feeds both cases, because only one of them runs."
+    },
+    {
+      "id": "swap_twice",
+      "title": "Twice, swapped",
+      "kind": "def",
+      "intro": "Use `f` twice on the first part of the pair and `g` twice on the second, then swap the two. Your “twice” and “swap” blocks do both, once their types are piped.",
+      "statement": "(α β : Type) (f : α → α) (g : β → β) (x : α × β) : β × α",
+      "showNames": ["f", "g"],
+      "allows": { "constants": ["swap", "twice", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["swap 0", "swap 1", "twice 0"],
+      "solution": "match x with\n  | Prod.mk a b => swap α β (Prod.mk (twice α f a) (twice β g b))",
+      "outro": "Both blocks were built before these types arrived, and the pipes on {canvasLevel:1} fit them to this board."
     }
   ],
   "scenes": [
@@ -134,7 +133,27 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Every value so far has had a type, such as `Nat` or `Bool`, and each function you made worked on fixed types. One that swaps a number and a Bool cannot swap two numbers, though the work is the same."
+          "text": "Every value so far has had a type, such as `Nat` or `Bool`, and each function you made worked on fixed types."
+        },
+        {
+          "id": "b5",
+          "text": "This board swaps a number and a Bool.",
+          "board": {
+            "statement": "(x : Nat × Bool) : Bool × Nat",
+            "term": "match x with\n  | Prod.mk a b => Prod.mk b a",
+            "play": "run",
+            "values": { "x": "Prod.mk 3 Bool.true" }
+          }
+        },
+        {
+          "id": "b6",
+          "text": "It cannot take two numbers. For those you have to make the whole board again, with the very same pipes.",
+          "board": {
+            "statement": "(x : Nat × Nat) : Nat × Nat",
+            "term": "match x with\n  | Prod.mk a b => Prod.mk b a",
+            "play": "run",
+            "values": { "x": "Prod.mk 3 5" }
+          }
         },
         {
           "id": "b2",
