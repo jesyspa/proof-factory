@@ -368,7 +368,10 @@ export const headOf = (ctx: Ctx, zone: NodeId, r: number) => (portLayers(ctx, zo
 // Dependency rows: a part sits below the parts that feed it.
 function flow(ctx: Ctx, zone: NodeId, ids: NodeId[], sizes: Map<NodeId, Size>, u = 1): { w: number; h: number; at: Map<NodeId, Pt> } {
   const aside = ids.filter(id => besideBuilds(ctx, id, ids));
-  if (aside.length && aside.length < ids.length) return flank(ctx, flow(ctx, zone, aside, sizes, u), flow(ctx, zone, ids.filter(id => !aside.includes(id)), sizes, u), sizes, u);
+  if (aside.length && aside.length < ids.length) {
+    const others = ids.filter(id => !aside.includes(id));
+    return paired(ctx, zone, aside, others, sizes, u) ?? flank(ctx, flow(ctx, zone, aside, sizes, u), flow(ctx, zone, others, sizes, u), sizes, u);
+  }
   const set = new Set(ids);
   const top = (id: NodeId): NodeId | undefined => {
     const seen = new Set<NodeId>();
@@ -622,6 +625,62 @@ function flank(ctx: Ctx, left: ReturnType<typeof flow>, right: ReturnType<typeof
     at: new Map([...moved(left, 0, dy.left), ...moved(right, left.w + gap, dy.right)]) };
 }
 
+// Several blueprints each stand before their own Builds, one pair after
+// another, so that no function pipe passes another blueprint. A Build that
+// takes its function from another stands below it and to its right, clear for
+// the pipes into both. What takes from the pairs stands under the last one.
+// Not for boards where something else feeds a pair's Builds.
+function paired(ctx: Ctx, zone: NodeId, blueprints: NodeId[], others: NodeId[], sizes: Map<NodeId, Size>, u: number): ReturnType<typeof flow> | undefined {
+  if (blueprints.length < 2) return;
+  const taken = new Set<NodeId>(blueprints);
+  // Each blueprint's Builds, by how far down its chain they are.
+  const chains = blueprints.map(blueprint => {
+    const steps: NodeId[][] = [];
+    for (let from = [blueprint]; from.length;) {
+      from = others.filter(id => !taken.has(id) && ctx.links.some(w => w.to.node === id && w.to.port.kind === 'fn' && from.includes(w.from.node)));
+      for (const id of from) taken.add(id);
+      if (from.length) steps.push(from);
+    }
+    return steps;
+  });
+  const rest = others.filter(id => !taken.has(id));
+  if (ctx.links.some(w => rest.includes(w.from.node) && taken.has(w.to.node))) return;
+  const stairs = (steps: NodeId[][]): ReturnType<typeof flow> => {
+    const at = new Map<NodeId, Pt>();
+    let x = 0, y = 0, h = 0;
+    for (const step of steps) {
+      let deepest = 0;
+      for (const id of step) {
+        const e = extent(ctx, id, { x: 0, y: 0, ...scaled(sizes.get(id)!, factor(ctx, id)) });
+        at.set(id, { x: x - e.x, y: y - e.y });
+        x += e.w + K.GAPX * u;
+        deepest = Math.max(deepest, e.h);
+      }
+      h = y + deepest;
+      y = h + K.GAPY * u;
+    }
+    return { w: x - K.GAPX * u, h, at };
+  };
+  const at = new Map<NodeId, Pt>();
+  let x = 0, h = 0, last = 0;
+  for (const [i, blueprint] of blueprints.entries()) {
+    const own = flow(ctx, zone, [blueprint], sizes, u), builds = stairs(chains[i]);
+    const pair = flank(ctx, own, builds, sizes, u);
+    for (const [id, p] of pair.at) at.set(id, { x: p.x + x, y: p.y });
+    last = x + pair.w - builds.w;
+    x += pair.w + 2 * K.GAPX * u;
+    h = Math.max(h, pair.h);
+  }
+  let w = x - 2 * K.GAPX * u;
+  if (rest.length) {
+    const under = flow(ctx, zone, rest, sizes, u);
+    for (const [id, p] of under.at) at.set(id, { x: p.x + last, y: p.y + h + K.GAPY * u });
+    w = Math.max(w, last + under.w);
+    h += K.GAPY * u + under.h;
+  }
+  return { w, h, at };
+}
+
 // The room a λ with something left to build opens with: enough for an empty
 // one placed inside it, and clear space beside and under what it already holds.
 const ROOM = { w: 480, h: 460, side: 160, under: 120 };
@@ -834,7 +893,10 @@ function alignZone(ctx: Ctx, zone: NodeId, wires: readonly Wire[], uses: Readonl
       if (overlaps(spaced, e) || (old.x < e.x) !== (next.x < e.x)) return false;
     }
     // A blueprint's column stays its own, above and below it.
-    for (const [other, e] of bounds) if (other !== id && besideBuilds(ctx, other, kids) && next.x < e.x + e.w && !besideBuilds(ctx, id, kids)) return false;
+    for (const [other, e] of bounds) {
+      if (other === id || !besideBuilds(ctx, other, kids)) continue;
+      if ((next.x < e.x + e.w && e.x < next.x + next.w) || (old.x < e.x) !== (next.x < e.x)) return false;
+    }
     return !lanes.some(lane => overlaps(next, lane));
   };
   for (const { a, b, start, end } of edges) {
@@ -928,7 +990,7 @@ function clearFunctionApproaches(ctx: Ctx, root: NodeId, wires: readonly Wire[])
 }
 
 // Beside blueprints, an input that feeds Builds stands over the first socket
-// it feeds, so that its pipe drops straight.
+// it feeds, the leftmost, so that its pipe drops straight.
 function standOverBuilds(ctx: Ctx, root: NodeId) {
   const kids = (ctx.children.get(root) ?? []).filter(id => layerOfPart(ctx, id) === 0);
   if (!kids.some(id => besideBuilds(ctx, id, kids))) return;
@@ -939,9 +1001,10 @@ function standOverBuilds(ctx: Ctx, root: NodeId) {
     const xs = ctx.links.flatMap(w => {
       if (w.from.node !== root || portKey(w.from.port) !== o.key || !kids.includes(w.to.node)) return [];
       const box = ctx.p.boxes[w.to.node], socket = topTagLayout(ctx, ctx.parts.byId.get(w.to.node)!, box.w).find(q => q.s.key === portKey(w.to.port));
-      return socket ? [{ x: box.x + socket.at.x * factor(ctx, w.to.node), y: box.y }] : [];
-    }).sort((a, b) => a.y - b.y || a.x - b.x);
-    if (xs.length && xs[0].x > at.x) beyond[o.key] = xs[0].x - floor.x;
+      return socket ? [box.x + socket.at.x * factor(ctx, w.to.node)] : [];
+    });
+    const x = Math.min(...xs);
+    if (xs.length && x > at.x) beyond[o.key] = x - floor.x;
   }
   if (!Object.keys(beyond).length) return;
   const order = (portLayers(ctx, root).get(0) ?? []).map(p => p.key);
