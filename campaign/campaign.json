@@ -142,13 +142,13 @@
         { "id": "same", "title": "Identity" },
         { "id": "swap", "title": "Swap" },
         { "id": "swap_numbers", "title": "Number and Bool" },
-        { "id": "swap_back", "title": "Swap back" },
-        { "id": "mirror", "title": "Swap sides" },
         { "id": "twice", "title": "Twice" },
         { "id": "twice_both", "title": "Twice, two types" },
         { "id": "compose", "title": "Chain" },
         { "id": "flip", "title": "Flipped inputs" },
-        { "id": "uncurry", "title": "Pair input" }
+        { "id": "assoc", "title": "Regroup" },
+        { "id": "spread", "title": "Spread" },
+        { "id": "swap_twice", "title": "Twice, swapped" }
       ],
       "scenes": [
         { "id": "type_labels", "before": "same" },
@@ -164,10 +164,15 @@
       ],
       "levels": [
         { "id": "with_default", "title": "Fallback" },
-        { "id": "safe_pred", "title": "Step back" }
+        { "id": "first_of", "title": "First number" },
+        { "id": "split_sides", "title": "Split sides" },
+        { "id": "MaybePair", "title": "Maybe a pair" },
+        { "id": "MaybeTwo", "title": "Maybe two" },
+        { "id": "TwoDeep", "title": "Two deep" }
       ],
       "scenes": [
-        { "id": "maybe", "before": "with_default" }
+        { "id": "maybe", "before": "with_default" },
+        { "id": "type_blocks", "before": "MaybePair", "title": "Blocks that make types" }
       ]
     },
     {

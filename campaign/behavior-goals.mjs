@@ -98,13 +98,13 @@ const goals = {
     same: 'Return the value unchanged.',
     swap: 'Swap the two parts of the pair.',
     swap_numbers: 'Swap the number and the flag in the pair.',
-    swap_back: 'Swap the two parts of the pair.',
-    mirror: 'Move a value on the left side to the right side, and one on the right to the left.',
     twice: 'Use f on x, then use it on the result.',
     twice_both: 'Pair f used twice on n with g used twice on b.',
     compose: 'Return the function that uses g, then f.',
     flip: 'Return the function that takes its two inputs in the other order and hands them to the function it was given.',
-    uncurry: 'Use the function on the two parts of the pair, one at a time.',
+    assoc: 'Keep the value and regroup its sides.',
+    spread: 'Pair the first part of x with the value in its sum, on the same side.',
+    swap_twice: 'Use f twice on the first part and g twice on the second, then swap them.',
   },
   Functions: {
     pick_shape: 'Return the shape.',
@@ -168,7 +168,11 @@ const goals = {
 
   TypeOperators: {
     with_default: 'Return the number inside the option, or the default if it is empty.',
-    safe_pred: 'Return the number one less, or an empty option at zero.',
+    first_of: 'Return the number in a, else the one in b, else d.',
+    split_sides: 'Return the number and the Bool as two options, one of them empty.',
+    MaybePair: 'Make the type of an option holding a number and a Bool.',
+    MaybeTwo: 'Make the operator that gives an option holding two values of a type.',
+    TwoDeep: 'Make the operator that uses F, then F again.',
   },
   IndexedData: vecs,
   FunctorsAndMonads: {
