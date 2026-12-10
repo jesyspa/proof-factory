@@ -80,14 +80,14 @@ Follow these when changing how the board looks or responds to the player.
 - Show a Build’s set number of argument ports before its function is piped, at least one, so the player can pipe arguments first.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
 - Zooming out removes detail smoothly: at a middle zoom a block shows its input and output types, and further out only its output.
-- A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards. When a scene hands over to a level, keep the same scale and floor center, shifting or shrinking the board only as needed to clear the level's panels.
+- A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards. When a scene ends on the same size floor as the level, leave room for the incoming controls in the scene and keep the floor in place at the cut. Fit a different floor as if the level opened directly.
 - Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
 - The board uses few text sizes. Blocks on layer 1 and above are drawn smaller on purpose, and their text shrinks with them.
 
 ### Interaction
 
 - Feedback appears where the player is looking: test results, example values and the expected output sit on the board, by the pipes and ports they belong to.
-- A blueprint describes a function: no example values or evaluation animation inside it, even when a solved job feeds the function it delivers.
+- A blueprint describes a function: keep example values and evaluation animation off the whole blueprint, even when a solved job feeds the function it delivers. Keep a value on a floor pipe inside the floor edge, including the frame of a tall stack.
 - A scene keeps its caption area the height of its longest caption on every beat, so that the board keeps its scale and place.
 - A scene board that is not run shows its example values from the start, on the pipes outside any blueprint, so the results it makes can be compared; only a run brings values in one by one.
 - A part being dragged or placed stays under the pointer and shows any conflict while it moves; a placed one that will land elsewhere has that spot outlined as well. The wash over where it is taken is made of plain rectangles. When a dialog blocks the board, the screen shows that it does.

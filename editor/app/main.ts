@@ -267,7 +267,7 @@ function main() {
   const hint = setupHint(ctx, $('job-hint'), () => files.manifest?.hint !== false, playtest.hintPressed);
   const scenes = setupScenes($('scene'), () => PALETTES[view.scheme]);
   const campaign = setupCampaign(ctx, files, dialog, scenes, {
-    resetBoard: resetBoardPanel,
+    prepareBoard, welcomeBoard,
     theme: { choice: themeChoice, set: setTheme }, leave: playtest.leave, visit: sandbox ? () => {} : playtest.visit,
     sandbox,
     openSandbox: () => location.assign(`${location.pathname}?sandbox`),
@@ -302,18 +302,21 @@ function main() {
     clearTimeout(introTimer);
     introTimer = window.setTimeout(hideIntro, 6000);
   }
-  function resetBoardPanel(opening = false, from?: BoardPose) {
-    if (opening) { leanPanel.close(); hover.reset(); }
+  function prepareBoard() {
+    hideIntro(); leanPanel.close(); hover.reset();
     toolbar.reset(); palette.reset(); palette.draw(); $('job-title').textContent = game.job.title; renderJob(game, $('job')); behavior.open();
     layerRange.draw();
-    // Framing measures the panels, so they show this job first.
-    ctx.refresh(); toolbar.frame(from); ctx.draw();
-    if (opening) showIntro(); else hideIntro();
+    // Measure the destination panels before its scene takes the screen.
+    ctx.refresh();
+    return toolbar.landing();
+  }
+  function welcomeBoard(from?: BoardPose) {
+    toolbar.frame(from); ctx.draw(); showIntro();
   }
   // The corner row wraps where a job's examples are long; the level panel starts under it.
   const corner = $('corner');
   new ResizeObserver(() => document.documentElement.style.setProperty('--corner-h', `${corner.offsetHeight}px`)).observe(corner);
-  if (authoring) authoring.start({ ctx, reset: () => resetBoardPanel(true) });
+  if (authoring) authoring.start({ ctx, reset: () => { prepareBoard(); welcomeBoard(); } });
   else campaign.start();
   (window as unknown as { __next: unknown }).__next = {
     game, view, ctx,

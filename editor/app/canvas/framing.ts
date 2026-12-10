@@ -4,7 +4,11 @@ import type { Camera } from '../camera.ts';
 import type { Pt, Rect } from '../board.ts';
 import type { Scene } from './scene.ts';
 
-export interface BoardPose { center: Pt; scale: number }
+export interface BoardPose { floor: Rect; center: Pt; scale: number }
+export interface SceneLanding { floor: Rect; top: number }
+
+export const visibleFloor = (root: Scene['nodes'][number]): Rect => (root.banded && root.floor) || root;
+export const sameFloor = (a: Rect, b: Rect) => Math.abs(a.w - b.w) < 0.1 && Math.abs(a.h - b.h) < 0.1;
 
 // Frame the whole board, with any job tags beyond it. Layers out of range
 // count too: they show faded, and the layer control brings them up without
@@ -18,9 +22,9 @@ export function floorCamera(scene: Scene, w: number, h: number, from?: BoardPose
   const x0 = Math.min(...parts.map(r => r.x)), y0 = Math.min(...parts.map(r => r.y));
   const b = { x: x0, y: y0, w: Math.max(...parts.map(r => r.x + r.w)) - x0, h: Math.max(...parts.map(r => r.y + r.h)) - y0 };
   const m = 24, edge = 8;
-  if (from && w > 2 * edge && h > 2 * edge) {
+  const floor = visibleFloor(root);
+  if (from && sameFloor(floor, from.floor) && w > 2 * edge && h > 2 * edge) {
     const scale = Math.min(from.scale, (w - 2 * edge) / b.w, (h - 2 * edge) / b.h);
-    const floor = (root.banded && root.floor) || root;
     const origin = (center: number, aim: number, start: number, size: number, room: number) => {
       const min = start + size - (room - edge) / scale, max = start - edge / scale;
       return Math.max(min, Math.min(max, center - aim / scale));

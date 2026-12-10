@@ -58,10 +58,15 @@ async function play(page, origin) {
   await button('Campaign overview').press('Enter');
   await button('▸ Opening').press('Enter');
   await scene.waitFor();
-  await page.keyboard.press('Escape');
+  for (let beat = 0; beat < 3; beat++) await scene.locator('[data-step="next"]').click();
+  const sceneFloor = await scene.locator('.scene-board [data-node]').first().boundingBox();
+  await scene.locator('[data-step="next"]').click();
   assert.equal(await scene.count(), 0);
-  // A replayed scene leads into its job.
-  await page.locator('#dialog[open]').waitFor({ state: 'detached' });
+  // Leave room for the incoming controls while still in the scene, so the
+  // shared floor does not jump down when the example picker appears.
+  const levelFloor = await page.locator('#board [data-node]').first().boundingBox();
+  for (const edge of ['x', 'y', 'width', 'height'])
+    assert.ok(Math.abs(levelFloor[edge] - sceneFloor[edge]) < 1, JSON.stringify({ sceneFloor, levelFloor }));
 
   // A job that one wire solves.
   await openJob(page, 'same');

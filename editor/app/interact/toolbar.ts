@@ -3,7 +3,7 @@ import type { Camera, Framed } from '../camera.ts';
 import type { Scene } from '../canvas/scene.ts';
 import type { Ctx } from '../view.ts';
 import type { PlaytestCount } from './playtest.ts';
-import { floorCamera } from '../canvas/framing.ts';
+import { floorCamera, visibleFloor } from '../canvas/framing.ts';
 import type { BoardPose } from '../canvas/framing.ts';
 import { zoomPreset } from './drag.ts';
 
@@ -35,7 +35,7 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
     const width = svg.clientWidth, height = svg.clientHeight;
     const clear = clearOf();
     const rect = from && svg.getBoundingClientRect();
-    const aim = from && rect && { scale: from.scale, center: { x: from.center.x - rect.left - clear.left, y: from.center.y - rect.top - clear.top } };
+    const aim = from && rect && { ...from, center: { x: from.center.x - rect.left - clear.left, y: from.center.y - rect.top - clear.top } };
     const camera = floorCamera(game.scene, width - clear.left - clear.right, height - clear.top - clear.bottom, aim);
     view.camera = { ...camera, x: camera.x - clear.left / camera.scale, y: camera.y - clear.top / camera.scale };
     pendingFit = width && height ? undefined : { camera: view.camera, from };
@@ -74,6 +74,7 @@ export function setupToolbar(ctx: Ctx, root: ParentNode, count: (key: PlaytestCo
       svg.classList.remove('placing');
     },
     frame, follow,
+    landing: () => ({ floor: visibleFloor(game.scene.nodes[0]), top: svg.getBoundingClientRect().top + clearOf().top + 8 }),
     resize() {
       if (pendingFit?.camera === view.camera && svg.clientWidth && svg.clientHeight) {
         frame(pendingFit.from); ctx.draw();

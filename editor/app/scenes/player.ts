@@ -2,7 +2,8 @@
 import type { Scene } from '../../../campaign/schema.mjs';
 import type { Shift } from '../../level.ts';
 import type { Rect } from '../board.ts';
-import type { BoardPose } from '../canvas/framing.ts';
+import { sameFloor } from '../canvas/framing.ts';
+import type { BoardPose, SceneLanding } from '../canvas/framing.ts';
 import { esc } from '../canvas/render.ts';
 import type { Palette } from '../canvas/theme.ts';
 import { prose } from '../interact/dialog.ts';
@@ -56,7 +57,7 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
       const center = svg.createSVGPoint();
       center.x = floor.x + floor.w / 2;
       center.y = floor.y + floor.h / 2;
-      from = { center: center.matrixTransform(screen), scale: screen.a };
+      from = { floor, center: center.matrixTransform(screen), scale: screen.a };
     }
     playing = undefined;
     dialog.close();
@@ -88,12 +89,15 @@ export function setupScenes(dialog: HTMLDialogElement, palette: () => Palette) {
 
   // Plays `scene` of the shift numbered `number`; `last` names the button
   // that leaves its final beat. On finish or skip, return the board's screen pose if it showed one.
-  return (shift: Shift, number: number, scene: Scene, last: string) => new Promise<BoardPose | undefined>((done) => {
+  return (shift: Shift, number: number, scene: Scene, last: string, landing?: SceneLanding) => new Promise<BoardPose | undefined>((done) => {
     finish();
     // Every beat's board is drawn at the size of the largest. A tall one takes
     // the window's height, with the text beside it.
     const size = stageSize(shift, shift.anchor(scene.before), scene.beats, palette(), scene.card);
     const tall = size.h > size.w;
+    // Leave room for the incoming controls on every beat, not just at the cut.
+    const top = landing && size.floor && sameFloor(size.floor, landing.floor) ? landing.top : 0;
+    stage.style.setProperty('--landing-top', `${top}px`);
     playing = { shift, number, scene, beat: 0, last, tall, size, done };
     dialog.setAttribute('aria-label', scene.title ?? shift.chapter.title);
     show();

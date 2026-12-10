@@ -6,6 +6,7 @@ import type { Machine } from '../../graph.ts';
 import type { Shift } from '../../level.ts';
 import { blankPresentation } from '../board.ts';
 import type { Rect } from '../board.ts';
+import { visibleFloor } from '../canvas/framing.ts';
 import { context, settle } from '../canvas/geometry.ts';
 import { readParts } from '../canvas/parts.ts';
 import { renderScene } from '../canvas/render.ts';
@@ -45,15 +46,16 @@ export function stageBoard(beats: readonly { board?: SceneBoard }[], i: number, 
 
 // The size of the stage every beat of a scene shown before job i is drawn on:
 // the largest board's, so that the scale stays the same from slide to slide.
-export function stageSize(shift: Shift, i: number, beats: readonly Beat[], P: Palette, card = false): { w: number; h: number } {
+export function stageSize(shift: Shift, i: number, beats: readonly Beat[], P: Palette, card = false): { w: number; h: number; floor?: Rect } {
   const room = bubbleRoom(beats);
   const sizes = beats.flatMap((_, b) => {
     const board = stageBoard(beats, b, card);
     if (!board) return [];
-    const [, , w, h] = drawBoard(shift, i, board, P, { room }).viewBox.split(' ').map(Number);
-    return [{ w, h }];
+    const { viewBox, floor } = drawBoard(shift, i, board, P, { room });
+    const [, , w, h] = viewBox.split(' ').map(Number);
+    return [{ w, h, floor }];
   });
-  return { w: Math.max(0, ...sizes.map((s) => s.w)), h: Math.max(0, ...sizes.map((s) => s.h)) };
+  return { w: Math.max(0, ...sizes.map((s) => s.w)), h: Math.max(0, ...sizes.map((s) => s.h)), floor: sizes.at(-1)?.floor };
 }
 
 // The board as shown before job i. `room` is kept free on each side for the
@@ -72,7 +74,7 @@ export function drawBoard(shift: Shift, i: number, board: SceneBoard, P: Palette
   // Show the floor and its tags, as a job's first view does; the statement
   // blocks above them are cut off unless the board is about them. A board
   // with nothing above its floor has one outline, around all of it.
-  const floor = (root.banded && root.floor) || root;
+  const floor = visibleFloor(root);
   const shown = board.upper ? [scene.bounds]
     : [floor, ...root.plugs.flatMap((q) => q.pill && q.tag && q.layer === 0 ? [q.pill] : [])];
   const x = Math.min(...shown.map((r) => r.x)) - MARGIN, y = Math.min(...shown.map((r) => r.y)) - MARGIN;

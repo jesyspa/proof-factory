@@ -9,6 +9,7 @@ import { GRID as GRID_STEP, K, portText, sortBadgeWidth, tagBox, tagCaption, tag
 import type { Area } from '../interact/placement.ts';
 import type { Aim } from '../state.ts';
 import { dotCenter, frameOf, headerWidth, plugOf, route, stepsOf, wireUnit, shoulder } from './scene.ts';
+import { visibleFloor } from './framing.ts';
 import type { Part, Plug, Scene, WireView } from './scene.ts';
 import { sortName } from './parts.ts';
 import { insetFits, signatureInset } from './signature.ts';
@@ -658,7 +659,7 @@ const VALUE_H = 20;
 const sourceOf = (w: WireView) => `${w.wire.from.node}|${portKey(w.wire.from.port)}`;
 
 // What the value tags of a board have to keep clear of: plugs and their tags,
-// blocks, headers and a function zone's frame, then each value tag as it is placed.
+// blocks, headers and whole blueprint sheets, then each value tag as it is placed.
 export function valueRoom(scene: Scene) {
   const taken = scene.nodes.flatMap(v => [
     ...v.plugs.flatMap(q => {
@@ -666,13 +667,14 @@ export function valueRoom(scene: Scene) {
       return [{ x: at.x - r, y: at.y - r, w: 2 * r, h: 2 * r }, ...(q.pill ? [q.pill] : [])];
     }),
     ...(v.shape === 'block' ? [v] : v.kind === 'machine' ? [] : v.chip ? [v.chip] : [{ x: v.x, y: v.y, w: headerWidth(v), h: K.TITLE * v.unit }]),
-    ...(v.sheet ? frameOf(v, v.sheet) : []),
+    ...(v.sheet ? [v.sheet] : []),
   ]);
   const runs = scene.wires.flatMap(w => w.path.slice(1).map((b, i) => {
     const a = w.path[i];
     return { source: sourceOf(w), box: { x: Math.min(a.x, b.x) - 2, y: Math.min(a.y, b.y) - 2, w: Math.abs(b.x - a.x) + 4, h: Math.abs(b.y - a.y) + 4 } };
   }));
-  return { taken, runs, tags: [] as Rect[], marks: [] as { source: string; at: Pt }[] };
+  const floor = scene.nodes[0] && visibleFloor(scene.nodes[0]);
+  return { taken, runs, floor, tags: [] as Rect[], marks: [] as { source: string; at: Pt }[] };
 }
 
 const onPath = (path: readonly Pt[], p: Pt) => path.slice(1).some((b, i) => {
@@ -689,7 +691,10 @@ function clearSpot(boxes: readonly { box: Rect; at: Pt }[], room: ReturnType<typ
   return clear.length ? clear.reduce((best, next) => hidden(next.box) < hidden(best.box) ? next : best) : undefined;
 }
 
-// A tag centerd on `p`, then beside it to either side.
+const inside = (r: Rect, floor: Rect, gap = 0) => r.x >= floor.x + gap && r.y >= floor.y + gap
+  && r.x + r.w <= floor.x + floor.w - gap && r.y + r.h <= floor.y + floor.h - gap;
+
+// A tag centered on `p`, then beside it to either side.
 const around = (p: Pt, { w, h }: ValueLook) => [[0, 0], [w / 2 + 6, 0], [-w / 2 - 6, 0], [0, h / 2 + 6], [0, -h / 2 - 6]]
   .map(([dx, dy]) => ({ box: { x: p.x + dx - w / 2, y: p.y + dy - h / 2, w, h }, at: p }));
 
@@ -719,7 +724,11 @@ export function valueTag(w: WireView, scene: Scene, value: string, P: Palette, r
   const look = lookOf(value, P);
   const places = SPOTS.map(t => around(along(w.path, t), look));
   // Anywhere over the wire is better than anywhere beside it.
-  const spot = clearSpot([...places.map(p => p[0]), ...places.flatMap(p => p.slice(1))], room, source);
+  const choices = [...places.map(p => p[0]), ...places.flatMap(p => p.slice(1))];
+  // A floor wire's value stays inside the floor, including the tag's stroke.
+  const floor = room.floor;
+  const onFloor = floor && w.path.every(p => inside({ ...p, w: 0, h: 0 }, floor));
+  const spot = clearSpot(onFloor ? choices.filter(({ box }) => inside(box, floor, 2)) : choices, room, source);
   if (!spot) return '';
   room.tags.push(spot.box);
   room.marks.push({ source, at: spot.at });

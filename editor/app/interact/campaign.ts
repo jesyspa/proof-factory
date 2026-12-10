@@ -1,7 +1,7 @@
 import type { Scene } from '../../../campaign/schema.mjs';
 import type { CampaignFiles } from '../campaign-files.ts';
 import type { Shift } from '../../level.ts';
-import type { BoardPose } from '../canvas/framing.ts';
+import type { BoardPose, SceneLanding } from '../canvas/framing.ts';
 import type { setupScenes } from '../scenes/player.ts';
 import type { Job } from '../state.ts';
 import type { Ctx, ThemeChoice } from '../view.ts';
@@ -18,7 +18,8 @@ import { welcomeHTML } from './welcome.ts';
 // campaign fetches its manifest, which is all the menu reads; a job's shift
 // loads when the job opens, one shift at a time.
 export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType<typeof setupDialog>, playScene: ReturnType<typeof setupScenes>, hooks: {
-  resetBoard(opening?: boolean, from?: BoardPose): void;
+  prepareBoard(): SceneLanding;
+  welcomeBoard(from?: BoardPose): void;
   theme: { choice(): ThemeChoice; set(choice: ThemeChoice): void };
   leave(): void;
   visit(): void;
@@ -58,10 +59,10 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
 
   // A scene shows the version it showed before; a first showing is the short
   // version if the player has played another scene that introduces the same thing.
-  async function play(shift: Shift, c: number, scene: Scene, last: string) {
+  async function play(shift: Shift, c: number, scene: Scene, last: string, landing?: SceneLanding) {
     const seen = game.sceneVariant(shift.chapter.id, scene.id);
     const variant = seen ?? (scene.short && game.sawIntro(scene.introduces!) ? 'short' : 'full');
-    const from = await playScene(shift, c + 1, variant === 'short' ? { ...scene, beats: scene.short! } : scene, last);
+    const from = await playScene(shift, c + 1, variant === 'short' ? { ...scene, beats: scene.short! } : scene, last, landing);
     game.markScene(shift.chapter.id, scene.id, variant, scene.introduces);
     return from;
   }
@@ -70,7 +71,7 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     shift.chapter.scenes?.find((s) => s.before === before && !game.sawScene(shift.chapter.id, s.id));
 
   // `skipScenes` marks an unseen opening scene as seen instead of playing it.
-  async function open(c: number, i: number, fresh = false, skipScenes = false, from?: BoardPose) {
+  async function open(c: number, i: number, fresh = false, skipScenes = false, from?: BoardPose, replayScene?: Scene) {
     const mine = ++request;
     if (!game.outline[c]?.levels[i]) { c = 0; i = 0; }
     if (!files.shift(c)) loading(game.outline[c].title);
@@ -80,15 +81,19 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     mapUi?.close();
     hooks.leave();
     const shift = files.shift(c)!;
-    const scene = unseen(shift, shift.level(i).id);
+    const scene = replayScene ?? unseen(shift, shift.level(i).id);
     if (scene && skipScenes) game.markScene(shift.chapter.id, scene.id);
-    else if (scene) from = await play(shift, c, scene, 'Start level');
-    if (mine !== request) return;
     game.open(c, i, fresh);
     started = true;
     won = game.solved;
     alreadyWon = game.isSolved(game.c, game.i);
-    hooks.resetBoard(true, from);
+    const landing = hooks.prepareBoard();
+    if (scene && !skipScenes) {
+      from = await play(shift, c, scene, 'Start level', landing);
+      if (mine !== request) return;
+      refresh();
+    }
+    hooks.welcomeBoard(from);
     hooks.visit();
     prepareNext();
   }
@@ -156,13 +161,14 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
     const mine = ++request;
     let shift: Shift;
     try { shift = await files.load(c); } catch (cause) { if (mine === request) failed(cause); return; }
-    // The open job's shift stays the one held.
-    if (game.opened && game.c !== c) files.load(game.c).catch(() => {});
     const scene = shift.chapter.scenes?.find((s) => s.id === id);
     if (mine !== request || !scene) return;
     const job = shift.chapter.levels.findIndex((l) => l.id === scene.before);
-    const from = await play(shift, c, scene, job < 0 ? 'Done' : 'Start level');
-    if (mine === request && job >= 0) await open(c, job, false, false, from);
+    if (job < 0) {
+      // A closing scene leaves the current job open and its shift held.
+      if (game.opened && game.c !== c) files.load(game.c).catch(() => {});
+      await play(shift, c, scene, 'Done');
+    } else await open(c, job, false, false, undefined, scene);
   }
 
   // The latest slides before the open job that the player has seen.

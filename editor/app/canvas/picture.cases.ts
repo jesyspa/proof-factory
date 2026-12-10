@@ -89,6 +89,16 @@ test('a value tag holds the picture, titled with its words, and grows with a sta
   assert.match(portValueTags(inputs, new Map([['n|x', 'Shape.arrow']]), PALETTES.light, valueRoom(inputs)), /<title>arrow<\/title>/);
 });
 
+test('a tall value stays inside the floor edge without disappearing', () => {
+  const wire = { wire: { id: 'output', from: { node: 'stack', port: { kind: 'out' } } },
+    path: [{ x: 30, y: 94 }, { x: 370, y: 94 }], info: { carries: 'data' } } as unknown as Parameters<typeof valueTag>[0];
+  const floor = { x: 0, y: 0, w: 400, h: 100 };
+  const scene = { range: { lower: 0, upper: 0 }, nodes: [{ ...floor, kind: 'machine', plugs: [] }], wires: [wire] } as unknown as Parameters<typeof valueTag>[1];
+  const room = valueRoom(scene);
+  assert.ok(valueTag(wire, scene, 'Image.stack (Image.paint Color.red Shape.arrow) (Image.paint Color.blue Shape.arrow)', PALETTES.light, room));
+  assert.ok(room.tags[0].y + room.tags[0].h < floor.h);
+});
+
 const shift = new Shift(readChapter('fixtures/pictures.json'));
 
 test('a level of painted parts carries pictures on its wires and in its examples', () => {
