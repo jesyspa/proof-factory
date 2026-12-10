@@ -254,7 +254,6 @@ svg#board.placing.sizing { cursor: crosshair; }
 :is(#board, .scene-board) .context { opacity: .82; }
 #board .wire.context:hover { opacity: 1; }
 #board .wire.context:hover > path[stroke="transparent"] { stroke: var(--ink); opacity: .12; }
-:is(#board, .scene-board) .statement-region { opacity: .38; }
 :is(#board, .scene-board) .layer-below { opacity: .32; filter: brightness(.42); }
 #board .plug { cursor: crosshair; }
 #board .resize-grip { color: #141719; cursor: nwse-resize; }

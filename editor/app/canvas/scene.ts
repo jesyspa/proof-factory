@@ -3,7 +3,7 @@
 import { portKey } from '../../graph.ts';
 import type { NodeId, Wire } from '../../graph.ts';
 import type { Pt, Rect } from '../board.ts';
-import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped } from './geometry.ts';
+import { K, armChip, badgeRect, factor, fnPlug, inside, isBoxed, layerAt, outletPill, sheetOf, portType, resultPill, resultTyped, portText, tagText, tagAnchor, tagBox, topTagLayout, zonePortTags, blockersOf, cramped, hasLayers, stepWidths } from './geometry.ts';
 import type { Ctx } from './geometry.ts';
 import type { PartInfo, PlugInfo, WireInfo } from './parts.ts';
 import { JOG, wireWidth, RIM, clearPath } from './routing.ts';
@@ -33,7 +33,8 @@ export interface Part extends PartInfo, Rect {
   plugs: Plug[];
   floor?: Rect; // a zone's layer 0
   islands: Rect[]; // a zone's layers 2 and up
-  banded: boolean; // a zone with a layer 1 band
+  banded: boolean; // a zone with a layer above its floor
+  steps?: Rect[]; // a terraced zone's layers above its floor, from layer 1 up
   chip?: Rect; // an arm's label
   sheet?: Rect; // a blueprint's sheet
   unit: number; // its scale on the board
@@ -100,6 +101,15 @@ function outletPlug(part: PartInfo, w: number, h: number): Plug | undefined {
     ...(out.makes ? { slim: outletPill(part, w, h)!.rect } : {}) };
 }
 
+// The strip of each layer above a terraced zone's floor, from layer 1 up.
+function layerSteps(ctx: Ctx, id: NodeId): Rect[] {
+  const islands = ctx.p.islands[id] ?? [];
+  return stepWidths(ctx, id).map((w, i) => {
+    const y = islands[i] ? islands[i].h : 0;
+    return { x: 0, y, w, h: (i ? islands[i - 1].h : ctx.p.floors[id].y) - y };
+  });
+}
+
 function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   const plugs: Plug[] = [];
   const ports = zonePortTags(ctx, part);
@@ -123,7 +133,11 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   // A λ's gap takes its input's value from outside, above the input's tag.
   plugs.push(...topPlugs(ctx, part, w, ports));
   const out = outletPlug(part, w, h);
-  if (out) plugs.push(out);
+  if (out) {
+    // A blueprint's function stands on the floor's wall, which reaches farthest.
+    const down = out.side === 'right' && floor && hasLayers(floor) ? Math.max(0, floor.y - out.pill!.y) : 0;
+    plugs.push(down ? { ...out, at: { x: out.at.x, y: out.at.y + down }, pill: { ...out.pill!, y: out.pill!.y + down } } : out);
+  }
   return plugs;
 }
 
@@ -178,7 +192,8 @@ export function buildScene(ctx: Ctx, wires: readonly Wire[], routes = new Routes
       ...(floor?.h ? { floor: place(floor) } : {}),
       ...(sheet ? { sheet: place({ ...sheet, x: sheet.x, y: sheet.y }) } : {}),
       islands: (p.islands[id] ?? []).map(place),
-      banded: !!floor && floor.x > 0,
+      banded: hasLayers(floor),
+      ...(stepWidths(ctx, id).length ? { steps: layerSteps(ctx, id).map(place) } : {}),
       ...(cramped(ctx, id) ? { cramped: true, blockers: blockersOf(ctx, id) } : {}),
       ...(info.kind === 'arm' ? { chip: place(armChip(ctx, info, box.w, zonePortTags(ctx, info))) } : {}),
     };
@@ -363,7 +378,7 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       obstacles.push({ box: { x, y, w, h }, terminal: v === from ? a : v === to ? b : undefined });
     }
     // A zone's walls are drawn: no wire runs along one, or so close as to cover it.
-    if (v.shape !== 'block') obstacles.push(...edges(v).map(({ x, y, w, h }) => ({
+    if (v.shape !== 'block') obstacles.push(...wallsOf(v).map(({ x, y, w, h }) => ({
       box: w ? { x, y: y - RIM, w, h: 2 * RIM } : { x: x - RIM, y, w: 2 * RIM, h }, rim: true as const,
     })));
     // A sheet's frame is drawn, whether the wire is inside or outside it.
@@ -395,13 +410,29 @@ function wireObstacles(nodes: Part[], byId: Map<NodeId, Part>, from: Part, a: Pl
       // The bars that join the arms: crossed, but never run along.
       for (let up = 0; up <= K.ARM_FOOT; up += 2 * RIM - 1) obstacles.push({ box: { x: v.x, y: v.y + v.h - up * v.unit, w: v.w, h: 0 }, rim: true });
     }
-    for (const r of [...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
+    for (const r of v.steps ?? [...(v.floor ? [v.floor] : []), ...v.islands]) obstacles.push(...edges(r).map(box => ({ box })));
+    // Beside a step is outside the zone.
+    obstacles.push(...(v.steps ?? []).filter(r => r.w < v.w).map(r => ({ box: { x: r.x + r.w, y: r.y, w: v.x + v.w - r.x - r.w, h: r.h } })));
   }
   return { obstacles, room };
 }
 
 // The width of a zone's title band, up to the island beside it.
-export const headerWidth = (v: Part) => v.islands[0]?.y === v.y ? v.islands[0].x - v.x : v.w;
+export const headerWidth = (v: Part) => v.steps?.at(-1)!.w ?? (v.islands[0]?.y === v.y ? v.islands[0].x - v.x : v.w);
+
+// A zone's walls: its box's, or the outline it steps along.
+function wallsOf(v: Part): Rect[] {
+  if (!v.steps || !v.floor) return edges(v);
+  const right = v.x + v.w, bottom = v.y + v.h;
+  const walls = [{ x: v.x, y: v.y, w: 0, h: v.h }, { x: v.x, y: bottom, w: v.w, h: 0 }, { x: right, y: v.floor.y, w: 0, h: bottom - v.floor.y }];
+  let from = v.x;
+  for (const r of v.steps.toReversed()) {
+    walls.push({ x: from, y: r.y, w: r.x + r.w - from, h: 0 }, { x: r.x + r.w, y: r.y, w: 0, h: r.h });
+    from = r.x + r.w;
+  }
+  walls.push({ x: from, y: v.floor.y, w: right - from, h: 0 });
+  return walls;
+}
 
 // The four strips of a blueprint's sheet showing around its block or zone.
 export const frameOf = (v: Rect, s: Rect): Rect[] => [

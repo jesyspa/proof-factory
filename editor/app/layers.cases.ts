@@ -74,3 +74,22 @@ test("the player's blocks on layer 1 stand between the statement and the floor",
     return zero;
   });
 });
+
+test('a machine steps up to the left, its inputs on their layer\'s wall', () => {
+  const shifts = shiftFixtures('fixtures/boards.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].index.get('swap')!, true);
+  const root = game.scene.full!.nodes[0], steps = root.steps!;
+  assert.ok(steps.length);
+  steps.forEach((r, i) => {
+    assert.equal(r.x, root.x);
+    assert.equal(r.y + r.h, i ? steps[i - 1].y : root.floor!.y);
+    assert.ok(r.w <= (i ? steps[i - 1].w : root.w));
+  });
+  assert.ok(steps.at(-1)!.w < root.w);
+  for (const q of root.plugs.filter(q => q.outlet?.kind === 'port')) {
+    const own = q.layer ? steps[q.layer - 1] : root.floor!;
+    assert.equal(q.pill!.y, own.y);
+    assert.ok(q.pill!.x + q.pill!.w <= own.x + own.w);
+  }
+});

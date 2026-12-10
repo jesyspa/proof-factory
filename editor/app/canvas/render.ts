@@ -87,6 +87,20 @@ function body(v: Part, fill: string, frame: string): string {
     `<path d="${d}" fill="none" ${frame} stroke-linejoin="round"/>`;
 }
 
+// A terraced zone's fills and one outline, drawn a layer at a time so that each
+// fades with its layer. Higher layers are darker, as a block's steps are.
+function terraces(v: Part, P: Palette, stroke: string, shade: (relative: number) => ReturnType<typeof shadeOf>): string {
+  const floor = v.floor!, steps = v.steps!, right = v.x + v.w, bottom = v.y + v.h;
+  const line = (d: string) => `<path d="${d}" fill="none" ${stroke} stroke-linecap="round" stroke-linejoin="round"/>`;
+  // A floor under a hidden layer is closed along its top.
+  const outline = `M${n(v.x + steps[0].w)} ${n(floor.y)}H${n(right)}V${n(bottom)}H${n(v.x)}V${n(floor.y)}${shade(1) ? 'Z' : ''}`;
+  return obscured(rect(floor, `fill="${P.floor[0]}"`) + line(outline), shade(0)) + steps.map((r, i) => {
+    const above = steps[i + 1];
+    return obscured(rect(r, `class="step" fill="${darker(P.floor[0], .06 * (i + 1))}"`) +
+      line(`M${n(r.x)} ${n(r.y + r.h)}V${n(r.y)}${above ? `M${n(above.x + above.w)}` : 'H'}${above ? ` ${n(r.y)}H` : ''}${n(r.x + r.w)}V${n(r.y + r.h)}`), shade(i + 1));
+  }).join('');
+}
+
 function obscured(markup: string, shade: ReturnType<typeof shadeOf>) {
   return shade ? `<g class="layer-obscured layer-${shade}" aria-hidden="true">${markup}</g>` : markup;
 }
@@ -161,27 +175,25 @@ function drawZone(v: Part, o: DrawOpts, hasAddPort: boolean, range: Range, scale
   const c = zoneColors(P, v);
   const root = v.kind === 'machine';
   const shade = (relative: number) => shadeOf(range, v.layer + relative);
-  const holes = v.banded ? [v.floor, v.islands[0]].filter((r): r is Rect => !!r) : [];
-  const fill = v.banded ? P.floor[1] : P.floor[0];
+  const holes = v.banded && !v.steps ? [v.floor, v.islands[0]].filter((r): r is Rect => !!r) : [];
+  const fill = v.banded && !v.steps ? P.floor[1] : P.floor[0];
   let shell = holes.length ? layerFill(v, fill, holes) : rect(v, `fill="${fill}" rx="3"`);
   const border = rect(v, `fill="none" stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 2 : sel ? 3.5 : 2.5}" rx="3"`);
-  if (root && v.banded) shell = `<g class="statement-region">${shell}${border}</g>`;
-  let s = obscured(shell, shade(v.banded ? 1 : 0));
-  if (!root || !v.banded) s += border;
+  const stroke = `stroke="${sel ? P.select : v.error ? P.bad : c.stroke}" stroke-width="${root ? 2 : sel ? 3.5 : 2.5}"`;
+  let s = v.steps ? terraces(v, P, stroke, shade) : obscured(shell, shade(v.banded ? 1 : 0)) + border;
   const title = root || v.kind === 'arm' ? '' : v.title;
   const titleW = headerWidth(v);
   const titleSpace = titleW - K.TITLE_INSET - (hasAddPort ? ADD_PORT_SIZE + 2 * ADD_PORT_INSET : K.TITLE_INSET);
-  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${c.fill}"`);
+  if (!root) s += rect({ x: v.x + 1.25, y: v.y + 1.25, w: titleW - 2.5, h: K.TITLE - 2 }, `${v.kind === 'arm' ? '' : 'data-move-face="" '}fill="${v.steps ? 'transparent' : c.fill}"`);
   if (title) s += label(title, v.x + K.TITLE_INSET, v.y + K.TITLE / 2, titleSpace, { fill: P.text, font: SANS, size: K.NAME_FONT, weight: 750 });
-  if (v.banded) {
+  if (v.banded && !v.steps) {
     v.islands.forEach((r, i) => {
       const above = v.islands[i + 1];
       const body = above ? layerFill(r, P.floor[2], [above]) : rect(r, `fill="${P.floor[2]}"`);
-      const island = body + rect(r, `fill="none" stroke="${P.edge}" stroke-opacity=".8" stroke-width="${root ? 1 : 2}"`);
-      s += obscured(root ? `<g class="statement-region">${island}</g>` : island, shade(i + 2));
+      s += obscured(body + rect(r, `fill="none" stroke="${P.edge}" stroke-opacity=".8" stroke-width="2"`), shade(i + 2));
     });
   }
-  if (v.floor && v.banded) {
+  if (v.floor && v.banded && !v.steps) {
     const floor = v.floor, bottom = floor.y + floor.h;
     const tag = v.plugs.find(q => q.tag?.result)?.pill;
     let body;
@@ -233,10 +245,14 @@ const grid = (P: Palette) => `<defs><pattern id="${GRID}" width="12" height="12"
 export function drawSheet(v: Part, o: DrawOpts): string {
   const { P } = o, { x, y, w, h } = v.sheet!, f = K.SHEET;
   const sel = o.selected?.kind === 'node' && o.selected.id === v.id && !o.selected.outlet;
-  const d = `M${n(x)} ${n(y)}H${n(x + w - f)}L${n(x + w)} ${n(y + f)}V${n(y + h)}H${n(x)}Z`;
+  // A terraced zone's sheet steps with it, a margin out.
+  const steps = v.steps?.toReversed() ?? [];
+  const first = steps.length ? steps[0].x + steps[0].w + f * v.unit : x + w;
+  const down = steps.map((r, i) => `V${n((steps[i + 1]?.y ?? v.floor!.y) - f)}H${n(steps[i + 1] ? steps[i + 1].x + steps[i + 1].w + f : x + w)}`).join('');
+  const d = `M${n(x)} ${n(y)}H${n(first - f)}L${n(first)} ${n(y + f)}${down}V${n(y + h)}H${n(x)}Z`;
   return `<g data-node="${esc(v.id)}" class="part sheet"><path data-move-face="" d="${d}" fill="${P.sheet}" stroke="${sel ? P.select : P.blue}" stroke-width="1.8"/>` +
     `<path d="${d}" fill="url(#${GRID})" pointer-events="none"/>` +
-    `<path d="M${n(x + w - f)} ${n(y)}V${n(y + f)}H${n(x + w)}Z" fill="${P.fold}" stroke="${P.blue}" stroke-width="1.5"/></g>`;
+    `<path d="M${n(first - f)} ${n(y)}V${n(y + f)}H${n(first)}Z" fill="${P.fold}" stroke="${P.blue}" stroke-width="1.5"/></g>`;
 }
 
 function drawBlock(v: Part, o: DrawOpts, opened: boolean, scale: number): string {
@@ -417,7 +433,7 @@ function ownSize(v: Part): Part {
   const pt = (p: Pt) => ({ x: v.x + (p.x - v.x) / u, y: v.y + (p.y - v.y) / u });
   const box = (r: Rect) => ({ ...pt(r), w: r.w / u, h: r.h / u });
   return {
-    ...v, w: v.w / u, h: v.h / u, ...(v.floor ? { floor: box(v.floor) } : {}), ...(v.sheet ? { sheet: box(v.sheet) } : {}), islands: v.islands.map(box), unit: 1,
+    ...v, w: v.w / u, h: v.h / u, ...(v.floor ? { floor: box(v.floor) } : {}), ...(v.sheet ? { sheet: box(v.sheet) } : {}), ...(v.steps ? { steps: v.steps.map(box) } : {}), islands: v.islands.map(box), unit: 1,
     plugs: v.plugs.map(q => ({ ...q, at: pt(q.at), ...(q.pill ? { pill: box(q.pill) } : {}), unit: (q.unit ?? u) / u })),
   };
 }
@@ -578,19 +594,20 @@ export const gripTransform = (scale: number) => `scale(${n(Math.max(8, 16 / scal
 // block's handles lie over the tags standing on it, which can fill its top.
 function grip(v: Part, o: DrawOpts, scale: number) {
   const data = (edges: string, kind = '') => `data-resize="${esc(v.id)}" data-edges="${edges}"${v.shape === 'block' ? ' data-over=""' : ''} class="resize-edge ${edges}${kind}"`;
-  const frame = ({ x, y, w, h }: Rect, kind = '', width = '') => {
+  const frame = ({ x, y, w, h }: Rect, kind = '', width = '', stepped?: { top: number; side: number }) => {
+    const top = stepped?.top ?? w, side_ = stepped?.side ?? y;
     const side = (edges: string, x: number, y: number, d: string) => `<path ${data(edges, kind)}${width} d="M${n(x)} ${n(y)}${d}"/>`;
     const corner = (edges: string, x: number, y: number) =>
       `<g ${data(edges, kind)} transform="translate(${n(x)} ${n(y)})"><rect data-grip="" transform="${gripTransform(scale)}" x="-.5" y="-.5" width="1" height="1"/></g>`;
-    return side('n', x, y, `h${n(w)}`) + side('s', x, y + h, `h${n(w)}`) + side('w', x, y, `v${n(h)}`) + side('e', x + w, y, `v${n(h)}`) +
-      corner('nw', x, y) + corner('ne', x + w, y) + corner('sw', x, y + h) + corner('se', x + w, y + h);
+    return side('n', x, y, `h${n(top)}`) + side('s', x, y + h, `h${n(w)}`) + side('w', x, y, `v${n(h)}`) + side('e', x + w, side_, `v${n(y + h - side_)}`) +
+      corner('nw', x, y) + corner('ne', x + top, y) + corner('sw', x, y + h) + corner('se', x + w, y + h);
   };
   // The mark shows on hover; also on the selection, and where a Match asks for room.
   const shown = v.cramped || (o.selected?.kind === 'node' && o.selected.id === v.id);
   // The whole of a blueprint's margin resizes, not only the part inside it.
   const s = v.sheet, half = K.SHEET / 2;
   const sheet = s ? frame({ x: s.x + half, y: s.y + half, w: s.w - K.SHEET, h: s.h - K.SHEET }, ' resize-band', ` stroke-width="${K.SHEET + 6}"`) : '';
-  return sheet + frame(v) +
+  return sheet + frame(v, '', '', v.steps && { top: headerWidth(v), side: v.floor!.y }) +
     `<g data-resize="${esc(v.id)}" class="resize-grip${shown ? ' shown' : ''}" transform="translate(${n(v.x + v.w - 1)} ${n(v.y + v.h - 1)})"><title>Drag to resize</title><path data-grip="" transform="${gripTransform(scale)}" d="M0 0h-1l1 -1z" fill="${v.cramped ? o.P.bad : o.P.edge}"/></g>`;
 }
 
