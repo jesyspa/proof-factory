@@ -41,11 +41,7 @@ function chromiumCpuSeconds() {
 export async function launchChromium() {
   const { chromium } = await playwright();
   const executablePath = process.env.CHROMIUM ?? ['/usr/bin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
-  const browser = await chromium.launch({
-    executablePath,
-    // Tab capture for Send feedback: accept the prompt without a user.
-    args: ['--auto-accept-this-tab-capture', '--use-fake-ui-for-media-stream'],
-  });
+  const browser = await chromium.launch({ executablePath });
   return {
     browser,
     async close() {
