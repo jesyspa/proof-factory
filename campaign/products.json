@@ -54,7 +54,7 @@
       "id": "swap",
       "title": "Shape first",
       "kind": "def",
-      "intro": "The Match in Blocks is drawn corner to corner with a drag or two clicks. Its lower-right grip resizes it, and piping the pair into its top port opens the case. The sorting station files by the first part, so the shape comes before the color.",
+      "intro": "After choosing Match in Blocks, a click places it and a corner-to-corner drag sets its size. Its lower-right grip resizes it later; piping the pair into its top port opens the case. The sorting station files by the first part, so the shape comes before the color.",
       "statement": "(x : Color × Shape) : Shape × Color",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match", "Prod.mk"],

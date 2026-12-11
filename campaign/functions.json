@@ -54,7 +54,7 @@
       "start": "Shape.turn _",
       "highlights": ["Shape.turn"],
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "The Blocks panel holds the blocks this level offers. Dragging a block from there places it on the board; dragging it to the Hotkeys bar gives it a number key. A pipe cannot loop back to the same block.",
+      "intro": "Blocks holds the parts this level offers. A chosen block lands with one click on the board, or it can be dragged from Blocks. Dragging it to the Hotkeys bar gives it a number key.",
       "outro": "The arrow points up at the start, right after one turn, and down after two. The second block gets the shape the first block changed.",
       "allows": { "constants": ["Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Shape.turn (Shape.turn s)"
@@ -136,7 +136,7 @@
       "values": [{ "top": "Color.red", "bottom": "Color.blue" }, { "top": "Color.blue", "bottom": "Color.red" }],
       "toolValues": ["Shape.arrow"],
       "highlights": ["lambda"],
-      "intro": "The Blocks panel offers a Blueprint for the new recipe, drawn corner to corner with a drag or two clicks. Piping its side port to the board’s output sets the type of its shape input. Both colors are available inside; their ports are named `top` and `bottom` to tell them apart.",
+      "intro": "After choosing Blueprint in Blocks, a click places it and a corner-to-corner drag sets its size. Piping its side port to the board’s output sets the type of its shape input. Both colors are available inside; their ports are named `top` and `bottom` to tell them apart.",
       "outro": "The colors are already set when the function leaves the board. The shape can arrive later, when the function is used.",
       "allows": { "constants": ["Image.paint", "Shape.turn", "Image.stack"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "solution": "fun s => Image.stack (Image.paint top s) (Image.paint bottom (Shape.turn s))",
