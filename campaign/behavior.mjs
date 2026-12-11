@@ -189,6 +189,10 @@ const [red, blue, yellow] = ['red', 'blue', 'yellow'].map((n) => constant(`Color
 const turn = (s) => call('Shape.turn', s);
 /** @param {Term} c @param {Term} s */
 const paint = (c, s) => call('Image.paint', c, s);
+/** @param {Term} top @param {Term} bottom */
+const stack = (top, bottom) => call('Image.stack', top, bottom);
+const redArrow = paint(red, arrow), blueTriangle = paint(blue, triangle), yellowSquare = paint(yellow, square);
+const twoImages = stack(blueTriangle, yellowSquare);
 /** @param {Term} c */
 const paintWith = (c) => fn(shapeType, (s) => paint(c, s));
 /** @param {Term} c */
@@ -202,7 +206,7 @@ const colorRight = (c) => right(shapeType, colorType, c);
 const regroupLeft = (s) => left(shapeType, sumType(colorType, nat), s);
 /** @param {Term} y */
 const regroupRight = (y) => right(shapeType, sumType(colorType, nat), y);
-const stackBoth = fn(colorType, (c) => fn(shapeType, (s) => call('Image.stack', paint(c, s), paint(c, turn(s))), 's'), 'c');
+const stackBoth = fn(colorType, (c) => fn(shapeType, (s) => stack(paint(c, s), paint(c, turn(s))), 's'), 'c');
 const paintAnyFn = fn(colorType, (c) => fn(shapeType, (s) => paint(c, s), 's'), 'c');
 const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]];
 /** @param {Term} c @param {Term} s @param {Term} n */
@@ -299,6 +303,11 @@ const suiteTable = {
     regroup: examples([[regroupLeft(arrow)], [regroupRight(left(colorType, nat, blue))], [regroupRight(right(colorType, nat, three))]]),
     same_side: examples([[shapeLeft(arrow), shapeLeft(square)], [shapeLeft(arrow), colorRight(red)],
       [colorRight(blue), shapeLeft(triangle)], [colorRight(red), colorRight(yellow)]]),
+  },
+  InductiveTypes: {
+    add_on_top: examples([[yellow, arrow, twoImages], [blue, square, redArrow]]),
+    swap_stack: examples([[redArrow], [paint(blue, turn(square))], [twoImages],
+      [stack(redArrow, twoImages)], [stack(twoImages, redArrow)]]),
   },
   NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(naturals, 'two', 'double', 'iterate'),
     half: examples([[zero], [one], [two], [three], [four]]),

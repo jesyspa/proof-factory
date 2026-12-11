@@ -56,7 +56,7 @@ function leanSource(chapter) {
 
 // The main campaign's topics are being filled in, so some have fewer than six jobs for now.
 test('campaign shifts have at most 26 levels', () => {
-  assert.equal(chapters.length, 17);
+  assert.equal(chapters.length, 18);
   for (const chapter of chapters) {
     assert.ok(chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
   }

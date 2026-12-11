@@ -1,0 +1,97 @@
+{
+  "id": "InductiveTypes",
+  "title": "Inductive types",
+  "intro": "An `Image` is made by painting a shape or stacking two images. A Match on an image tells you how it was made and gives you the parts that went into it.",
+  "needs": ["Products", "Sums"],
+  "layers": false,
+  "types": [
+    {
+      "name": "Shape",
+      "signature": ": Type",
+      "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
+    },
+    {
+      "name": "Color",
+      "signature": ": Type",
+      "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
+    },
+    {
+      "name": "Image",
+      "signature": ": Type",
+      "constructors": { "paint": "(c : Color) (s : Shape) : Image", "stack": "(top bottom : Image) : Image" }
+    }
+  ],
+  "levels": [
+    {
+      "id": "add_on_top",
+      "title": "One more shape",
+      "kind": "def",
+      "intro": "The first example already gives you a stack. The “stack” block takes an `Image` in either port, so a whole stack fits just as a painted shape does.",
+      "statement": "(c : Color) (s : Shape) (i : Image) : Image",
+      "allows": { "constants": ["Image.paint", "Image.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "Image.stack (Image.paint c s) _",
+      "solution": "Image.stack (Image.paint c s) i",
+      "values": [
+        {
+          "c": "Color.yellow",
+          "s": "Shape.arrow",
+          "i": "Image.stack (Image.paint Color.red Shape.square) (Image.paint Color.blue Shape.triangle)"
+        },
+        { "c": "Color.blue", "s": "Shape.square", "i": "Image.paint Color.red Shape.arrow" }
+      ],
+      "outro": "The new stack has two parts even when it shows three shapes: the new painted shape above, and the old stack below."
+    },
+    {
+      "id": "swap_stack",
+      "title": "Top and bottom",
+      "kind": "def",
+      "intro": "The paint case already puts its color and shape back together. The stack case has both images available, even if one of them is a stack of its own.",
+      "statement": "(i : Image) : Image",
+      "allows": { "constants": ["Image.paint", "Image.stack"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match i with\n  | Image.paint c s => Image.paint c s\n  | Image.stack top bottom => _",
+      "solution": "match i with\n  | Image.paint c s => Image.paint c s\n  | Image.stack top bottom => Image.stack bottom top",
+      "values": [
+        { "i": "Image.stack (Image.paint Color.blue Shape.triangle) (Image.paint Color.yellow Shape.square)" },
+        { "i": "Image.paint Color.red Shape.arrow" },
+        {
+          "i": "Image.stack (Image.paint Color.red Shape.arrow) (Image.stack (Image.paint Color.yellow Shape.square) (Image.paint Color.blue Shape.triangle))"
+        }
+      ],
+      "outro": "The outer stack’s two images trade places as they are. A stack inside either part keeps its own order.",
+      "leanNote": "Lean calls `Image` an inductive type because its values are defined by constructors. `Image.stack` is a recursive constructor: it takes values of the very type it makes."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening_an_image",
+      "before": "swap_stack",
+      "title": "Opening an image",
+      "beats": [
+        {
+          "id": "paint_case",
+          "text": "The blocks that make images, “paint” and “stack”, are called constructors. A Match has one case for each constructor, with a case input for each value that went into it.",
+          "board": {
+            "statement": "(i : Image) : Image",
+            "term": "match i with\n  | Image.paint c s => Image.paint c s\n  | Image.stack top bottom => _",
+            "values": { "i": "Image.paint Color.red Shape.arrow" },
+            "focus": ["i", "c", "s", "Image.paint"]
+          },
+          "bubble": { "text": "This image gives a color and a shape", "ports": ["i"] }
+        },
+        {
+          "id": "stack_case",
+          "text": "A stack gives two images instead, the top and the bottom. The bottom image here is itself a stack; this Match opens only the outer stack.",
+          "board": {
+            "statement": "(i : Image) : Image",
+            "term": "match i with\n  | Image.paint c s => Image.paint c s\n  | Image.stack top bottom => _",
+            "values": {
+              "i": "Image.stack (Image.paint Color.blue Shape.triangle) (Image.stack (Image.paint Color.yellow Shape.square) (Image.paint Color.red Shape.arrow))"
+            },
+            "focus": ["i", "top", "bottom"]
+          },
+          "bubble": { "text": "This image gives two images", "ports": ["i"] }
+        }
+      ]
+    }
+  ]
+}

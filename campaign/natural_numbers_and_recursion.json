@@ -2,7 +2,7 @@
   "id": "NaturalNumbersAndRecursion",
   "title": "Natural numbers and recursion",
   "intro": "Every number is 0 or one more than a smaller number. A Match opens a number into those two cases, and a Self block runs your whole board again on the smaller one.",
-  "needs": ["Sums"],
+  "needs": ["InductiveTypes"],
   "layers": false,
   "levels": [
     {
@@ -149,7 +149,7 @@
       "beats": [
         {
           "id": "b0",
-          "text": "A `Bool` has two values, so a Match on it has a case for each. Numbers go on without end, so to take one apart you need to know what it is made of.",
+          "text": "A stack can hold another image, and a number made with “+1” holds the number before it. Even though numbers go on without end, a Match on a `Nat` has just two cases: “0” and “+1”.",
           "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "values": { "n": "3" }, "focus": ["n"] }
         },
         {

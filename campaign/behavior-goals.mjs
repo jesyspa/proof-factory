@@ -90,6 +90,10 @@ const goals = {
     regroup: 'The result holds the original shape or color on the left, and the number on the right.',
     same_side: 'The result is true exactly when both sums hold the same side.',
   },
+  InductiveTypes: {
+    add_on_top: 'The result has the shape painted in the given color above the given image.',
+    swap_stack: 'The top and bottom images of a stack trade places. A painted shape stays as it is.',
+  },
   NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(numbers, 'two', 'double', 'iterate'),
     half: 'The result is half the number, rounded down.',
     try_sub: 'The result is m minus n, or no number if the difference would be below 0.' },

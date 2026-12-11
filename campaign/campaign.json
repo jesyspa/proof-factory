@@ -4,6 +4,7 @@
     "functions.json",
     "products.json",
     "sums.json",
+    "inductive_types.json",
     "natural_numbers_and_recursion.json",
     "polymorphism.json",
     "type_operators.json",
@@ -110,10 +111,26 @@
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0 }
     },
     {
+      "id": "InductiveTypes",
+      "title": "Inductive types",
+      "needs": [
+        "Products",
+        "Sums"
+      ],
+      "levels": [
+        { "id": "add_on_top", "title": "One more shape" },
+        { "id": "swap_stack", "title": "Top and bottom" }
+      ],
+      "scenes": [
+        { "id": "opening_an_image", "before": "swap_stack", "title": "Opening an image" }
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1 }
+    },
+    {
       "id": "NaturalNumbersAndRecursion",
       "title": "Natural numbers and recursion",
       "needs": [
-        "Sums"
+        "InductiveTypes"
       ],
       "levels": [
         { "id": "two", "title": "Two" },
