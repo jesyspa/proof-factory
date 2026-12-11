@@ -1,14 +1,14 @@
 {
   "id": "ClassicalLogic",
   "title": "Classical logic",
-  "intro": "A proposition holds or it fails, even when you can’t tell which. The “excluded middle” block hands on a proof of one of the two, and a Match on it has a case for each.",
+  "intro": "A part can pass inspection whether or not its arrow is red. When you don’t know its color, the “excluded middle” block lets you make a case for each possibility.",
   "needs": ["PropositionalLogic", "PredicateLogic"],
   "track": "proofs",
   "levels": [
     {
       "id": "excluded_middle",
       "title": "Whether or not",
-      "intro": "Each rule needs a proof you don’t have: one a `p`, the other a `¬p`. The Match on “excluded middle” hands you one of them in each case.",
+      "intro": "Neither rule can run without a proof of its condition. The Match already supplies one in each case, and the rule for when `p` holds is already connected.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hpq : p → q) (hnpq : ¬p → q) : q",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -20,7 +20,7 @@
     {
       "id": "by_contrapositive",
       "title": "Reversed if",
-      "intro": "“excluded middle” takes its proposition on {canvasLevel:1}. A useful proposition here is one that helps prove the output both when it holds and when it fails.",
+      "intro": "The rule takes a proof of `¬q`, not the proof of `p` you have. The empty `Prop` port asks for a proposition whose two cases are useful: one can feed the output directly, and the other can feed the rule.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -33,7 +33,7 @@
     {
       "id": "de_morgan",
       "title": "One fails",
-      "intro": "The output needs a proof that `p` fails or that `q` fails, and `¬(p ∧ q)` does not say which. With a proof of `p`, though, it turns any proof of `q` into `False`.",
+      "intro": "The rule against `p ∧ q` doesn’t say which one fails. With a proof of `p` in one case of a Match, a blueprint could take a proof of `q` and use the “both” block to give the rule the pair it needs.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -46,21 +46,21 @@
     {
       "id": "not_not_elim",
       "title": "Without the two nots",
-      "intro": "A `¬¬p` is a function that turns a `¬p` into `False`, so it holds no `p` to take out.",
+      "intro": "The two nots don’t hide a proof of `p`: `¬¬p` is a function from `¬p` to `False`. The other rule needs `p`, so both sides of the same split would be useful here.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
       "highlights": ["Classical.em"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "Where `p` fails, the `¬¬p` turns the `¬p` into `False`, so that case never runs. The case with a `p` gets `q` from the rule.",
+      "outro": "The `¬¬p` turns a proof of `¬p` into `False`, so that case is impossible. In the other case, the rule can use the proof of `p`.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
       "id": "forall_em",
       "title": "All or not",
       "kind": "theorem",
-      "intro": "“excluded middle” takes any proposition, even one nobody can settle, so `∀ n, P n` can be its input. The zone marked `Π` makes such a proposition when its inside result is `P n` for the number `n` that arrives there.",
+      "intro": "The “excluded middle” block already takes its proposition from the bare right port of the zone marked `Π`. The empty result inside the zone needs a proposition about the number from its wall, and `P` can supply one for any number.",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
       "startingBlocks": [
@@ -79,29 +79,29 @@
       ],
       "noInfer": ["Classical.em 0", "Build 0"],
       "solution": "Classical.em (∀ (n : Nat), P n)",
-      "outro": "The proposition you made goes in on {canvasLevel:1}, because it is part of the type of what comes out. You proved that every number satisfies `P` or not, without knowing which."
+      "outro": "The whole `∀` proposition is the value fed to “excluded middle” on {canvasLevel:1}; its type is `Prop` on {canvasLevel:2}. The not in the output applies to the whole “every number” proposition, not to each number separately."
     },
     {
       "id": "no_counterexample",
       "title": "No counterexample",
-      "intro": "The input says that no value fails `P`, which is not yet a proof of `P x` for any `x`. A split on whether `P` holds for the blueprint’s input gives a case for each possibility.",
+      "intro": "If `P` means a part passes inspection, a counterexample is a part that fails. The proof on the board rules out such a part but does not give a proof for any particular part. The input through a blueprint’s wall gives you a value to test with “excluded middle”.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ¬(∃ x, ¬P x)) : ∀ x, P x",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "solution": "fun x =>\n  match Classical.em (P x) with\n  | Or.inl hp => hp\n  | Or.inr hnp => nomatch (h (Exists.intro x hnp))",
-      "outro": "A value that failed `P` would be a counterexample, which `¬∃ x, ¬P x` turns into `False`. So every value satisfies `P`, though the input hands you no proof of it."
+      "outro": "In the case where `P` fails, the “witness” block pairs the value with its proof of failure. That pair is exactly what the rule against counterexamples turns into `False`."
     },
     {
       "id": "exists_counterexample",
       "title": "Counterexample",
-      "intro": "Not every value satisfies `P`, but nothing says which one fails. Where there is no counterexample, your level “No counterexample”, now a block, has something to say.",
+      "intro": "No particular part is known to fail, so the Match splits on whether there is a counterexample at all. In the case where there isn’t one, the “No counterexample” block gives a proof for every value, which is exactly what the input rules out.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ¬(∀ x, P x)) : ∃ x, ¬P x",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr", "no_counterexample", "Not", "Exists"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match Classical.em (∃ x, ¬P x) with\n  | Or.inl he => _\n  | Or.inr hne => _",
       "solution": "match Classical.em (∃ x, ¬P x) with\n  | Or.inl he => he\n  | Or.inr hne => nomatch (h (no_counterexample _ _ hne))",
-      "outro": "Without a counterexample every value would satisfy `P`, which the input rules out. So one exists, though you can’t say which."
+      "outro": "The levels “Nowhere” and “Everywhere not” connected “none pass” and “every one fails” without “excluded middle”. Here, “excluded middle” lets “not every one passes” give you a proof that at least one fails, without naming a particular part."
     }
   ],
   "scenes": [
@@ -112,8 +112,9 @@
       "beats": [
         {
           "id": "b4",
-          "text": "One rule needs a proof of `r` and the other a proof of `¬r`. You have neither, so nothing can fill the output.",
+          "text": "A red arrow and a non-red arrow each have their own route to approval, but neither rule can run without a proof of its condition. Here `r` says the arrow is red and `s` says the part passes inspection.",
           "board": {
+            "upper": true,
             "statement": "(r s : Prop) (hrs : r → s) (hnrs : ¬r → s) : s",
             "term": { "detached": "_" },
             "focus": ["hrs", "hnrs", "output"]
@@ -121,18 +122,22 @@
         },
         {
           "id": "b2",
-          "text": "The “excluded middle” block hands on a value of type `r ∨ ¬r` for any proposition `r`, without saying which side holds. Once it has its proposition, the block reads `r ∨ ¬r`.",
+          "text": "The “excluded middle” block supplies a proof that the arrow is red or isn’t red: there’s no third possibility. Fed the proposition `r`, it gives a proof of `r ∨ ¬r`, not a proof of either side on its own.",
           "board": {
+            "upper": true,
             "statement": "(r s : Prop) (hrs : r → s) (hnrs : ¬r → s) : s",
-            "term": { "detached": "Classical.em r" }
+            "term": { "detached": "Classical.em r" },
+            "focus": ["r", "Classical.em"]
           }
         },
         {
           "id": "b3",
-          "text": "A Match on it has a case where `r` holds and a case where it fails, and only one of them runs.",
+          "text": "A Match gives you a proof of `r` in one case and a proof of `¬r` in the other. If both cases can prove `s`, it doesn’t matter which one holds.",
           "board": {
+            "upper": true,
             "statement": "(r s : Prop) (hrs : r → s) (hnrs : ¬r → s) : s",
-            "term": "match Classical.em r with\n  | Or.inl a => _\n  | Or.inr b => _"
+            "term": "match Classical.em r with\n  | Or.inl a => _\n  | Or.inr b => _",
+            "focus": ["a", "b", "output"]
           }
         }
       ]
@@ -143,9 +148,22 @@
       "title": "Building a proposition",
       "beats": [
         {
+          "id": "need_proposition",
+          "text": "Does every numbered tray contain only sound parts, or is there a faulty part somewhere? To split on that question, “excluded middle” needs one proposition about all the trays, not a separate proposition about each tray."
+        },
+        {
           "id": "b1",
-          "text": "You have used propositions with `∀` in them, and now you can make one. A zone marked `Π` makes the proposition itself, such as `∀ n, ¬Q n` here.",
-          "board": { "statement": "(Q : Nat → Prop) : Prop", "term": "∀ (n : Nat), ¬Q n" }
+          "text": "Here `Q n` says tray number `n` contains a faulty part, so `∀ n, ¬Q n` says every tray is free of faulty parts. A blueprint for `∀` would send a proof out its bare right port; the zone marked `Π` that made the `∀` labels earlier sends out the proposition instead.",
+          "board": { "statement": "(Q : Nat → Prop) : Prop", "term": "∀ (n : Nat), ¬Q n", "focus": ["output"] }
+        },
+        {
+          "id": "inside",
+          "text": "The number `n` comes from the wall on {canvasLevel:1}, so the `Nat` block above it gives its type on {canvasLevel:2}. The Build takes that number and makes `Q n`, and the `Not` block turns it into the proposition `¬Q n` that fills the inside result.",
+          "board": {
+            "statement": "(Q : Nat → Prop) : Prop",
+            "term": "∀ (n : Nat), ¬Q n",
+            "focus": ["n", "Nat", "Not"]
+          }
         }
       ]
     }
