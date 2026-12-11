@@ -162,12 +162,12 @@ test('an empty blueprint has room to work and feeds a Build from the left', () =
 });
 
 test('Hint trims an unwired trailing input on a supplied Build', () => {
-  const shift = new Shift(parseChapter({ id: 'fixture', title: 'Fixture', intro: 'Fixture', levels: [{
+  const shift = new Shift({ id: 'fixture', title: 'Fixture', intro: 'Fixture', levels: [{
     id: 'forward', title: 'Forward', kind: 'theorem', statement: '(p q : Prop) (hp : p) (hq : q) : q → p',
     allows: { constants: [], blueprint: true, build: true, lambda: true },
     start: { detached: 'let f := fun (x : p) (y : q) => x; f hp _' },
     solution: 'let f := fun (x : p) (y : q) => x; f hp',
-  }] }, 'fixture'));
+  }] });
   const game = deferredGame([shift]);
   game.open(0, 0, true);
   const starter = game.machine, { ref, unseen } = game.hintGuide(starter);
