@@ -53,7 +53,7 @@
       "id": "witness",
       "title": "Somewhere",
       "kind": "theorem",
-      "intro": "The proof is already piped to “witness”. The empty port on {canvasLevel:1} needs the value that proof is about.",
+      "intro": "On {canvasLevel:1}, “witness” has an empty port for a value. The proof at its other port tells you which value fits.",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Exists.intro _ h",

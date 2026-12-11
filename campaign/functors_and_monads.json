@@ -24,7 +24,7 @@
       "id": "and_then",
       "title": "And then",
       "kind": "def",
-      "intro": "The empty case is already filled. In the other case, the step itself sends out an option, so its result needs no “some” block around it.",
+      "intro": "When the option is empty, the Match returns an empty option. When it holds a value, the step itself returns an option, so its result needs no “some” block.",
       "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match box with\n  | Option.none => Option.none\n  | Option.some x => _",
