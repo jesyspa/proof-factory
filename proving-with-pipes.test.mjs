@@ -21,6 +21,7 @@ import './editor/app/history.cases.ts';
 import './editor/app/hotbar.cases.ts';
 import './editor/app/interact/campaign.cases.ts';
 import './editor/app/interact/drag.cases.ts';
+import './editor/app/interact/help.cases.ts';
 import './editor/app/interact/hover-actions.cases.ts';
 import './editor/app/interact/toolbar.cases.ts';
 import './editor/app/layers.cases.ts';

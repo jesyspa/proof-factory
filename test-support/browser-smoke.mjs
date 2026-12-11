@@ -54,6 +54,17 @@ async function play(page, origin) {
   await page.keyboard.press('Escape');
   assert.equal(await scene.count(), 0);
 
+  await button('Help').click();
+  const controlRows = page.locator('.controls tr:has(th[scope="row"]):visible');
+  const initialRows = await controlRows.count();
+  assert.ok(initialRows > 0);
+  assert.ok(await page.locator('.control-new:visible').count() > 0);
+  await button('Show all').click();
+  assert.ok(await controlRows.count() > initialRows);
+  await button('Show all').click();
+  assert.equal(await controlRows.count(), initialRows);
+  await button('Close').click();
+
   await button('Menu').press('Enter');
   await button('Campaign overview').press('Enter');
   await button('▸ Opening').press('Enter');

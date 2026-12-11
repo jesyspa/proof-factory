@@ -55,7 +55,8 @@
         { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
         { "id": "makers", "before": "paint_maker", "title": "Functions that make functions" },
         { "id": "two_inputs", "before": "paint_any", "title": "Two inputs at once" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "parts": 1, "blocks": 2, "size-part": 7, "rename-input": 7, "build": 8, "step-count": 8, "blueprint": 8, "add-input": 16 }
     },
     {
       "id": "Products",
@@ -79,7 +80,8 @@
         { "id": "opening", "before": "order_part" },
         { "id": "pairs", "before": "pack", "title": "Pairs" },
         { "id": "open_pair", "before": "first_number", "title": "Opening a pair" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 3, "build": 6, "step-count": 6, "rename-input": 7, "blueprint": 7 }
     },
     {
       "id": "Sums",
@@ -104,7 +106,8 @@
         { "id": "choices", "before": "negate", "title": "One thing or another" },
         { "id": "sums", "before": "wrap", "title": "A shape or a color" },
         { "id": "unit", "before": "nothing", "title": "Saying there is nothing" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0 }
     },
     {
       "id": "NaturalNumbersAndRecursion",
@@ -129,7 +132,8 @@
         { "id": "counting", "before": "two", "title": "What a number is made of" },
         { "id": "opening", "before": "is_zero", "title": "Opening a number" },
         { "id": "self", "before": "double", "title": "A level that runs itself" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1, "build": 8, "step-count": 8 }
     },
     {
       "id": "Polymorphism",
@@ -154,7 +158,8 @@
       "scenes": [
         { "id": "type_labels", "before": "same" },
         { "id": "type_inputs", "before": "swap_numbers", "title": "Inputs for types" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "layers": 0, "blocks": 1, "parts": 1, "size-part": 1, "build": 3, "step-count": 3, "rename-input": 5, "blueprint": 5 }
     },
     {
       "id": "TypeOperators",
@@ -174,7 +179,8 @@
       "scenes": [
         { "id": "maybe", "before": "with_default" },
         { "id": "type_blocks", "before": "MaybePair", "title": "Blocks that make types" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "rename-input": 4, "blueprint": 4, "build": 5, "step-count": 5 }
     },
     {
       "id": "ListsAndTrees",
@@ -201,7 +207,8 @@
         { "id": "opening", "before": "two_list" },
         { "id": "head_tail", "before": "first_or", "title": "Opening a list" },
         { "id": "trees", "before": "single", "title": "Values that branch" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "build": 4, "step-count": 4 }
     },
     {
       "id": "FunctorsAndMonads",
@@ -231,7 +238,8 @@
         { "id": "many", "before": "all_pairs", "title": "Once for each value" },
         { "id": "state", "before": "tick", "title": "A count passed along" },
         { "id": "closing", "before": "end", "title": "One step after another" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "build": 0, "step-count": 0, "rename-input": 3, "blueprint": 3 }
     },
     {
       "id": "PropositionalLogic",
@@ -274,7 +282,8 @@
         { "id": "false", "before": "explosion", "title": "Nothing to open" },
         { "id": "both_ways", "before": "iff_make", "title": "There and back" },
         { "id": "closing", "before": "end", "title": "Proofs are values" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "build": 0, "step-count": 0, "size-part": 3, "rename-input": 6, "blueprint": 6 }
     },
     {
       "id": "PredicateLogic",
@@ -300,7 +309,8 @@
         { "id": "claim_from_number", "before": "pick_claim", "title": "A proposition about a number" },
         { "id": "values", "before": "generalize", "title": "Propositions about values" },
         { "id": "some_value", "before": "some_number", "title": "At least one" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "build": 0, "step-count": 0, "layers": 0, "size-part": 1, "rename-input": 1, "blueprint": 1 }
     },
     {
       "id": "ClassicalLogic",
@@ -322,7 +332,8 @@
       "scenes": [
         { "id": "either_way", "before": "excluded_middle", "title": "Two cases for a proposition" },
         { "id": "statements", "before": "forall_em", "title": "Building a proposition" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "build": 0, "step-count": 0, "layers": 0, "rename-input": 2, "blueprint": 2, "add-input": 4 }
     },
     {
       "id": "Equality",
@@ -346,7 +357,8 @@
       "scenes": [
         { "id": "same", "before": "reflexive", "title": "Equal values" },
         { "id": "opening_equality", "before": "symmetric", "title": "Opening an equality" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "build": 3, "step-count": 3, "rename-input": 8, "blueprint": 8 }
     },
     {
       "id": "ComputationAndCases",
@@ -368,7 +380,8 @@
       ],
       "scenes": [
         { "id": "running", "before": "two_plus_two" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "step-count": 0, "layers": 0, "size-part": 2 }
     },
     {
       "id": "InductionOnNumbers",
@@ -392,7 +405,8 @@
       "scenes": [
         { "id": "self_proof", "before": "zero_add", "title": "One case for each kind of number" },
         { "id": "closing", "before": "add_right_comm", "title": "Every number" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "blueprint": 1 }
     },
     {
       "id": "InductionOnListsAndTrees",
@@ -413,7 +427,8 @@
       "scenes": [
         { "id": "lists", "before": "length_append", "title": "Lists of any length" },
         { "id": "stuck", "before": "reverse_append_singleton", "title": "Where reversing sticks" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "blueprint": 0, "layers": 0, "rename-input": 4, "build": 4, "step-count": 4 }
     },
     {
       "id": "InductivePredicates",
@@ -434,7 +449,8 @@
       "scenes": [
         { "id": "even", "before": "even_four", "title": "Proofs that a number is even" },
         { "id": "which_way", "before": "even_add", "title": "How was it made?" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "rename-input": 3, "build": 3, "step-count": 3, "blueprint": 3 }
     },
     {
       "id": "IndexedData",
@@ -457,7 +473,8 @@
       ],
       "scenes": [
         { "id": "vec", "before": "no_items", "title": "Rows with a length" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 2, "blueprint": 5 }
     }
   ]
 }

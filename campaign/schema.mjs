@@ -5,6 +5,8 @@
 // Canvas placement belongs to the source file, not to the proof or to either
 // editor's board.
 import { CONTAINER_KINDS } from './container-implementations.mjs';
+import { controlFeatures, controlIntroductions } from './control-features.mjs';
+/** @typedef {import('./control-features.mjs').ControlIntroductions} ControlIntroductions */
 import { parseNoInferEntry } from './no-infer.mjs';
 import { parseStatement } from './solution.mjs';
 
@@ -74,7 +76,7 @@ const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
 /**
  * @typedef {{ id: string, title: string, star?: boolean }} JobOutline
  * @typedef {{ id: string, before: string, title?: string }} SceneOutline
- * @typedef {{ id: string, title: string, needs?: string[], track?: Track, levels: JobOutline[], scenes?: SceneOutline[] }} ChapterOutline
+ * @typedef {{ id: string, title: string, needs?: string[], track?: Track, levels: JobOutline[], scenes?: SceneOutline[], controls?: ControlIntroductions }} ChapterOutline
  * @typedef {{ title: string, chapters: string[], outline: ChapterOutline[], stars?: boolean, hint?: boolean }} CampaignManifest
  */
 
@@ -123,17 +125,31 @@ function parseTrack(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {ChapterOutline} */
 function parseChapterOutline(value, at) {
-  const { id, title, needs, track, levels, scenes } = object(value, at);
+  const { id, title, needs, track, levels, scenes, controls } = object(value, at);
   const jobs = list(levels, `${at}.levels`, (value, at) => {
     const { id, title, star } = object(value, at);
     return { id: text(id, `${at}.id`), title: text(title, `${at}.title`), ...(star === undefined ? {} : { star: bool(star, `${at}.star`) }) };
   });
   if (!jobs.length) invalid(`${at}.levels`, 'expected at least one level');
+  /** @type {ControlIntroductions} */
+  const introductions = {};
+  if (controls !== undefined) {
+    const entries = object(controls, `${at}.controls`);
+    for (const feature of controlFeatures) {
+      const level = entries[feature];
+      if (level === undefined) continue;
+      if (typeof level !== 'number' || !Number.isInteger(level) || level < 0 || level >= jobs.length) {
+        invalid(`${at}.controls.${feature}`, 'expected an index into levels');
+      }
+      introductions[feature] = level;
+    }
+  }
   return {
     id: text(id, `${at}.id`), title: text(title, `${at}.title`),
     ...(needs === undefined ? {} : { needs: list(needs, `${at}.needs`, text) }),
     ...(track === undefined ? {} : { track: parseTrack(track, `${at}.track`) }),
     levels: jobs,
+    ...(controls === undefined ? {} : { controls: introductions }),
     ...(scenes === undefined ? {} : { scenes: list(scenes, `${at}.scenes`, parseSceneOutline) }),
   };
 }
@@ -144,11 +160,16 @@ function parseSceneOutline(value, at) {
   return { id: text(id, `${at}.id`), before: text(before, `${at}.before`), ...(title === undefined ? {} : { title: text(title, `${at}.title`) }) };
 }
 
-/** What a manifest's outline says about a chapter: its id, title, needs, track, jobs and scenes. @param {Chapter} chapter @returns {ChapterOutline} */
-export const outlineOf = ({ id, title, needs, track, levels, scenes }) => ({
-  id, title, ...(needs === undefined ? {} : { needs }), ...(track === undefined ? {} : { track }), levels: levels.map(({ id, title, star }) => ({ id, title, ...(star === undefined ? {} : { star }) })),
-  ...(scenes === undefined ? {} : { scenes: scenes.map(({ id, before, title }) => ({ id, before, ...(title === undefined ? {} : { title }) })) }),
-});
+/** @param {Chapter} chapter @returns {ChapterOutline} */
+export const outlineOf = (chapter) => {
+  const { id, title, needs, track, levels, scenes } = chapter;
+  return {
+    id, title, ...(needs === undefined ? {} : { needs }), ...(track === undefined ? {} : { track }),
+    levels: levels.map(({ id, title, star }) => ({ id, title, ...(star === undefined ? {} : { star }) })),
+    ...(scenes === undefined ? {} : { scenes: scenes.map(({ id, before, title }) => ({ id, before, ...(title === undefined ? {} : { title }) })) }),
+    controls: controlIntroductions(chapter),
+  };
+};
 
 /** How comments name a shift file, given its path under `campaign/`: its folder, `main` at the top, and its name. @param {string} path */
 export function anchorPlace(path) {

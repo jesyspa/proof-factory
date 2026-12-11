@@ -1,9 +1,8 @@
 // @ts-check
 // Writes each manifest's `outline` from its chapter files: the chapter ids and
 // titles, the job ids, titles and stars, and the scene ids, anchors and
-// titles, which the editors' menus show
-// without loading the chapters. Run `node campaign/outline.mjs` after changing
-// any of those; the tests check the outlines are current.
+// titles for the menus, and the feature milestones for Help. Run
+// `node campaign/outline.mjs` after changing them.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { manifestFile, manifestFolder } from './read.mjs';
 import { outlineOf, parseChapter } from './schema.mjs';
@@ -22,6 +21,8 @@ export function outlined(campaign, base = import.meta.url) {
 // One line per job and scene keeps the outline readable beside the chapter list.
 /** @param {unknown} manifest */
 export const format = (manifest) => `${JSON.stringify(manifest, null, 2)
+  .replace(/("controls": \{)\n((?:\s+"[\w-]+": \d+,?\n)+)\s+\}/g,
+    (_, start, entries) => `${start} ${entries.trim().replace(/\n\s+/g, ' ')} }`)
   .replace(/\{\n\s+("id": "[^"\n]*"),\n\s+((?:"before": "[^"\n]*"(?:,\n\s+)?)?)((?:"title": "(?:[^"\\\n]|\\.)*")?)(?:,\n\s+("star": true))?\n\s+\}/g,
     (_, id, before, title, star) => `{ ${[id, before.replace(/,\n\s+$/, ''), title, star].filter(Boolean).join(', ')} }`)}\n`;
 

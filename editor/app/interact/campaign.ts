@@ -9,8 +9,9 @@ import { esc } from '../canvas/render.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import { setupMap } from './campaign-map.ts';
 import type { MapView } from './campaign-map.ts';
-import { aboutText, controlsTable, prose } from './dialog.ts';
+import { aboutText, prose } from './dialog.ts';
 import type { setupDialog } from './dialog.ts';
+import { allControls, controlsTable, helpControls } from './help.ts';
 import { welcomeHTML } from './welcome.ts';
 
 // Every visit opens on the main menu, before anything of the campaign loads;
@@ -245,7 +246,16 @@ export function setupCampaign(ctx: Ctx, files: CampaignFiles, dialog: ReturnType
   menuButton.onclick = menu;
   nextButton.onclick = () => { const job = following(); if (job) advance(job); };
   introButton.onclick = () => { const scene = lastIntro(); if (scene) play(game.shift, game.c, scene, 'Done'); };
-  helpButton.onclick = () => dialog.show('Controls', controlsTable(game.opened && (game.layers?.max ?? 0) > 0), [['Close']]);
+  helpButton.onclick = () => {
+    const groups = hooks.sandbox || !game.opened ? allControls() : helpControls(game.outline, game.c, game.i, files.manifest?.hint !== false);
+    const canReveal = groups.some(({ rows }) => rows.some(({ status }) => status === 'unmet'));
+    function reveal() {
+      const all = document.querySelector('#dialog-text .controls')!.toggleAttribute('data-show-all');
+      document.querySelector('#help-show-all')!.setAttribute('aria-pressed', String(all));
+    }
+    dialog.show('Controls', controlsTable(groups), canReveal ? [['Show all', reveal, 'help-show-all'], ['Close']] : [['Close']]);
+    document.querySelector('#help-show-all')?.setAttribute('aria-pressed', 'false');
+  };
   return {
     open, refresh,
     start: () => hooks.sandbox ? enter() : welcome(),

@@ -9,7 +9,8 @@
       "title": "Sandbox",
       "levels": [
         { "id": "sandbox", "title": "Sandbox" }
-      ]
+      ],
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "rename-input": 0, "add-input": 0, "build": 0, "step-count": 0, "blueprint": 0, "layers": 0 }
     }
   ]
 }

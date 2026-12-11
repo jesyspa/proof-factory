@@ -70,32 +70,3 @@ export function setupDialog(dialog: HTMLDialogElement) {
 
 export const aboutText = `<p>Hi, I'm Kameliya Golova. I teach a functional programming course, and I'm making Proving with Pipes so students can build programs and proofs with their hands before they write them in Lean. By day I'm a lecturer at JetBrains, where I teach and do research on Kotlin, including some work in Lean.</p>
 <p>Find me on <a href="https://bsky.app/profile/jesyspa.bsky.social" target="_blank" rel="noopener">Bluesky (@jesyspa.bsky.social)</a> or at <a href="https://jesyspa.dev" target="_blank" rel="noopener">jesyspa.dev</a>.</p>`;
-
-// Every control, with how the mouse and the keyboard reach it.
-const CONTROLS: [action: string, mouse: string, key: string][] = [
-  ['Pipe', 'Drag port to port, or click both', 'Enter on each port'],
-  ['Place block', 'Click it, then the board; or drag it in', '1–9, 0 or P for list, then Enter (places under the pointer)'],
-  ['Keep placing', 'Shift-click', 'Shift+Enter'],
-  ['Size zone or Match', 'Drag while placing; drag an edge later', 'Arrows on corner'],
-  ['Cancel', 'Right-click', 'Esc'],
-  ['Set hotkey slot', 'Drag a block onto the bar', ''],
-  ['Clear hotkey slot', 'Drag it off the bar', ''],
-  ['Move block', 'Drag', ''],
-  ['Delete', 'Hover or select, then Delete', 'Del'],
-  ['Edit input', 'Double-click its output', 'F2'],
-  ['Add input', '+ on the zone', 'I'],
-  ['Use function', 'Hover or select an output, then Use function', 'A'],
-  ['Change number or Build', 'Hover or select, then − or +', '[, ]'],
-  ['Make blueprint', 'Hover or select, then Make blueprint; Turn back undoes it', 'B'],
-  ['Raise or lower', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
-  ['Show layers', 'Drag the arrows of Layers', 'Arrows on an arrow'],
-  ['Hint', 'Show hint', ''],
-  ['Pan', 'Drag empty space', ''],
-  ['Zoom', 'Wheel', '+, −'],
-  ['Fit the board', '', 'F'],
-  ['Undo, redo', 'Undo, Redo', 'Ctrl+Z, Ctrl+Y'],
-  ['Light or dark', 'Menu', 'T'],
-];
-export const controlsTable = (layers: boolean) => `<table class="controls"><thead><tr><th>Action</th><th>Mouse</th><th>Key</th></tr></thead><tbody>${
-  CONTROLS.filter(([action]) => layers || (action !== 'Raise or lower' && action !== 'Show layers'))
-    .map(([action, mouse, key]) => `<tr><th scope="row">${action}</th><td>${mouse}</td><td>${key}</td></tr>`).join('')}</tbody></table>`;
