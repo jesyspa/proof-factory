@@ -43,9 +43,9 @@ export type Entry =
 export type Status = 'unfinished' | 'invalid' | 'layers' | 'unproved' | 'solved';
 export const STATUS_TEXT: Record<Status, string> = {
   unfinished: 'Still to pipe',
-  invalid: 'Check the pipes',
+  invalid: 'The board has an error',
   layers: 'Your board has pipes between layers',
-  unproved: '✓ Your board checks, but does not prove the target',
+  unproved: 'Your board checks, but does not prove the target',
   solved: '✓ Level solved',
 };
 
@@ -203,9 +203,9 @@ export function layerRefusal(input: Naming, { from, to }: Pick<Wire, 'from' | 't
   return `${needs}. ${stands}${fits && movable ? `; ${a < b ? 'raise' : 'lower'} it first` : ''}`.replaceAll('`', '');
 }
 
-// A `?` left in a type is the player's to choose.
+// A `?` left in a type is settled by what the player pipes.
 const partly = (wanted: string, label: string) => label === '? = ?' ? 'an equality'
-  : label.includes('?') ? `${wanted}, where you choose ${label.indexOf('?') < label.lastIndexOf('?') ? 'each' : 'the'} \`?\`` : wanted;
+  : label.includes('?') ? `${wanted}; what you pipe sets ${label.indexOf('?') < label.lastIndexOf('?') ? 'each' : 'the'} \`?\`` : wanted;
 
 // A bare type letter does not read as something to wire: `needs a value of type α`.
 function wants({ metas }: BoardAnalysis, expected: Term, label: string): string {
@@ -359,7 +359,7 @@ export function problemList(input: ProblemInput): ProblemList {
     if (count === 1) continue;
     const [first, ...rest] = entries.filter((e) => e.text === text);
     for (const e of rest) entries.splice(entries.indexOf(e), 1);
-    first.text = `${text} (${count} inputs)`;
+    first.text = `${text} ×${count}`;
   }
 
   for (const id of input.cramped ?? []) entries.push({ kind: 'error', text: 'Match is too small to show its cases', target: { kind: 'node', node: id, layer: layerOf(layers, id) } });

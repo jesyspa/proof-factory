@@ -203,7 +203,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const target = nodes.get(w.to.node);
     if (target && isAbstracted(target, w.to.port)) {
       fail({ kind: 'wire', wire: w.id }, 'This input belongs to the function');
-    } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'Input already piped');
+    } else if (wiresTo.has(key)) fail({ kind: 'wire', wire: w.id }, 'This input already has a pipe');
     else wiresTo.set(key, w);
   }
   const root = rootOf(machine);
@@ -455,7 +455,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const args: Term[] = [];
     for (let i = 0; i < count; i++) {
       const b = M.whnf(type);
-      if (b.tag !== 'pi') throw new Fault({ kind: 'node', node: n.id }, `Too many inputs`);
+      if (b.tag !== 'pi') throw new Fault({ kind: 'node', node: n.id }, `This block has more pipes than inputs`);
       const v = socket(n, { kind: 'arg', index: i }, b.domain, inferableArg(n, i));
       args.push(v.term);
       type = M.instantiateBinder(b, v.term);
@@ -491,7 +491,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const key = endKey(end);
     if (demand) used.add(end.node);
     const m = memo.get(key);
-    if (m === 'busy') throw new Fault({ kind: 'node', node: end.node }, 'Pipe cycle');
+    if (m === 'busy') throw new Fault({ kind: 'node', node: end.node }, 'These pipes run in a loop');
     if (m) {
       if (m.error) throw m.error;
       return m.value!;
@@ -519,12 +519,12 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
   const portBusy = new Set<string>();
   function portValue(z: Zone, port: string): Val {
     const d = z.ports.find((x) => x.id === port);
-    if (!d) throw new Fault({ kind: 'node', node: z.id }, 'Missing input');
+    if (!d) throw new Fault({ kind: 'node', node: z.id }, 'This zone has an input with no pipe');
     const v = portVar(z.id, d.id, d.name);
     const key = `${z.id}/${port}`;
     let type = portTypes.get(key);
     if (!type) {
-      if (portBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'Pipe cycle');
+      if (portBusy.has(key)) throw new Fault({ kind: 'node', node: z.id }, 'These pipes run in a loop');
       portBusy.add(key);
       if (z.kind === 'arm') throw new Fault({ kind: 'node', node: z.id }, 'The case’s fields are not known yet');
       if (typedPort(z, port)) {
@@ -708,7 +708,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
     const p = postponed(m);
     const at: At = { kind: 'node', node: m.id };
     const arms = machine.nodes.filter((a): a is ArmZone => a.kind === 'arm' && a.match === m.id);
-    task(at, 'Match has no cases: the scrutinee’s type is not known yet.', () => {
+    task(at, 'Match has no cases yet: the type of the value it splits is not known.', () => {
       const t = M.whnf(scrutinee.type);
       const [head, actual] = spine(t);
       if (M.isUnsolved(head)) return 'stuck';
@@ -773,7 +773,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
         const term = mkMatch(scrutinee.term, indices, motive, active.map((a) => built.get(a.id)!));
         define(p.out, wrap(m, { term, type: typeOf.type }).term, at);
       };
-      task(at, 'Waiting for the scrutinee’s indices', () => {
+      task(at, 'Waiting for the type of the value Match splits', () => {
         if (actualIndices.length && [...params, ...actualIndices].some(M.hasMeta)) return 'stuck';
         const impossible = new Set<string>();
         if (actualIndices.length) {
@@ -798,7 +798,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       for (const a of arms) {
         const ctor = family.constructors.get(a.ctor);
         if (!ctor) { fail({ kind: 'node', node: a.id }, `${a.ctor} is not a constructor of ${family.name}`); continue; }
-        task({ kind: 'node', node: a.id }, 'Waiting for the scrutinee’s indices', () => {
+        task({ kind: 'node', node: a.id }, 'Waiting for the type of the value Match splits', () => {
           if (!active) return 'stuck';
           if (!active.includes(a)) return 'done';
           // A wired motive that does not fit would make the arms' types ill-formed.
@@ -872,7 +872,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       let t: Term;
       try { t = M.whnf(core.infer(applied, M.scope(applied))); } catch { throw new Fault(at, `The result type does not fit Match’s value`); }
       if (t.tag !== 'sort') throw new Fault(at, `Match’s result type must be a type`);
-      if (propOnly && t.level !== 0) throw new Fault(at, `${propOnly} can only eliminate into Prop`);
+      if (propOnly && t.level !== 0) throw new Fault(at, `A Match on a proof of ${propOnly} can only make a proof, not a value`);
       return 'done';
     });
     // Arms are filled before the output is wired as often as after.
@@ -965,7 +965,7 @@ function elaborate(core: Core, machine: Machine, noInfer: readonly NoInferRule[]
       if (info.expected) info.expected = M.instantiate(info.expected, labels);
       if (info.missing && !(info.wire && brokenWires.has(info.wire))) {
         errors.push({ at: { kind: 'socket', node: n.id, socket: info.socket }, gap: true,
-          message: info.inferable ? 'Cannot be inferred: pipe it' : 'Pipe this input' });
+          message: info.inferable ? 'Nothing else settles this input, so it needs a pipe' : 'This input needs a pipe' });
       }
     }
   }
