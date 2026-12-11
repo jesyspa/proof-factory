@@ -91,7 +91,7 @@
     {
       "id": "both_arguments",
       "title": "Both arguments",
-      "intro": "If two colors are equal, painting the same shape with either color gives the same picture. The blueprint on {canvasLevel:1} leaves one input of `f` free to vary and has an open port for the value that stays fixed. The result of that first comparison has to meet the second one at a shared middle value.",
+      "intro": "With “paint”, you can compare colors while keeping the shape fixed, then compare shapes while keeping the color fixed. Here the blueprint on {canvasLevel:1} leaves the first input of `f` free to vary, and the unfinished Build inside needs the second input held fixed. The two comparisons need to meet at the same result of `f`.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → α → β) (a b c d : α) (hab : a = b) (hcd : c = d) : f a c = f b d",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },

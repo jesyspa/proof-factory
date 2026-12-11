@@ -45,14 +45,14 @@
       "noInfer": ["Self 3"],
       "start": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => _",
       "solution": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => Even.step _ (even_add m k hm h')",
-      "outro": "Every “n + 2 is even” inside the second proof ends up on top of the first.",
+      "outro": "Each pair in the second count adds one “n + 2 is even” step to the first proof.",
       "leanNote": "Running Self on the smaller proof is induction on how `n` was shown even."
     },
     {
       "id": "even_half",
       "title": "Half an even",
       "kind": "theorem",
-      "intro": "The inner Match opens Self’s proof and gives a half `k` for the smaller number. The supplied blueprint adds two to both sides of that equality, so it now proves `2 * k + 2 = m + 2`. The empty number port on “witness” needs the new half: its double must account for one more pair.",
+      "intro": "One more pair takes six parts to eight, so their half goes from three to four. The inner Match opens Self’s proof to get the old half `k` and its equality; the supplied blueprint adds two to both sides. The empty number port on “witness” needs a new half whose double fits that larger count.",
       "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Exists.intro", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
       "noInfer": ["Exists.intro 2"],
@@ -101,7 +101,7 @@
         },
         {
           "id": "b2",
-          "text": "The “n + 2 is even” block takes a proof that a number is even and makes one for the number two higher.",
+          "text": "The “n + 2 is even” block takes a proof that a count is even and makes one for the count two higher. The board can work out the number `n` from the label `Even n` on the proof’s port.",
           "board": { "statement": "(n : Nat) (h : Even n) : Even (n + 2)", "term": "Even.step _ h" }
         }
       ]

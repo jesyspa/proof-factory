@@ -175,7 +175,7 @@
       "start": "fun hpq => match h with\n  | Or.inl hnp => _\n  | Or.inr hnq => _",
       "solution": "fun hpq => match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
       "outro": "Whichever side of the or holds, the `p ∧ q` hands over the proof that side rules out.",
-      "leanNote": "This is one of De Morgan's laws. Of their four directions, only `¬(p ∧ q) → ¬p ∨ ¬q` needs the law of excluded middle."
+      "leanNote": "This is one of De Morgan's laws. Of their four directions, only `¬(p ∧ q) → ¬p ∨ ¬q` cannot be proved in general with the rules of this topic."
     },
     {
       "id": "iff_make",
@@ -313,7 +313,7 @@
         },
         {
           "id": "b2",
-          "text": "Inside, “both” combines that proof with the proof from outside. The side plug sends the whole function, not the pair: it proves that if the arrow is red, then the arrow is red and the square is blue.",
+          "text": "Inside, “both” combines that proof with the proof from outside. The bare port on the right sends out the whole function, not the pair: it proves that if the arrow is red, then the arrow is red and the square is blue.",
           "board": {
             "statement": "(b : SquareIsBlue) : ArrowIsRed → (ArrowIsRed ∧ SquareIsBlue)",
             "term": "fun a => And.intro a b"
@@ -370,7 +370,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`False` is a proposition that can't hold. A rule of type `p → False` says that a proof of `p` would give a proof of `False`, so the rule rules out `p`.",
+          "text": "`False` is a proposition that can't hold. If the arrow cannot be both red and blue, then a proof that it is both would lead to `False`. On this board `p` stands for the proposition being ruled out, and `p → False` is the rule that exposes the clash.",
           "board": {
             "statement": "(p : Prop) (f : p → False) (a : p) : False",
             "term": "f a",

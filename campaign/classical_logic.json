@@ -15,7 +15,7 @@
       "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
       "outro": "You never learned whether `p` holds. A rule from each side to `q` was enough.",
-      "leanNote": "“excluded middle” is `Classical.em`, the law of excluded middle in Lean. It is an axiom: something taken as true without proof."
+      "leanNote": "Lean calls this rule `Classical.em`. It is the law of excluded middle: for any proposition, it or its negation holds."
     },
     {
       "id": "by_contrapositive",
@@ -46,7 +46,7 @@
     {
       "id": "not_not_elim",
       "title": "Without the two nots",
-      "intro": "The two nots don’t hide a proof of `p`: `¬¬p` is a function from `¬p` to `False`. The other rule needs `p`, so both sides of the same split would be useful here.",
+      "intro": "In “Not not”, a proof of `p` gave a way to rule out `¬p`. Here only that rule is given, but the other input still needs a proof of `p`. A split can supply that proof in one case and show why the other case is impossible.",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -101,7 +101,7 @@
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr", "no_counterexample", "Not", "Exists"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match Classical.em (∃ x, ¬P x) with\n  | Or.inl he => _\n  | Or.inr hne => _",
       "solution": "match Classical.em (∃ x, ¬P x) with\n  | Or.inl he => he\n  | Or.inr hne => nomatch (h (no_counterexample _ _ hne))",
-      "outro": "The levels “Nowhere” and “Everywhere not” connected “none pass” and “every one fails” without “excluded middle”. Here, “excluded middle” lets “not every one passes” give you a proof that at least one fails, without naming a particular part."
+      "outro": "“None passed” and “Every part failed” connected “none pass” and “every part fails” without “excluded middle”. Here, “excluded middle” lets “not every part passes” give you a proof that at least one fails, without naming a particular part."
     }
   ],
   "scenes": [
@@ -153,7 +153,7 @@
         },
         {
           "id": "b1",
-          "text": "Here `Q n` says tray number `n` contains a faulty part, so `∀ n, ¬Q n` says every tray is free of faulty parts. A blueprint for `∀` would send a proof out its bare right port; the zone marked `Π` that made the `∀` labels earlier sends out the proposition instead.",
+          "text": "Here `Q n` says tray number `n` contains a faulty part, so `∀ n, ¬Q n` says every tray is free of faulty parts. As in the numbered-arrow example, the `Π` zone sends out the proposition, while a blueprint would send out a proof of it.",
           "board": { "statement": "(Q : Nat → Prop) : Prop", "term": "∀ (n : Nat), ¬Q n", "focus": ["output"] }
         },
         {

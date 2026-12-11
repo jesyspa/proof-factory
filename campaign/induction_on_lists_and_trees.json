@@ -152,7 +152,7 @@
       "id": "length_reverse",
       "title": "Reversed length",
       "kind": "theorem",
-      "intro": "In the “cons” case, “Joined length” counts the joined list as `1` plus the length of the reversed `t`. The case needs that extra one on the outside, like “+1” in “Joined length”. “Swapped sum” puts `1` second, where it runs to a “+1” outside the sum and the equality from Self can fit under it.",
+      "intro": "In the “cons” case, “Joined length” gives `1` plus the length of the reversed `t`. That sum waits for its unknown second number, so it cannot take a step. “Swapped sum” can put `1` second, so an outer “+1” remains and the proof from Self can fit underneath.",
       "statement": "(α : Type) (xs : List α) : length α (reverse α xs) = length α xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.succ", "Nat.add", "Eq.refl", "Eq.trans", "length", "append", "reverse", "length_append", "succ_congr", "add_comm"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "highlights": ["length_append"],
@@ -169,7 +169,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“join” puts `[1, 2]` and `[3]` together, and “length” counts three values in the result. That checks one pair of lists; it doesn’t tell us what happens when the lists are unknown.",
+          "text": "“join” puts `[1, 2]` and `[3]` together, and “length” counts three values in the result. That matches `1 + 2`, the sum of the two lengths, for this pair of lists.",
           "board": {
             "statement": "(α : Type) (xs ys : List α) : Nat",
             "term": "length α (append α xs ys)",
@@ -179,15 +179,20 @@
         },
         {
           "id": "b2",
-          "text": "“join” can’t take its first step until it sees whether the first list is empty or starts with a value. On this board that list could be either, so running can’t settle the equality for every list.",
-          "board": { "statement": "(α : Type) (xs ys : List α) : Nat", "term": "length α (append α xs ys)" }
+          "text": "The output now asks for an equality for arbitrary lists, not a count for one example. “join” cannot tell whether its first list is empty or starts with a value, so running cannot settle that equality.",
+          "board": {
+            "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
+            "term": { "detached": "_" },
+            "upper": true
+          }
         },
         {
           "id": "b3",
           "text": "A Match supplies the two shapes “join” looks for: the empty list or a front value `h` with a tail `t`. As with the “+1” case for numbers, Self can give a proof for the smaller part, here `t`, while the second list stays the same.",
           "board": {
             "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
-            "term": "match xs with | List.nil => _ | List.cons h t => _"
+            "term": "match xs with | List.nil => _ | List.cons h t => _",
+            "upper": true
           }
         }
       ]
