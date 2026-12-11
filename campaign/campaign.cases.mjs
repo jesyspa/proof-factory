@@ -76,10 +76,11 @@ test('shifts and jobs have unique ids and valid job metadata', () => {
   }
 });
 
-test('each campaign opens with a scene or a first-job intro', () => {
-  const [shift] = chapters;
-  const [first] = shift.levels;
-  assert.ok(first.intro || shift.scenes?.some(({ before }) => before === first.id), `${shift.id}: nothing introduces the first job`);
+// Every level has an intro so the copy beside the board can connect it to the goal.
+test('every campaign level has an intro', () => {
+  for (const chapter of chapters) for (const level of chapter.levels) {
+    assert.ok(level.intro?.trim(), `${chapter.id}/${level.id}: missing intro`);
+  }
 });
 
 const shifts = new WeakMap();
@@ -87,6 +88,17 @@ function shiftFor(data) {
   if (!shifts.has(data)) shifts.set(data, new Shift(data));
   return shifts.get(data);
 }
+
+// Every goal formula with a logical connective or quantifier has a reading so
+// the player can understand what the displayed notation asks them to prove.
+test('proof goals with logical symbols have readings', () => {
+  for (const chapter of chapters) chapter.levels.forEach((level, i) => {
+    if (level.kind !== 'theorem') return;
+    const { claim, reading } = shiftFor(chapter).target(i);
+    assert.ok(claim, `${chapter.id}/${level.id}: missing proof goal formula`);
+    if (/[∧∨→¬∀∃↔]/u.test(claim)) assert.ok(reading?.trim(), `${chapter.id}/${level.id}: missing reading for ${claim}`);
+  });
+});
 
 nightlyTest('starting blocks start on the floor the reference solution uses them on', () => {
   for (const chapter of chapters) {

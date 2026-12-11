@@ -1,7 +1,7 @@
 // Jobs on the board model. A job's floor is a board whose statement (the
 // inputs, their types and the result type) is locked; earlier jobs it can
 // use come first as hidden boards built from their reference solutions.
-import { behaviorGoal, proofGoal } from '../campaign/behavior-goals.mjs';
+import { behaviorGoal, proofGoal, proofReading } from '../campaign/behavior-goals.mjs';
 import { behaviorCounterexample, behaviorExamples, behaviorOutcome } from '../campaign/behavior.mjs';
 import { shownNames } from '../campaign/names.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
@@ -167,7 +167,7 @@ export class Shift extends ChapterJobs {
       const machine = this.machine(i, { solution: true });
       const { analysis } = this.check(i, machine).machines.at(-1)!;
       const output = analysis.sockets.get(rootOf(machine)!.id)!.find((s) => s.socket.kind === 'result')!;
-      return { goal: proofGoal, claim: analysis.metas.show(output.expected!), examples: [] };
+      return { goal: proofGoal, claim: analysis.metas.show(output.expected!), reading: proofReading(this.chapter.id, id), examples: [] };
     }
     const goal = behaviorGoal(this.chapter.id, id);
     const { statement, showNames } = this.level(i);

@@ -77,7 +77,7 @@ function commentChanges(before, after, anchor, { was = {}, discard = [] }, dir) 
   for (const { id } of before.levels) {
     const to = Object.hasOwn(was.job ?? {}, id) ? was.job[id] : id;
     if ((to !== id || !after.levels.some((job) => job.id === id)) && namedInCode(before.id, id)) {
-      throw new RequestError(422, `${before.id}/${id}: campaign/behavior.mjs names this level; change the code first`, { code: 'named-in-code' });
+      throw new RequestError(422, `${before.id}/${id}: campaign/behavior.mjs or campaign/behavior-goals.mjs names this level`, { code: 'named-in-code' });
     }
   }
   const mine = readComments(dir).filter((c) => c.anchor.campaign === anchor.campaign && c.anchor.file === anchor.file);

@@ -284,6 +284,9 @@ const readings = {
   },
 };
 
+/** @param {string} chapter @param {string} job */
+export const proofReading = (chapter, job) => Object.hasOwn(readings[chapter] ?? {}, job) ? readings[chapter][job] : '';
+
 // The proposition follows this phrase in the goal line for a theorem.
 export const proofGoal = 'A proof of';
 

@@ -4,7 +4,7 @@
 import { implicitInfo } from '../core/lean.ts';
 import { boardWords } from '../core/notation.ts';
 import { leanCore } from '../core/prelude.ts';
-import { behaviorGoal, proofGoal } from './behavior-goals.mjs';
+import { behaviorGoal, proofGoal, proofReading } from './behavior-goals.mjs';
 import { declareTypes } from './elaborate.mjs';
 import { hiddenMentions } from './names.mjs';
 import { needsClosure } from './needs.mjs';
@@ -72,6 +72,7 @@ export function orderProblems(chapter) {
   for (const job of chapter.levels) {
     for (const field of /** @type {const} */ (['intro', 'outro', 'leanNote'])) check({ job: job.id, field }, job[field]);
     check({ job: job.id, field: 'goal' }, job.kind === 'theorem' ? proofGoal : behaviorGoal(chapter.id, job.id));
+    if (job.kind === 'theorem') check({ job: job.id, field: 'goal reading' }, proofReading(chapter.id, job.id));
   }
   for (const scene of chapter.scenes ?? []) allBeats(scene).forEach(({ text, bubble }, beat) => {
     check({ scene: scene.id, beat, field: 'text' }, text);
@@ -116,6 +117,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   plain({ field: 'intro' }, chapter.intro);
   for (const job of chapter.levels) {
     named({ job: job.id, field: 'title' }, job.title);
+    if (job.kind === 'theorem') plain({ job: job.id, field: 'goal reading' }, proofReading(chapter.id, job.id));
     for (const [field, most] of /** @type {const} */ ([['intro', 3], ['outro', 4]])) {
       const text = job[field];
       if (text === undefined) continue;
