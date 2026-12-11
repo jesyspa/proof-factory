@@ -304,21 +304,21 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Both sides make the same yellow badge. The blocks and pipes on the left sit out on the board; on the right, a zone keeps them together behind a border.",
+          "text": "The last board had badge pipes out on the open floor. Here a zone keeps the blocks and pipes for a yellow badge together behind one border.",
           "board": {
-            "statement": "(s t : Shape) : Image",
-            "term": "Image.stack (let ink := Color.yellow; Image.stack (Image.paint ink s) (Image.paint ink (Shape.turn s))) ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) t)",
-            "values": { "s": "Shape.arrow", "t": "Shape.arrow" },
-            "focus": ["s", "t"]
+            "statement": "(s : Shape) : Image",
+            "term": "(fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s",
+            "values": { "s": "Shape.arrow" },
+            "focus": ["s"]
           }
         },
         {
           "id": "b2",
           "text": "The shape enters at the top of the zone. Inside, it feeds both pictures; the “stack” sends the completed badge through the zone’s bottom port.",
           "board": {
-            "statement": "(s t : Shape) : Image",
-            "term": "Image.stack (let ink := Color.yellow; Image.stack (Image.paint ink s) (Image.paint ink (Shape.turn s))) ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) t)",
-            "values": { "s": "Shape.arrow", "t": "Shape.arrow" },
+            "statement": "(s : Shape) : Image",
+            "term": "(fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s",
+            "values": { "s": "Shape.arrow" },
             "play": "run",
             "focus": ["x"]
           }
