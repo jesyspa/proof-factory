@@ -239,22 +239,19 @@ const choices = {
 /** The entries of a table for the named jobs. @template T @param {Record<string, T>} table @param {string[]} ids @returns {Record<string, T>} */
 const only = (table, ...ids) => Object.fromEntries(ids.map((id) => [id, table[id]]));
 
-const flip = fn(bool, (b) => match(b, [], fn(bool, () => bool), [arm('Bool.false', [], yes), arm('Bool.true', [], no)]), 'b');
+const switchInputs = [yes, no].flatMap(b => [[colorType, b, red, blue], [shapeType, b, triangle, arrow], [nat, b, zero, three]]);
 const polymorphism = {
-  same: examples([[nat, three], [bool, yes]]),
-  swap: examples([[nat, bool, pair(nat, bool, two, yes)], [nat, nat, pair(nat, nat, zero, three)]]),
-  swap_numbers: examples([[pair(nat, bool, two, yes)], [pair(nat, bool, zero, no)]]),
-  twice: examples([[nat, inc, three], [nat, twice, three], [bool, flip, no]]),
-  twice_both: examples([[inc, flip, three, no], [twice, flip, one, yes]]),
-  compose: [
-    ...examples([[nat, nat, nat, inc, twice], [nat, nat, nat, twice, inc]], (value) => app(value, three)),
-    ...examples([[nat, nat, bool, isZero, inc]], (value) => app(value, zero)),
-  ],
-  flip: examples([[nat, nat, nat, combine]], (value) => app(value, one, three)),
-  assoc: examples([left(nat, call('Sum', bool, nat), two), right(nat, call('Sum', bool, nat), left(bool, nat, yes)),
-    right(nat, call('Sum', bool, nat), right(bool, nat, three))].map((x) => [nat, bool, nat, x])),
-  spread: examples([left(bool, nat, yes), right(bool, nat, three)].map((x) => [nat, bool, nat, pair(nat, call('Sum', bool, nat), two, x)])),
-  swap_twice: examples([[nat, bool, inc, flip, pair(nat, bool, three, no)], [nat, nat, twice, inc, pair(nat, nat, one, zero)]]),
+  pair_types: examples([[three, yes], [zero, no]]),
+  pair_values: examples([[arrow, red], [square, blue], [turn(triangle), yellow]]),
+  switch: examples(switchInputs),
+  independent: examples([[no, yes], [yes, no], [yes, yes], [no, no]]),
+  whole_pair: examples([yes, no].flatMap(b => [
+    [pair(colorType, shapeType, red, arrow), pair(colorType, shapeType, blue, square), b],
+    [pair(colorType, shapeType, blue, triangle), pair(colorType, shapeType, yellow, turn(arrow)), b],
+  ])),
+  route: examples(switchInputs),
+  batch: examples([[three, arrow], [five, square], [one, turn(triangle)]]),
+  batch_switch: examples([[yes], [no]]),
 };
 
 const records = {

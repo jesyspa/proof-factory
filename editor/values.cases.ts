@@ -95,7 +95,7 @@ test('examples use only forms the player has met, and a type input leaves none',
   for (const chapter of campaignChapters(['Products', 'NaturalNumbersAndRecursion', 'Polymorphism', 'FunctorsAndMonads', 'ListsAndTrees', 'TypeOperators'])) {
     const shift = new Shift(chapter);
     for (const [i, level] of chapter.levels.entries()) {
-      if (level.kind !== 'def' || !['three_steps', 'tick', 'pass_count', 'no_items', 'same', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
+      if (level.kind !== 'def' || !['three_steps', 'tick', 'pass_count', 'no_items', 'switch', 'for_each', 'with_default', 'add'].includes(level.id)) continue;
       const examples = shift.target(i).examples;
       shown.set(level.id, examples.length);
       for (const e of examples) assert.ok(readable(e.input) && readable(e.expected), `${level.id}: ${e.input}`);

@@ -54,6 +54,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Bool.false', ['false']], ['Bool.true', ['true']], ['Unit.unit', ['unit']],
   ['Even.zero', ['0 is even']], ['Even.step', ['n + 2 is even']],
   ['Light.red', ['red']], ['Light.amber', ['amber']], ['Light.green', ['green']],
+  ['Batch.copies', ['copies']], ['Box.mk', ['box']],
   ['Vec.cons', ['cons']], ['Vec.nil', ['empty']],
   ['Tree.leaf', ['leaf']], ['Tree.node', ['branch']],
   ['Point.mk', ['point']], ['Point.x', ['x']], ['Point.y', ['y']],

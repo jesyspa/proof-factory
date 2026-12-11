@@ -19,11 +19,8 @@ function jogs(path: Pt[]): number[] {
 // fully, or its ports stand further apart than a dot gives. No count may grow;
 // lower one that shrinks.
 const CROWDED: Record<string, number> = {
-  'Polymorphism/spread fresh': 1,
-  'Polymorphism/swap_twice fresh': 1,
   'ComputationAndCases/both_false reference': 1,
   'IndexedData/count_is_index fresh': 1,
-  'Polymorphism/swap reference': 1,
   'Equality/flip_rule fresh': 1,
   'Equality/flip_rule reference': 1,
   'ComputationAndCases/two_plus_two reference': 1,

@@ -161,22 +161,22 @@
         "Sums"
       ],
       "levels": [
-        { "id": "same", "title": "Identity" },
-        { "id": "swap", "title": "Swap" },
-        { "id": "swap_numbers", "title": "Number and Bool" },
-        { "id": "twice", "title": "Twice" },
-        { "id": "twice_both", "title": "Twice, two types" },
-        { "id": "compose", "title": "Chain" },
-        { "id": "flip", "title": "Flipped inputs" },
-        { "id": "assoc", "title": "Regroup" },
-        { "id": "spread", "title": "Spread" },
-        { "id": "swap_twice", "title": "Twice, swapped" }
+        { "id": "pair_types", "title": "Two layers" },
+        { "id": "pair_values", "title": "The values below" },
+        { "id": "switch", "title": "Switch" },
+        { "id": "independent", "title": "Two switches" },
+        { "id": "whole_pair", "title": "One switch" },
+        { "id": "route", "title": "In either order" },
+        { "id": "batch", "title": "A batch of shapes" },
+        { "id": "batch_switch", "title": "Two sizes" }
       ],
       "scenes": [
-        { "id": "type_labels", "before": "same" },
-        { "id": "type_inputs", "before": "swap_numbers", "title": "Inputs for types" }
+        { "id": "layers", "before": "pair_types" },
+        { "id": "one_function", "before": "switch", "title": "Choosing a color or a shape" },
+        { "id": "a_number_above", "before": "batch", "title": "Where does 3 go?" },
+        { "id": "box_label", "before": "batch_switch", "title": "The number on the box" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "layers": 0, "blocks": 1, "parts": 1, "size-part": 1, "build": 3, "step-count": 3, "rename-input": 5, "blueprint": 5 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 2, "step-count": 7 }
     },
     {
       "id": "TypeOperators",

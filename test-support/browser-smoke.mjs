@@ -87,8 +87,8 @@ async function play(page, origin) {
   for (const edge of ['x', 'y', 'width', 'height'])
     assert.ok(Math.abs(levelFloor[edge] - sceneFloor[edge]) < 1, JSON.stringify({ sceneFloor, levelFloor }));
 
-  // A job that one wire solves.
-  await openJob(page, 'same');
+  // A job that one wire on layer 1 solves.
+  await openJob(page, 'batch');
   // The title and target stand in the center when the level opens.
   const intro = page.locator('#level-intro.shown');
   await intro.waitFor();
@@ -122,9 +122,9 @@ async function play(page, origin) {
     assert.ok(await mapScroll.evaluate(el => el.scrollLeft) > 0, 'Dragging did not pan the campaign map');
   }
   await button('Back to the level').press('Enter');
-  const proof = await center(board.getByRole('button', { name: 'Output, parameter x' }).locator('circle'));
-  const goal = await center(board.locator('[data-socket$="|result"] circle'));
-  await page.mouse.move(...proof);
+  const count = await center(board.getByRole('button', { name: 'Output, parameter n' }).locator('circle'));
+  const goal = await center(board.locator('[data-socket$="|arg:0"]:not(.context *) circle'));
+  await page.mouse.move(...count);
   await page.mouse.down();
   await page.mouse.move(...goal);
   await page.mouse.up();
@@ -159,13 +159,17 @@ async function play(page, origin) {
   // The panel redraws after it opens, dropping the last job's note.
   await page.locator('#lean-note').waitFor({ state: 'hidden' });
 
-  // The first shifts hide layers; a later job has the range.
-  await openJob(page, 'symmetric');
+  // Opening the upper layer makes the raised inputs on a block interactive.
+  await openJob(page, 'pair_types');
   const upper = page.getByRole('slider', { name: 'Highest visible layer' });
-  await upper.press('Home');
+  const activeInputs = board.locator('[data-socket][role="button"]');
+  const below = await activeInputs.count();
   assert.equal(await upper.getAttribute('aria-valuenow'), '0');
   await upper.press('ArrowUp');
   assert.equal(await upper.getAttribute('aria-valuenow'), '1');
+  assert.ok(await activeInputs.count() > below);
+  await upper.press('Home');
+  assert.equal(await activeInputs.count(), below);
 
   // The example picker stands just above the board's inputs.
   await openJob(page, 'two_colors');
@@ -263,7 +267,7 @@ try {
   const records = (await readFile(join(dataDir, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
   const feedback = records.find(record => record.type === 'feedback');
   assert.equal(feedback?.editor, 'next');
-  assert.equal(feedback.level.levelId, 'same');
+  assert.equal(feedback.level.levelId, 'batch');
   assert.equal(feedback.text, 'Browser smoke feedback');
   assert.ok((await readFile(join(dataDir, feedback.screenshotFile))).length > 0);
 } finally {

@@ -1,200 +1,275 @@
 {
   "id": "Polymorphism",
   "title": "Polymorphism",
-  "intro": "Swapping a pair is the same work whatever the pair holds. Here a function takes types as inputs, so you make it once and use it on many types, piping them on {canvasLevel:1}, the layer above the values.",
+  "intro": "The same “pair” block takes numbers, shapes and even other pairs. Its extra inputs are one layer up. They take the types of the two values.",
   "needs": ["Functions", "Products", "Sums"],
+  "types": [
+    {
+      "name": "Shape",
+      "signature": ": Type",
+      "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
+    },
+    {
+      "name": "Color",
+      "signature": ": Type",
+      "constructors": { "red": ": Color", "blue": ": Color", "yellow": ": Color" }
+    },
+    { "name": "Batch", "signature": ": Nat → Type", "constructors": { "copies": "(n : Nat) (s : Shape) : Batch n" } },
+    { "name": "Box", "signature": ": Type", "fields": { "count": "Nat", "batch": "Batch count" } }
+  ],
   "levels": [
     {
-      "id": "same",
-      "title": "Identity",
-      "intro": "The output is the input value unchanged, whatever its type. Layers sets the lowest layer shown (blue) and the highest (black). Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
+      "id": "pair_types",
+      "title": "Two layers",
+      "intro": "When Layers on the left reads `0`, only the bottom layer is active. Dragging the right arrow up to `1` activates the faint step on “pair” too.\n\nWith an empty port selected, a block placed from the Blocks panel goes on that port’s layer, already piped to it.",
       "kind": "def",
-      "statement": "(α : Type) (x : α) : α",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "x",
-      "values": [{ "α": "Nat", "x": "3" }, { "α": "Bool", "x": "Bool.true" }],
-      "outro": "One function handles numbers, Bools and every other type, because it never looks inside the value. The pipe from `α` only tells the board what type the value has.",
-      "leanNote": "In Lean, `α : Type` says that the input `α` is a type. A definition with a type input like this is called polymorphic."
+      "statement": "(n : Nat) (b : Bool) : Nat × Bool",
+      "layerIntro": "upper",
+      "allows": { "constants": ["Prod.mk", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Prod.mk 0", "Prod.mk 1"],
+      "start": "Prod.mk (α := Nat) n b",
+      "solution": "Prod.mk (α := Nat) (β := Bool) n b",
+      "values": [{ "n": "3", "b": "Bool.true" }, { "n": "5", "b": "Bool.false" }],
+      "outro": "“pair” takes two values on layer 0 and their types on layer 1, in the same order. For `3` and `true`, those types are `Nat` and `Bool`."
     },
     {
-      "id": "swap",
-      "title": "Swap",
-      "intro": "Here `α` and `β` bring the types, so on {canvasLevel:1} one `Prod` block makes `α × β` for the pair and another makes `β × α` for the output.\n\nThe label in a Match’s corner shows its result type, the type its cases deliver, and reads `?` with a blank mark until the Match’s output is piped.",
+      "id": "pair_values",
+      "title": "The values below",
+      "intro": "The left arrow in Layers sets the lowest active layer. With both arrows at `1`, the lower part of “pair” is dark. Dragging the left arrow down to `0` makes the lower ports available again.",
       "kind": "def",
-      "statement": "(α β : Type) (x : α × β) : β × α",
-      "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match x with\n  | Prod.mk a b => _",
-      "solution": "match x with\n  | Prod.mk a b => Prod.mk b a",
+      "statement": "(s : Shape) (c : Color) : Color × Shape",
+      "layerIntro": "lower",
+      "allows": { "constants": ["Prod.mk", "Color", "Shape"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Prod.mk 0", "Prod.mk 1"],
+      "start": "Prod.mk (α := Color) (β := Shape) _ _",
+      "solution": "Prod.mk (α := Color) (β := Shape) c s",
+      "values": [{ "s": "Shape.arrow", "c": "Color.red" }, { "s": "Shape.square", "c": "Color.blue" }],
+      "outro": "`0–1` means both layers are active. The arrows change which ports you can use without moving any blocks."
+    },
+    {
+      "id": "switch",
+      "title": "Switch",
+      "intro": "Here `α` stands for the type of both `yes` and `no`. With Layers at `0–1` you can follow the pipes from `α` to both inputs and the output. Only the Bool decides which value gets through.",
+      "kind": "def",
+      "statement": "(α : Type) (b : Bool) (yes no : α) : α",
+      "showNames": ["yes", "no"],
+      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match b with\n  | Bool.false => _\n  | Bool.true => _",
+      "solution": "match b with\n  | Bool.false => no\n  | Bool.true => yes",
+      "outro": "Your “switch” works for any type because it never needs to look inside the two values. A function that works for different types like this is called polymorphic.",
+      "leanNote": "In Lean, `α : Type` says the function takes a type as an input. The two values and the result all have that type."
+    },
+    {
+      "id": "independent",
+      "title": "Two switches",
+      "intro": "The “switch” with `Color` on its upper step chooses between red and blue. The other switch needs a type to go with the arrow and the square.\n\nIf a block is on the wrong layer, Raise and Lower move the block itself.",
+      "kind": "def",
+      "statement": "(useRed useArrow : Bool) : Color × Shape",
+      "showNames": ["useRed", "useArrow"],
+      "allows": { "constants": ["switch", "Color", "Shape", "Shape.arrow", "Shape.square", "Color.red", "Color.blue", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["switch 0"],
+      "start": "Prod.mk (switch Color _ Color.red Color.blue) (switch _ _ Shape.arrow Shape.square)",
+      "solution": "Prod.mk (switch Color useRed Color.red Color.blue) (switch Shape useArrow Shape.arrow Shape.square)",
       "values": [
-        { "α": "Nat", "β": "Bool", "x": "Prod.mk 3 Bool.true" },
-        { "α": "Nat", "β": "Nat", "x": "Prod.mk 3 5" }
+        { "useRed": "Bool.false", "useArrow": "Bool.true" },
+        { "useRed": "Bool.true", "useArrow": "Bool.false" },
+        { "useRed": "Bool.true", "useArrow": "Bool.true" },
+        { "useRed": "Bool.false", "useArrow": "Bool.false" }
       ],
-      "outro": "Your board is now a block, “swap”, in the Blocks panel. It has two inputs on {canvasLevel:1}, one for each type, because it has to know what the pair holds."
+      "outro": "Two switches give the customer four designs. Even a blue arrow is possible: `useRed` can be false while `useArrow` is true."
     },
     {
-      "id": "swap_numbers",
-      "title": "Number and Bool",
-      "intro": "“swap” works on this pair when both of its types are piped in. A block placed from the Blocks panel while an empty input on {canvasLevel:1} is selected comes already piped to that input.",
+      "id": "whole_pair",
+      "title": "One switch",
+      "intro": "Now the customer can have the red arrow or the blue square, but not a blue arrow. The color and shape have to stay together. The `Prod` block puts two types together just as “pair” puts two values together.",
       "kind": "def",
-      "highlights": ["Bool"],
-      "statement": "(x : Nat × Bool) : Bool × Nat",
-      "allows": { "constants": ["swap", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["swap 0", "swap 1"],
-      "start": "swap Nat _ x",
-      "solution": "swap Nat Bool x",
-      "values": [{ "x": "Prod.mk 3 Bool.true" }],
-      "outro": "The type inputs of “swap” take the types in the order in which the pair holds its parts, so `Nat` and then `Bool` fit the `Nat × Bool` on the input."
+      "statement": "(first second : Color × Shape) (b : Bool) : Color × Shape",
+      "showNames": ["first", "second"],
+      "allows": { "constants": ["switch", "Prod", "Color", "Shape"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["switch"],
+      "noInfer": ["switch 0"],
+      "solution": "switch (Color × Shape) b first second",
+      "values": [
+        { "b": "Bool.true", "first": "Prod.mk Color.red Shape.arrow", "second": "Prod.mk Color.blue Shape.square" },
+        { "b": "Bool.false", "first": "Prod.mk Color.red Shape.arrow", "second": "Prod.mk Color.blue Shape.square" }
+      ],
+      "outro": "`Color × Shape` went into the same port that took `Color` on the last board. This time one switch passes a whole pair."
     },
     {
-      "id": "twice",
-      "title": "Twice",
-      "intro": "`f` takes a value of type `α` and sends out a value of type `α`, whatever `α` is. The output is the result of using it twice, starting with `x`.",
+      "id": "route",
+      "title": "In either order",
+      "intro": "Both parts of this pair have the same type. The type comes from the `α` input this time, and its pipe can branch just like a pipe carrying a shape.",
       "kind": "def",
-      "statement": "(α : Type) (f : α → α) (x : α) : α",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "values": [{ "α": "Nat", "f": "fun k => k + 1", "x": "3" }],
-      "outro": "Your board is now a block, “twice”, in the Blocks panel. Besides a function and a value, it takes a type on {canvasLevel:1}.",
-      "showNames": ["f", "x"],
-      "solution": "f (f x)"
+      "statement": "(α : Type) (b : Bool) (x y : α) : α × α",
+      "showNames": ["x", "y"],
+      "allows": { "constants": ["switch", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["switch 0"],
+      "solution": "Prod.mk (switch α b x y) (switch α b y x)",
+      "outro": "Both switches take the same Bool and the same type. Reversing the two values on one switch makes it pass the value the other one leaves out."
     },
     {
-      "id": "twice_both",
-      "title": "Twice, two types",
-      "intro": "The result pairs `f` used twice on `n` with `g` used twice on `b`. The type piped to a “twice” block on {canvasLevel:1} says what it works on, so one can work on numbers and another on Bools.",
+      "id": "batch",
+      "title": "A batch of shapes",
+      "intro": "The “copies” block takes a number and a shape. The number goes on layer 1 because it’s part of the output type, `Batch n`. The shape goes on layer 0 because the type says nothing about which shape it is.",
       "kind": "def",
-      "highlights": ["twice"],
-      "statement": "(f : Nat → Nat) (g : Bool → Bool) (n : Nat) (b : Bool) : Nat × Bool",
-      "allows": { "constants": ["twice", "Prod.mk", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["twice 0"],
-      "values": [{ "f": "fun k => k + 1", "g": "fun c => Bool.false", "n": "3", "b": "Bool.true" }],
-      "outro": "“twice” was built once, without knowing any type, and here it works on two.",
-      "showNames": ["f", "g", "n", "b"],
-      "solution": "Prod.mk (twice Nat f n) (twice Bool g b)"
+      "statement": "(n : Nat) (s : Shape) : Batch n",
+      "allows": { "constants": ["Batch.copies"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Batch.copies 0"],
+      "start": "Batch.copies _ s",
+      "solution": "Batch.copies n s",
+      "values": [{ "n": "3", "s": "Shape.arrow" }, { "n": "5", "s": "Shape.square" }],
+      "outro": "The number `n` does two things here. It tells “copies” how many shapes to make and tells the output how many to expect.",
+      "leanNote": "`Batch n` is a dependent type: which type it is depends on a value, here the number `n`."
     },
     {
-      "id": "compose",
-      "title": "Chain",
-      "intro": "`g` turns an `α` into a `β`, and `f` turns a `β` into a `γ`. The output wants a function that turns an `α` into a `γ`: the blueprint already ends in `f`, which needs a `β` at its input.",
+      "id": "batch_switch",
+      "title": "Two sizes",
+      "intro": "The switch on layer 0 chooses the shape. The switch on layer 1 chooses the number on the box. Each takes the type of its values one layer up, so one step is still faint.",
       "kind": "def",
-      "statement": "(α β γ : Type) (f : β → γ) (g : α → β) : α → γ",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "outro": "The types decide the order: only `g` takes an `α`, and only `f` makes a `γ`.",
-      "showNames": ["f", "g"],
-      "solution": "fun x => f (g x)",
-      "start": "fun x => f _"
-    },
-    {
-      "id": "flip",
-      "title": "Flipped inputs",
-      "intro": "The function on the input takes an `α` and then a `β`; the output is a function that takes them the other way round. A blueprint takes its inputs in the order its type lists them: here a `β` first, then an `α`.",
-      "kind": "def",
-      "statement": "(α β γ : Type) (f : α → β → γ) : β → α → γ",
-      "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun b a => f a b"
-    },
-    {
-      "id": "assoc",
-      "title": "Regroup",
-      "kind": "def",
-      "intro": "The result regroups the three alternatives, whatever their types. `α ⊕ β ⊕ γ` means `α ⊕ (β ⊕ γ)`, so the “right” case holds a sum of its own, and on {canvasLevel:1} a `Sum` block makes `⊕` from two types as `Prod` makes `×`.",
-      "statement": "(α β γ : Type) (x : α ⊕ (β ⊕ γ)) : (α ⊕ β) ⊕ γ",
-      "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Sum.inl a => Sum.inl (Sum.inl a)\n  | Sum.inr y => match y with\n    | Sum.inl b => Sum.inl (Sum.inr b)\n    | Sum.inr c => Sum.inr c"
-    },
-    {
-      "id": "spread",
-      "title": "Spread",
-      "kind": "def",
-      "intro": "`x` holds an `α` together with either a `β` or a `γ`. The output pairs the `α` with whichever of the two it is.",
-      "statement": "(α β γ : Type) (x : α × (β ⊕ γ)) : (α × β) ⊕ (α × γ)",
-      "showNames": ["x"],
-      "allows": { "constants": ["Prod.mk", "Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match x with\n  | Prod.mk a y => match y with\n    | Sum.inl b => Sum.inl (Prod.mk a b)\n    | Sum.inr c => Sum.inr (Prod.mk a c)",
-      "outro": "The one `α` value feeds both cases, because only one of them runs."
-    },
-    {
-      "id": "swap_twice",
-      "title": "Twice, swapped",
-      "kind": "def",
-      "intro": "The result is a swapped pair: its first part is `g` used twice on the second input value, and its second part is `f` used twice on the first. Your “twice” and “swap” blocks do both, once their types are piped.",
-      "statement": "(α β : Type) (f : α → α) (g : β → β) (x : α × β) : β × α",
-      "showNames": ["f", "g"],
-      "allows": { "constants": ["swap", "twice", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["swap 0", "swap 1", "twice 0"],
-      "solution": "match x with\n  | Prod.mk a b => swap α β (Prod.mk (twice α f a) (twice β g b))",
-      "outro": "Both blocks were built before these types arrived, and the pipes on {canvasLevel:1} fit them to this board."
+      "statement": "(b : Bool) : Box",
+      "layerIntro": "upper",
+      "allows": { "constants": ["Box.mk", "Batch.copies", "switch", "Nat", "Shape", "Shape.arrow", "Shape.square"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
+      "noInfer": ["switch 0", "Batch.copies 0", "Box.mk 0"],
+      "start": "let n := switch _ b 3 5; Box.mk n (Batch.copies n (switch _ b _ _))",
+      "solution": "let n := switch Nat b 3 5; Box.mk n (Batch.copies n (switch Shape b Shape.arrow Shape.square))",
+      "values": [{ "b": "Bool.true" }, { "b": "Bool.false" }],
+      "outro": "The lower switch takes shapes on layer 0 and `Shape` on layer 1. The higher switch takes numbers on layer 1 and `Nat` on layer 2. The same block works on both layers, and the same rule tells you where its type goes."
     }
   ],
   "scenes": [
     {
-      "id": "type_labels",
-      "before": "same",
+      "id": "layers",
+      "before": "pair_types",
       "card": true,
       "beats": [
         {
-          "id": "b1",
-          "text": "Every value so far has had a type, such as `Nat` or `Bool`, and each function you made worked on fixed types."
+          "id": "why",
+          "text": "How can the same “pair” block take a color and a shape on one board, but a number and a Bool on another?"
         },
         {
-          "id": "b5",
-          "text": "This board swaps a number and a Bool.",
-          "board": {
-            "statement": "(x : Nat × Bool) : Bool × Nat",
-            "term": "match x with\n  | Prod.mk a b => Prod.mk b a",
-            "play": "run",
-            "values": { "x": "Prod.mk 3 Bool.true" }
-          }
-        },
-        {
-          "id": "b6",
-          "text": "It cannot take two numbers. Two numbers would need another copy of the whole board, with the very same pipes.",
-          "board": {
-            "statement": "(x : Nat × Nat) : Nat × Nat",
-            "term": "match x with\n  | Prod.mk a b => Prod.mk b a",
-            "play": "run",
-            "values": { "x": "Prod.mk 3 5" }
-          }
-        },
-        {
-          "id": "b2",
-          "text": "Types are made on {canvasLevel:1}, above the values: here a `Nat` block gives the output its type, while the input has a fixed `Nat` label. A pink `Type` label marks a place where a type comes out or goes in.",
-          "board": { "upper": true, "statement": "(n : Nat) : Nat", "term": "Nat.succ n" }
-        },
-        {
-          "id": "b3",
-          "text": "A bigger type is made from smaller ones. The `Prod` block takes `Nat` and `Bool` and makes `Nat × Bool`, the type of the pair on the output.",
-          "board": { "upper": true, "statement": "(n : Nat) (b : Bool) : Nat × Bool", "term": "Prod.mk n b" }
-        },
-        {
-          "id": "b4",
-          "text": "A type can also come in on an input. Here `α` brings one on {canvasLevel:1}, so `x` holds whatever `α` names: a number one time, a Bool the next.",
+          "id": "below",
+          "text": "The pipes from the two inputs carry `3` and `true` to “pair”. So far you’ve worked on layer 0, the bottom layer.",
           "board": {
             "upper": true,
-            "statement": "(α : Type) (x : α) : α",
-            "term": { "detached": "_" },
-            "focus": ["α", "x", "output"]
+            "statement": "(n : Nat) (b : Bool) : Nat × Bool",
+            "term": "Prod.mk (α := Nat) n b",
+            "values": { "n": "3", "b": "Bool.true" },
+            "focus": ["n", "b"]
+          }
+        },
+        {
+          "id": "above",
+          "text": "The same block has two more inputs on the step at its upper left. A port takes a value on one layer and the type of that value on the next layer up.",
+          "board": {
+            "upper": true,
+            "statement": "(n : Nat) (b : Bool) : Nat × Bool",
+            "term": "Prod.mk (α := Nat) n b",
+            "values": { "n": "3", "b": "Bool.true" },
+            "focus": ["Prod.mk", "n", "b", "Nat"]
+          }
+        },
+        { "id": "labels", "text": "The two upper ports are labeled `Type`. The first takes `Nat`, the type of `3`." },
+        {
+          "id": "missing",
+          "text": "Usually the board can work out both types from the values. On the next board, `β` (beta) stands for the second type until you pipe it in."
+        }
+      ]
+    },
+    {
+      "id": "one_function",
+      "before": "switch",
+      "title": "Choosing a color or a shape",
+      "beats": [
+        {
+          "id": "colors",
+          "text": "A customer chooses between two colors. A Match on the Bool passes one color for `true` and the other for `false`.",
+          "board": {
+            "statement": "(b : Bool) (x y : Color) : Color",
+            "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
+            "play": "run",
+            "values": { "b": "Bool.true", "x": "Color.red", "y": "Color.blue" }
+          }
+        },
+        {
+          "id": "shapes",
+          "text": "For two shapes the pipes go in exactly the same places. Why make this board twice?",
+          "board": {
+            "statement": "(b : Bool) (x y : Shape) : Shape",
+            "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
+            "play": "run",
+            "values": { "b": "Bool.false", "x": "Shape.arrow", "y": "Shape.square" }
+          }
+        },
+        {
+          "id": "alpha",
+          "text": "Instead of fixing the type in advance, this board takes it on a new input, `α` (alpha). One use can supply `Color` and another can supply `Shape`.",
+          "board": {
+            "upper": true,
+            "statement": "(α : Type) (b : Bool) (yes no : α) : α",
+            "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
+            "focus": ["α", "yes", "no", "output"]
+          },
+          "bubble": { "text": "One type for both values and the result", "ports": ["α"] }
+        }
+      ]
+    },
+    {
+      "id": "a_number_above",
+      "before": "batch",
+      "title": "Where does 3 go?",
+      "beats": [
+        {
+          "id": "three",
+          "text": "Here the output is `3`. The number goes in on layer 0, and its type, `Nat`, goes in on layer 1.",
+          "board": { "upper": true, "statement": ": Nat", "term": "3", "values": {} }
+        },
+        {
+          "id": "three_shapes",
+          "text": "Now the output is a batch of three identical shapes. Its type is `Batch 3`, so a batch of five won’t fit.",
+          "board": {
+            "upper": true,
+            "statement": "(s : Shape) : Batch 3",
+            "term": "Batch.copies 3 s",
+            "values": { "s": "Shape.square" }
+          }
+        },
+        {
+          "id": "count",
+          "text": "Both `3` blocks are on layer 1. One gives the output its type, `Batch 3`, and the other tells “copies” how many shapes to make.",
+          "board": {
+            "upper": true,
+            "statement": "(s : Shape) : Batch 3",
+            "term": "Batch.copies 3 s",
+            "focus": ["3", "Batch.copies"],
+            "values": { "s": "Shape.square" }
           }
         }
       ]
     },
     {
-      "id": "type_inputs",
-      "before": "swap_numbers",
-      "title": "Inputs for types",
+      "id": "box_label",
+      "before": "batch_switch",
+      "title": "The number on the box",
       "beats": [
         {
-          "id": "b1",
-          "text": "Your “swap” block was made without knowing any type, so each use has to say what the pair holds. Here `Bool` and `Nat` on {canvasLevel:1} say it, in that order, so it hands back a `Nat × Bool`.",
-          "board": { "upper": true, "statement": "(x : Bool × Nat) : Nat × Bool", "term": "swap Bool Nat x" }
+          "id": "label",
+          "text": "A box has a number on its label and a batch of shapes inside. A box marked `3` needs a batch of type `Batch 3`.",
+          "board": {
+            "upper": true,
+            "statement": "(n : Nat) (s : Shape) : Box",
+            "term": "Box.mk n (Batch.copies n s)",
+            "values": { "n": "3", "s": "Shape.square" }
+          }
         },
         {
-          "id": "b2",
-          "text": "On the {canvasLevel:0}, the pair is swapped as before.",
+          "id": "branch",
+          "text": "The number’s pipe branches on layer 1. That way the label and the number of shapes always agree.",
           "board": {
-            "statement": "(x : Bool × Nat) : Nat × Bool",
-            "term": "swap Bool Nat x",
-            "play": "run",
-            "values": { "x": "Prod.mk Bool.true 3" }
+            "upper": true,
+            "statement": "(n : Nat) (s : Shape) : Box",
+            "term": "Box.mk n (Batch.copies n s)",
+            "focus": ["n"],
+            "values": { "n": "5", "s": "Shape.arrow" }
           }
         }
       ]
