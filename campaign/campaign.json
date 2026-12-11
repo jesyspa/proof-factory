@@ -83,24 +83,23 @@
         "Functions"
       ],
       "levels": [
-        { "id": "negate", "title": "Not" },
-        { "id": "both_true", "title": "Both true" },
-        { "id": "turn_if", "title": "A turn if true" },
-        { "id": "is_red", "title": "Red?" },
-        { "id": "swap_red_blue", "title": "Red and blue swapped" },
-        { "id": "wrap", "title": "Into a sum" },
-        { "id": "fill_part", "title": "Image from either" },
+        { "id": "wrap", "title": "Color request" },
+        { "id": "fill_part", "title": "Paint a request" },
         { "id": "mirror", "title": "Swapped sides" },
+        { "id": "turn_if", "title": "A turn if true" },
+        { "id": "both_true", "title": "Both true" },
+        { "id": "swap_red_blue", "title": "Ink swap" },
         { "id": "nothing", "title": "No shape" },
-        { "id": "regroup", "title": "Regroup" },
+        { "id": "regroup", "title": "Design or count" },
         { "id": "same_side", "title": "Same side?" }
       ],
       "scenes": [
-        { "id": "choices", "before": "negate", "title": "One thing or another" },
         { "id": "sums", "before": "wrap", "title": "A shape or a color" },
-        { "id": "unit", "before": "nothing", "title": "Saying there is nothing" }
+        { "id": "open_sum", "before": "fill_part", "title": "Opening a request" },
+        { "id": "choices", "before": "turn_if", "title": "A signal with two cases" },
+        { "id": "unit", "before": "nothing", "title": "A reply without a shape" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1 }
     },
     {
       "id": "InductiveTypes",
