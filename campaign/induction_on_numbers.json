@@ -1,7 +1,7 @@
 {
   "id": "InductionOnNumbers",
   "title": "Induction on numbers",
-  "intro": "The propositions in this topic are equations between numbers, to be proved for every number at once. Where running the blocks is not enough, a proof can use Self on a smaller number.",
+  "intro": "Adding zero parts to a tray leaves its count unchanged. Running `+` can check that for a particular count; to prove it without knowing the count, you’ll use Self to get a proof about a smaller number.",
   "needs": ["NaturalNumbersAndRecursion", "ComputationAndCases"],
   "track": "proofs",
   "library": [
@@ -18,17 +18,17 @@
     {
       "id": "add_succ",
       "title": "One more",
-      "intro": "`m + +1 n` adds `m` to the number after `n`. With a “+1” on its second number, `+` can run even while `m` and `n` are unknown.",
+      "intro": "`+1 n` means the number after `n`: `+1 2` is `3`. A “+1” on the second input of `+` lets the sum take a step even when the numbers inside it are unknown.",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + Nat.succ n = Nat.succ (m + n)",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Eq.refl _",
-      "outro": "Running `+` once turns the left side into the right side. That works whatever `m` and `n` are."
+      "outro": "Running `+` once turns the left side into the right side, so “refl” can prove the equality without knowing `m` or `n`."
     },
     {
       "id": "succ_congr",
       "title": "+1 both sides",
-      "intro": "“congrArg” needs a function here too. Selecting the “+1” block on {canvasLevel:1} brings up Make blueprint, which turns it into one.",
+      "intro": "The given proof is about two numbers; “congrArg” needs the whole “+1” function to prove their next numbers equal. That function is a value on {canvasLevel:1}, where the proof’s type is formed, and the function’s own type `Nat → Nat` is on {canvasLevel:2}. Make blueprint turns the selected “+1” block into that function.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -36,25 +36,25 @@
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Your board is now a block in the Blocks panel, “∀ a b, a = b → a + 1 = b + 1”. Given a proof that two numbers are equal, it proves that the numbers one higher are equal too."
+      "outro": "Your proof is now a block in the Blocks panel. It takes an equality and puts “+1” on both sides; you’ll need that step when `+` has counted down to a smaller sum."
     },
     {
       "id": "zero_add",
       "title": "Zero plus",
-      "intro": "Self works in proofs too. Fed `k` on {canvasLevel:1}, it hands you a proof of `0 + k = k`, the same proposition about the smaller number.",
+      "intro": "The “+1” case still needs an equality about the smaller sum. The port on Self takes a number on {canvasLevel:1}, with its type `Nat` one layer up; `k` makes Self return a proof of `0 + k = k`. The block below Self puts “+1” on both sides of that equality.",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add _)",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
-      "outro": "Self proves the proposition for `k`, and “∀ a b, a = b → a + 1 = b + 1” turns that into the proposition for the number after `k`. So it holds at 0, then at 1, and at every number after.",
-      "leanNote": "This is proof by induction. The proposition Self proves for the smaller number is called the induction hypothesis."
+      "outro": "“refl” settles the case at 0. The other case turns a proof at `k` into one at `+1 k`, so it works from 0 to 1, from 1 to 2, and all the way up.",
+      "leanNote": "This is proof by induction. The proposition Self proves for the smaller number is called the induction hypothesis. The P badge in the Match header shows the motive: the proposition as a function of the number being matched."
     },
     {
       "id": "succ_add",
       "title": "“+1” out",
-      "intro": "This time the “+1” is on the first number, where running `+` can’t move it.",
+      "intro": "Running `+` can move a “+1” off the second number, but not off the first. The Match counts down the second number again, so Self can prove the smaller equality while leaving the first number unchanged.",
       "kind": "theorem",
       "statement": "(m n : Nat) : Nat.succ m + n = Nat.succ (m + n)",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -66,18 +66,18 @@
     {
       "id": "add_assoc",
       "title": "Regroup",
-      "intro": "Neither side can run yet. `+` takes a step only once it sees how its second number was made.",
+      "intro": "The last number controls both sides: it’s the second input of the outer sum on the left and the inner sum on the right. Once a Match exposes its “+1”, running `+` can bring that “+1” outside both sums.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : (a + b) + c = a + (b + c)",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 2"],
       "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (add_assoc a b k)",
-      "outro": "It makes no difference which of the two additions is done first."
+      "outro": "The proof changes which pair is added first, without changing the order of the three numbers."
     },
     {
       "id": "mul_one",
       "title": "Times one",
-      "intro": "`*` multiplies, as in “Multiplication”. `n * 0` is 0, and each “+1” on the second number adds one more `n`.",
+      "intro": "Multiplication counts down its second number: `n * 0` is 0, and each “+1” adds one more `n`. The second number is already known here, so running `*` takes you as far as the sum from “Zero plus”.",
       "kind": "theorem",
       "statement": "(n : Nat) : n * 1 = n",
       "allows": { "constants": ["Eq.refl", "zero_add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -88,7 +88,7 @@
     {
       "id": "add_comm",
       "title": "Swapped sum",
-      "intro": "The “+1” case has the first of two steps for “trans”. The second can come from “∀ m n, m + 1 + n = m + n + 1”, your proof about a “+1” on the first number.",
+      "intro": "The first proof in the “+1” case has already swapped the smaller sum. It ends with a “+1” outside that sum, but the case needs the “+1” on its first input. Your earlier proof about “+1” on the first input goes in the other direction, so the two equalities won’t meet until that step is turned around.",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + n = n + m",
       "allows": { "constants": ["Eq.refl", "succ_congr", "zero_add", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -99,7 +99,7 @@
     {
       "id": "add_right_comm",
       "title": "Later numbers swapped",
-      "intro": "`b` and `c` have to change places, but the left side adds `b` to `a` first. The given step regroups the sum so that `b + c` is on its own.",
+      "intro": "The given step groups `b` and `c` together, so “Swapped sum” can exchange them. The equality that comes back is just about that pair. The whole sum still has `a` in front, which suggests a function that adds the same `a` to either side.",
       "kind": "theorem",
       "statement": "(a b c : Nat) : a + b + c = a + c + b",
       "allows": { "constants": ["Nat.add", "add_assoc", "add_comm", "Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -111,13 +111,13 @@
     {
       "id": "double_is_sum",
       "title": "Double is sum",
-      "intro": "“double” is your level “Double”, ready to use. In the “+1” case, what Self proves needs more work before it fits the output.",
+      "intro": "“double” from “Double” adds two “+1”s to its result in each step. The sum instead gets a “+1” on each input. Self relates the smaller results, but the “+1”s must line up before that equality can help.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = n + n",
       "allows": { "constants": ["double", "Eq.refl", "succ_congr", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (Eq.trans (succ_congr _ _ (double_is_sum k)) (Eq.symm (succ_add k k)))",
-      "outro": "“double” puts two “+1”s on for each step down, and `n + n` has one on each of its numbers. “∀ m n, m + 1 + n = m + n + 1” moved the second one out to match."
+      "outro": "At 3, “double” adds two to the result for 2, while the sum adds one to each of the two 2s. Your proof about “+1” on the first input makes those two ways of adding two agree at every step."
     }
   ],
   "scenes": [
@@ -127,11 +127,27 @@
       "title": "One case for each kind of number",
       "beats": [
         {
+          "id": "stalled",
+          "text": "In “One more”, `+` could see a “+1” on its second number and take a step. Here it can’t see whether `n` is 0 or has a “+1”, so `0 + n` is stuck.",
+          "board": { "statement": "(n : Nat) : 0 + n = n", "term": "_", "upper": true },
+          "bubble": { "text": "The equality to prove", "ports": ["output"] }
+        },
+        {
           "id": "b1",
-          "text": "`+` counts down its second number, so `0 + n` cannot run while `n` is unknown. Each case of a Match on `n` knows how `n` was made: it is 0, or the number after `k`.",
+          "text": "The `P` badge shows what the Match has to prove about `n`. Each case gets that proposition about its own number: `0 + 0 = 0` on the left and `0 + +1 k = +1 k` on the right.",
           "board": {
             "statement": "(n : Nat) : 0 + n = n",
             "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+            "upper": true
+          }
+        },
+        {
+          "id": "smaller",
+          "text": "The right case can run `+` once, but that still leaves `0 + k` under a “+1”. In a number function Self returns a result for the smaller number; here the result is a proof, so Self can settle `0 + k = k`.",
+          "board": {
+            "statement": "(n : Nat) : 0 + n = n",
+            "term": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (Self _)",
+            "focus": ["k", "succ_congr"],
             "upper": true
           }
         }
@@ -144,7 +160,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“∀ m n, m + n = n + m” is a proof for any two numbers, because Self carries it from each number to the next.",
+          "text": "There’s no Match on this board: the block from “Swapped sum” already contains the proof for every pair of numbers. The next level can use that block to swap two numbers inside a larger sum.",
           "board": {
             "statement": "(m n : Nat) : m + n = n + m",
             "term": "add_comm m n",
