@@ -47,12 +47,14 @@ Put a reverse proxy in front that allows request bodies up to 4 MiB. The systemd
 
 ## Tests
 
-The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan; `./worktree-setup.sh` installs the editor's dependencies.
+The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan. Run `./worktree-setup.sh` to install the editor's dependencies.
 
-- `./test.sh` type-checks the editor and runs the fast suite, failing a hung run within 20 s; `./test.sh editor/level.cases.ts` reruns one file.
-- `BOTS_RUN_SLOW=1 ./test.sh` adds the campaign sweeps, fuzzing and the browser smoke test.
-- `./test.sh --browser` builds the browser modules and runs only the smoke test. It needs Playwright and system Chromium, or `CHROMIUM` set to a browser binary.
+- `./test.sh` type-checks the project and runs the fast suite, including server, gameplay and Lean checks. Budget: 5 seconds.
+- `BOTS_RUN_SLOW=1 ./test.sh` also checks the campaign and board exports, runs a short fuzz check against Lean, and builds and runs the browser smoke test. Budget: 15 seconds, including the browser build and smoke. Promotion runs this command once.
+- For a campaign edit, run `BOTS_RUN_SLOW=1 ./test.sh campaign/campaign.cases.mjs editor/campaign.cases.ts editor/level.cases.ts`. This checks all chapters, including chapters that depend on the ones you edited, without building or launching the browser.
+- For a targeted rerun, use `./test.sh editor/gameplay.cases.ts` or `BOTS_RUN_SLOW=1 ./test.sh editor/level.cases.ts`. With paths or Node test flags, the script runs only the requested tests without type-checking or browser smoke. Set `BOTS_RUN_SLOW=1` if the tests are nightly.
+- `./test.sh --browser` builds the browser modules and runs only the smoke test. Both browser commands need Playwright and system Chromium, or `CHROMIUM` set to a Chromium binary.
 
-The pre-push hook runs the fast suite. Scope and timing rules for tests are in [AGENTS.md](AGENTS.md).
+The budgets cover both elapsed time and total CPU time (user plus system across child processes). Measure complete runs with `time ./test.sh` and `time BOTS_RUN_SLOW=1 ./test.sh` in Bash. See [AGENTS.md](AGENTS.md) for what belongs in each suite.
 
 See [LICENSE](LICENSE) for licensing.

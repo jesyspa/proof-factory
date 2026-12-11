@@ -23,7 +23,9 @@ const source = new URL('campaign/', import.meta.url);
 
 async function copyCampaign(root) {
   await cp(source, join(root, 'campaign'), { recursive: true, filter: (path) => !path.endsWith('.mjs') });
-  await cp(new URL('editor/app/author/', import.meta.url), join(root, 'editor/app/author'), { recursive: true });
+  const shell = join(root, 'editor/app/author');
+  await mkdir(shell, { recursive: true });
+  await cp(new URL('editor/app/author/index.html', import.meta.url), join(shell, 'index.html'));
 }
 
 // An author server with its own files and comments.
@@ -65,7 +67,7 @@ test('author saves only openable, unsolved wired starts', async (t) => {
     id: 'apply', title: 'Apply', intro: 'A function takes an input.',
     levels: [{
       id: 'use', title: 'Use an input', intro: 'A function takes an input.', kind: 'theorem',
-      statement: '(P : Prop) (h : P → P) (p : P) : P', solution: 'h p',
+      statement: '(P : Prop) (h : P → P) (p : P) (n : Nat) : P', solution: 'h p',
       allows: { constants: [], match: false, self: false, blueprint: false, build: true, lambda: false },
     }],
   };
@@ -92,6 +94,7 @@ test('author saves only openable, unsolved wired starts', async (t) => {
 
   for (const [inputs, code] of [
     [{ fn: 'missing' }, 'unopenable-start'],
+    [{ fn: '@h', 'arg:0': '@n' }, 'unopenable-start'],
     [{ fn: '@h', 'arg:0': '@p' }, 'solved-start'],
   ]) {
     const refused = await put('apply.json', withStart({ ...partial, inputs }));

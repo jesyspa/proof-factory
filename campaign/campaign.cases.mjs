@@ -42,6 +42,10 @@ test('shift ids are unique within each campaign', () => {
   }
 });
 
+test('campaign shifts have at most 26 levels', () => {
+  for (const { id, levels } of chapters) assert.ok(levels.length <= 26, `${id}: ${levels.length} levels`);
+});
+
 // Every level has an intro so the copy beside the board can connect it to the goal.
 test('every campaign level has an intro', () => {
   for (const chapter of chapters) for (const level of chapter.levels) {

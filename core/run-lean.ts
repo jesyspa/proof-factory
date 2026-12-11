@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 export const LEAN_TOOLCHAIN = 'leanprover/lean4:v4.33.0';
 
 export const runLean = (source: string) =>
-  spawnSync('lean', [`+${LEAN_TOOLCHAIN}`, '--stdin'], { input: source, encoding: 'utf8', maxBuffer: 1 << 26 });
+  spawnSync('lean', [`+${LEAN_TOOLCHAIN}`, '-j1', '--stdin'], { input: source, encoding: 'utf8', maxBuffer: 1 << 26 });
 
 // Asserts that Lean accepts the source; unless `warnings` is set, also that
 // it prints nothing.

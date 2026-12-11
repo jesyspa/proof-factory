@@ -13,9 +13,8 @@ async function playwright() {
   }
 }
 
-// AGENTS.md states the budget, for an idle host. A busy one charges the same work
-// up to 1.4 times the CPU time (shared cores, lower clocks), so the run fails
-// only above this.
+// Allow clock and host-load variance when checking for browser regressions.
+// This ceiling is separate from the end-to-end budget in README.md.
 const LIMIT_SECONDS = 6.5;
 
 // CPU seconds used so far by the Chromium that this process launched: its

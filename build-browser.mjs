@@ -6,6 +6,14 @@ import { dirname, relative, resolve, sep } from 'node:path';
 const root = import.meta.dirname;
 const IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.[^'"]+)\2/g;
 const ASSET = /(\bnew URL\(\s*)(['"])(\.[^'"]+)\2(?=\s*,\s*import\.meta\.url)/g;
+const sources = new Map();
+function moduleSource(file) {
+  if (!sources.has(file)) {
+    const text = readFileSync(file, 'utf8');
+    sources.set(file, file.endsWith('.ts') ? stripTypeScriptTypes(text, { mode: 'strip' }) : text);
+  }
+  return sources.get(file);
+}
 
 function relativeURL(from, to) {
   const path = relative(dirname(from), to).split(sep).join('/');
@@ -23,9 +31,7 @@ function build(distPath, entries, base = root) {
     const target = output(file).replace(/\.(mjs|ts)$/, '.js');
     if (seen.has(file)) return target;
     seen.add(file);
-    const text = readFileSync(file, 'utf8');
-    const source = file.endsWith('.ts') ? stripTypeScriptTypes(text, { mode: 'strip' }) : text;
-    const code = source.replace(IMPORT, (_whole, lead, quote, spec) => {
+    const code = moduleSource(file).replace(IMPORT, (_whole, lead, quote, spec) => {
       const dep = emit(resolve(dirname(file), spec));
       return `${lead}${quote}${relativeURL(target, dep)}${quote}`;
     }).replace(ASSET, (_whole, lead, quote, spec) => {

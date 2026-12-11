@@ -1,27 +1,35 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Core } from '../core/checker.ts';
+import { proofReading } from '../campaign/behavior-goals.mjs';
+import { zoneLabels } from '../campaign/container-implementations.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { parseManifest } from '../campaign/schema.mjs';
-import { readChapter } from '../campaign/read.mjs';
-import { runSlow } from '../test-support/nightly.ts';
-import { campaignWorkspaces } from './campaign.ts';
+import { readChapter, readChapters, readManifest } from '../campaign/read.mjs';
+import { nightlyTest, runSlow } from '../test-support/nightly.ts';
+import { campaignWorkspace } from './campaign.ts';
+import { blankPresentation } from './app/board.ts';
 import { MAX_SCALE } from './app/camera.ts';
+import { arrange, context, findSpot, GRID, hasRoom, layerOfPart, layerRect } from './app/canvas/geometry.ts';
+import { readParts } from './app/canvas/parts.ts';
 import { renderScene } from './app/canvas/render.ts';
 import type { Part, Scene } from './app/canvas/scene.ts';
 import { PALETTES } from './app/canvas/theme.ts';
-import { deferredGame } from './app/game-fixture.ts';
+import { deferredGame, shiftFixtures } from './app/game-fixture.ts';
+import { assignLayers, layerOf } from './app/layers.ts';
+import { rootOf } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift } from './level.ts';
+import { starterParts } from './job-hint.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
 test('manifest validation identifies the bad entry before fetching chapters', () => {
   assert.throws(() => parseManifest({ title: 'Shifts', intro: 'Start here', chapters: ['../other.json'] }), /campaign\.json\.chapters\[0\].*relative/);
 });
 
-for (const { chapter, workspace } of runSlow ? campaignWorkspaces() : []) {
-  test(`${chapter.id}: every reference solution elaborates and Lean accepts it`, () => {
-    const result = elaborateWorkspace(workspace);
+for (const chapter of runSlow ? [...readChapters(), ...readChapters('sandbox/')] : []) {
+  nightlyTest(`${chapter.id}: every reference solution elaborates and Lean accepts it`, () => {
+    const result = elaborateWorkspace(campaignWorkspace(chapter).workspace);
     for (const { analysis, verdict } of result.machines) {
       assert.deepEqual(verdict.errors, [], analysis.name);
       assert.ok(verdict.definition && verdict.lean, analysis.name);
@@ -152,16 +160,42 @@ test('an empty blueprint has room to work and feeds a Build from the left', () =
   const { refusal, grown } = game.placementCheck({ kind: 'lambda', blueprint: true }, zone.id, { x: x + w / 2, y: y + h / 2 }, { centerd: true });
   assert.deepEqual([refusal, grown], [undefined, []]);
 });
+
 // All the missing parts must fit together, with room to drop each a grid
 // step off center. Keep the actual opening's walls, dividers and blocks in
 // place; use the solution for the size of each missing part, contents included.
-function checkSolutionRoom(game: ReturnType<typeof deferredGame>) {
-  const name = `${game.shift.chapter.id}/${game.job.id}`, start = game.presentation;
+function checkOpeningAndSolution(game: ReturnType<typeof deferredGame>) {
+  const { shift, i, job, presentation: start } = game;
+  const name = `${shift.chapter.id}/${job.id}`;
+  assert.deepEqual(game.result.machines.at(-1)!.verdict.errors.filter(e => !e.gap), [], `${name}: fresh start has a type error`);
+  assert.ok(!game.solved, `${name}: fresh start wins`);
+
   const ref = game.referenceBoard(game.machine, true), supplied = starterParts(game.machine, ref);
   assert.ok(supplied, `${name}: start does not match the solution`);
-  game.load(ref);
-  const { parts, p: solved } = game.scene.ctx;
-  const p = blankPresentation(), ctx = { ...game.scene.ctx, p };
+  const result = shift.check(i, ref);
+  assert.ok(shift.solved(i, result), `${name}: the reference board shown to the player does not win`);
+  const { core, machines } = result;
+  const { analysis } = machines.at(-1)!;
+  const layers = assignLayers(ref, analysis);
+  if (job.kind === 'theorem') {
+    const claim = analysis.sockets.get(rootOf(ref)!.id)?.find(s => s.socket.kind === 'result')?.expected;
+    assert.ok(claim, `${name}: missing proof goal formula`);
+    const formula = analysis.metas.show(claim);
+    if (/[∧∨→¬∀∃↔]/u.test(formula)) assert.ok(proofReading(shift.chapter.id, job.id)?.trim(), `${name}: missing reading for ${formula}`);
+  }
+  for (const block of job.startingBlocks ?? []) {
+    const kind = block.kind === 'built' ? 'build' : block.kind;
+    const used = ref.nodes.filter(n => !n.locked && n.kind === kind && (block.name === undefined || ('name' in n && n.name === block.name)))
+      .map(n => layerOf(layers, n.id));
+    const layer = block.level ?? 0;
+    if (used.length) assert.ok(used.includes(layer), `${name}: ${block.name ?? block.kind} starts on layer ${layer}, reference uses ${[...new Set(used)]}`);
+  }
+
+  const parts = readParts(ref, analysis, core, [], layers, game.flat, zoneLabels(shift.zones[i]), shift.declaredNames(i));
+  const solved = blankPresentation();
+  const layout = context(parts, solved, ref.wires);
+  arrange(layout, rootOf(ref)!.id, true);
+  const p = blankPresentation(), ctx = { ...layout, p };
   for (const [k, n] of supplied) {
     if (!parts.byId.has(k)) continue;
     p.boxes[k] = start.boxes[n.id];
@@ -185,11 +219,11 @@ function checkSolutionRoom(game: ReturnType<typeof deferredGame>) {
   }
 }
 
-nightlyTest('every fresh level has room for its reference solution on each layer', () => {
-  const game = deferredGame(campaignShifts());
+nightlyTest('every campaign job starts unsolved and has room for a winning reference board', () => {
+  const game = deferredGame(shiftFixtures(...readManifest().chapters, ...readManifest('sandbox/').chapters.map(file => `sandbox/${file}`)));
   for (const [c, shift] of game.outline.entries()) for (const i of shift.levels.keys()) {
     game.open(c, i, true);
-    checkSolutionRoom(game);
+    checkOpeningAndSolution(game);
   }
 });
 

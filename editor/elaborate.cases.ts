@@ -9,7 +9,8 @@ import { endKey, portKey } from './graph.ts';
 import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
 import { show } from '../core/show.ts';
-import { campaignWorkspaces } from './campaign.ts';
+import { campaignWorkspace } from './campaign.ts';
+import { readChapter } from '../campaign/read.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { Shift } from './level.ts';
@@ -121,9 +122,8 @@ test('a Match on a value that is not of an inductive type blames the scrutinee w
 });
 
 // A campaign board after edits, elaborated after the boards before it.
-function campaignMachine(name: string, change: (m: Machine) => void) {
-  const { workspace } = campaignWorkspaces()
-    .find(({ workspace }) => workspace.machines.some((m) => m.name === name))!;
+function campaignMachine(file: string, name: string, change: (m: Machine) => void) {
+  const { workspace } = campaignWorkspace(readChapter(file));
   const i = workspace.machines.findIndex((m) => m.name === name);
   const machine = structuredClone(workspace.machines[i]);
   change(machine);
@@ -135,7 +135,7 @@ const rewire = (m: Machine, wire: string, from: { node: string; port: { kind: 'o
 test('a block the definition does not use takes the blame for a conflict with one it uses', () => {
   // single := Tree.leaf α, with the same Tree.leaf also wired into an unused
   // Tree.node that wants a Tree Type.
-  const { analysis } = campaignMachine('single', (m) => {
+  const { analysis } = campaignMachine('lists_and_trees.json', 'single', (m) => {
     rewire(m, 'w16', { node: 'n11', port: { kind: 'out' } });
     rewire(m, 'w13', { node: 'n7', port: { kind: 'out' } });
     rewire(m, 'w15', { node: 'n11', port: { kind: 'out' } });
@@ -149,8 +149,8 @@ test('a chain of blocks that doubles its value stops with an error before it gro
   for (const [name, args, first] of [['And', [0, 1], { kind: 'sort', level: 0 }], ['And.intro', [2, 3], { kind: 'const', name: 'True.intro' }]] as const) {
     const nodes: Node[] = [{ kind: 'machine', id: 'm', ports: [] }, { ...first, id: 'a0', zone: 'm' }];
     const wires: Machine['wires'] = [];
-    // Large enough that walking the last value would not finish.
-    for (let i = 1; i <= 60; i++) {
+    // An unshared traversal would visit more than a billion nodes.
+    for (let i = 1; i <= 30; i++) {
       nodes.push({ kind: 'const', name, id: `a${i}`, zone: 'm' });
       for (const index of args) wires.push({ id: `w${i}-${index}`, from: { node: `a${i - 1}`, port: { kind: 'out' } }, to: { node: `a${i}`, port: { kind: 'arg', index } } });
     }

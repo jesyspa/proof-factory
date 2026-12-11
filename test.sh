@@ -11,7 +11,6 @@ unset _scratch_lib
 cd "$SCRIPT_DIR"
 
 # The timeouts only stop hung runs; the time budget is in AGENTS.md.
-# A hung fast run must fail within 20 s; the slow sweeps need longer.
 limit=18s
 [[ ${BOTS_RUN_SLOW:-} != 1 ]] || limit=120s
 # --browser runs only the browser smoke, on a fresh build.
@@ -25,20 +24,21 @@ if [[ ${1:-} == --browser ]]; then
     exec "${browser[@]}"
 fi
 
-unit=(timeout --verbose --kill-after=1s "$limit" node --no-opt --test --test-concurrency=8)
+unit=(timeout --verbose --kill-after=1s "$limit" node --no-opt --test)
 if (( $# )); then
     exec "${unit[@]}" "$@"
 fi
 
-# The tests strip types without checking them.
-timeout --verbose --kill-after=1s "$limit" npm --prefix editor run typecheck
-
 selection=$(python3 -m substrate.test_scope select --match '*.mjs' --match '*.ts')
 case "$selection" in
     '') exit 0 ;;
-    all) tests=() ;;
+    all) tests=(proving-with-pipes.test.mjs) ;;
     *) mapfile -t tests <<< "$selection" ;;
 esac
+
+# The tests strip types without checking them. Check our sources, not the
+# installed declaration files, which the compiler still uses to type our code.
+timeout --verbose --kill-after=1s "$limit" editor/node_modules/.bin/tsc -p editor --skipLibCheck --singleThreaded
 
 junit=$(mktemp "${TMPDIR:-/tmp}/proving-with-pipes-junit.XXXXXX")
 trap 'rm -f -- "$junit"' EXIT
@@ -48,11 +48,8 @@ rc=0
     --test-reporter=junit --test-reporter-destination="$junit" "${tests[@]}" || rc=$?
 test-stats record --start "$start" --rc "$rc" --junit "$junit" || true
 
-if [[ ${BOTS_RUN_SLOW:-} == 1 ]]; then
-    if node build-browser.mjs; then
-        "${browser[@]}" || rc=$?
-    else
-        rc=1
-    fi
+if [[ $rc == 0 && ${BOTS_RUN_SLOW:-} == 1 ]]; then
+    node build-browser.mjs
+    "${browser[@]}"
 fi
 exit "$rc"

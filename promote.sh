@@ -53,7 +53,7 @@ cleanup() {
 trap cleanup EXIT
 git worktree add --quiet --detach "$tree" "$sha"
 # Chained, because set -e is off inside a subshell followed by ||.
-(cd "$tree" && ./worktree-setup.sh && ./test.sh && ./test.sh --browser) ||
+(cd "$tree" && ./worktree-setup.sh && BOTS_RUN_SLOW=1 ./test.sh) ||
     refuse "tests failed on $sha"
 echo "tests passed on $sha"
 

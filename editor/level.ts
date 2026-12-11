@@ -38,8 +38,11 @@ export class Shift extends ChapterJobs {
       const at = `${this.chapter.id}/${id}`;
       const field = startingBlocks?.length ? 'startingBlocks' : 'start';
       let result: WorkspaceResult;
-      try { result = this.check(i, startMachine(this, i)); }
-      catch (cause) {
+      try {
+        result = this.check(i, startMachine(this, i));
+        const error = result.machines.at(-1)!.analysis.errors.find(e => !e.gap);
+        if (error) throw new Error(error.message);
+      } catch (cause) {
         throw Object.assign(new Error(`${at}: ${cause instanceof Error ? cause.message : cause}`, { cause }),
           { at: { code: 'unopenable-start', job: id, field } });
       }
