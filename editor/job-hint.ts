@@ -1,7 +1,7 @@
 // Find a step along the reference proof without replacing the player's work.
-import { blockLabel } from '../core/notation.ts';
+import { blockLabel, numeral } from '../core/notation.ts';
 import type { Implementation } from '../campaign/container-implementations.mjs';
-import { addBlock, addPort, addWire, fresh, freshName, moveNode, renamePort, toggleCap } from './edit.ts';
+import { addBlock, addPort, addWire, fresh, freshName, moveNode, renamePort, stepNumber, toggleCap } from './edit.ts';
 import type { Template } from './edit.ts';
 import type { BoardAnalysis } from './elaborate.ts';
 import { endKey, isAbstracted, isZone, lambdaTitle, portKey, rootOf, samePort } from './graph.ts';
@@ -13,6 +13,7 @@ export type HintStep =
   | { kind: 'socket'; to: End<Socket>; stray?: Stray }
   | { kind: 'wire'; from: End<Outlet>; to: End<Socket> }
   | { kind: 'block'; ref: Block; zone: NodeId; reuse?: NodeId; container?: Container; feeds?: End<Socket> }
+  | { kind: 'number'; node: NodeId; delta: -1 | 1 }
   | { kind: 'dock'; node: NodeId; name: string; abstracted: boolean }
   | { kind: 'blueprint'; node: NodeId; ref: Node; sockets: Socket[] };
 
@@ -28,9 +29,10 @@ function translate<P extends Port>(p: P, from: Node, to: Node): P | undefined {
   return port && { ...p, port: port.id };
 }
 
-function samePart(n: Node, r: Node) {
+function samePart(n: Node, r: Node, tuneNumber = false) {
   if (n.kind !== r.kind) return false;
-  if (n.kind === 'const' && r.kind === 'const' && n.name !== r.name) return false;
+  if (n.kind === 'const' && r.kind === 'const' && n.name !== r.name &&
+      !(tuneNumber && numeral(n.name) && numeral(r.name))) return false;
   if (n.kind === 'sort' && r.kind === 'sort' && n.level !== r.level) return false;
   if (n.kind === 'arm' && r.kind === 'arm' && n.ctor !== r.ctor) return false;
   if (n.kind === 'build' && r.kind === 'build' && n.applyCount != null && n.applyCount !== r.applyCount) return false;
@@ -41,13 +43,13 @@ function samePart(n: Node, r: Node) {
   });
 }
 
-function correspondence(board: Machine, ref: Machine, loose: ReadonlySet<NodeId>) {
+function correspondence(board: Machine, ref: Machine, loose: ReadonlySet<NodeId>, tunable?: ReadonlySet<NodeId>) {
   const live = nodesOf(board), target = nodesOf(ref);
   const parts = board.nodes.filter(n => !n.locked && n.kind !== 'machine');
   const mapping = new Map(board.nodes.filter(n => n.locked || n.kind === 'machine').map(n => [n.id, n.id]));
   const used = new Set(mapping.values());
   const into = new Map(ref.wires.map(w => [endKey(w.to), w.from]));
-  const candidates = new Map(parts.map(n => [n.id, ref.nodes.filter(r => !r.locked && samePart(n, r))]));
+  const candidates = new Map(parts.map(n => [n.id, ref.nodes.filter(r => !r.locked && samePart(n, r, tunable?.has(n.id)))]));
   function mapEnd<P extends Port>({ node, port }: End<P>): End<P> | undefined {
     const r = target.get(mapping.get(node)!);
     const p = r && translate(port, live.get(node)!, r);
@@ -109,13 +111,14 @@ function strayPart(board: Machine, ref: Machine, loose: ReadonlySet<NodeId>): St
 type Container = Extract<Template, { kind: 'map' | 'bind' }>;
 export interface HintOptions {
   starter?: Machine;
+  numerals?: boolean;
   moved?: ReadonlySet<NodeId>;
   unseen?: ReadonlySet<string>; // reference wires the board does not show
   zones?: Partial<Record<'map' | 'bind', Implementation[]>>;
 }
 
 export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAnalysis, 'sockets'>,
-  { starter, moved, zones, unseen }: HintOptions = {}): HintStep {
+  { starter, numerals, moved, zones, unseen }: HintOptions = {}): HintStep {
   const output = { kind: 'output', to: { node: rootOf(board)!.id, port: { kind: 'result' } } } as const;
   const into = new Set(board.wires.map(w => endKey(w.to)));
   const start = starter && nodesOf(starter);
@@ -124,7 +127,16 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
     return s && !moved?.has(n.id) && samePart(n, s) && samePart(s, n) && parent(s) === parent(n) &&
       !board.wires.some(w => w.from.node === n.id || w.to.node === n.id) && !board.nodes.some(p => parent(p) === n.id);
   }).map(n => n.id));
-  const match = correspondence(board, ref, loose);
+  let match = correspondence(board, ref, loose);
+  if (!match && numerals && starter) {
+    // A wired starter Number can be adjusted in place, but only when its pipes
+    // agree with the reference. Don't retune Numbers the player placed.
+    const sources = (m: Machine) => new Set(m.wires.map(w => w.from.node));
+    const before = sources(starter), now = sources(board);
+    const tunable = new Set(starter.nodes.filter(n => n.kind === 'const' && numeral(n.name) &&
+      before.has(n.id) && now.has(n.id)).map(n => n.id));
+    if (tunable.size) match = correspondence(board, ref, loose, tunable);
+  }
   if (!match) {
     // Off the reference path, use the checker to point out an opening but don't edit anything.
     const stray = strayPart(board, ref, loose);
@@ -167,6 +179,9 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
       if (r.kind === 'arm' || r.kind === 'machine' || !mapped.has(r.zone)) return output;
       const reuse = spare.find(p => samePart(p, r))?.id;
       return { kind: 'block', ref: r, zone: mapped.get(r.zone)!.id, reuse, container: reuse ? undefined : container(r) };
+    }
+    if (r.kind === 'const' && n.kind === 'const' && n.name !== r.name && numeral(n.name) && numeral(r.name)) {
+      return { kind: 'number', node: n.id, delta: BigInt(n.name) < BigInt(r.name) ? 1 : -1 };
     }
     if ((r.kind === 'lambda' || r.kind === 'pi') && isZone(n) && n.ports.length < r.ports.length) {
       const { id: port, name } = r.ports[n.ports.length];
@@ -272,6 +287,7 @@ export type HintEdit = Exclude<HintStep, { kind: 'output' | 'socket' }>;
 
 // Apply one step to the caller's edit copy, returning a refusal or the placed block.
 export function applyJobHint(m: Machine, step: HintEdit): { error?: string; placed?: NodeId } {
+  if (step.kind === 'number') return { error: stepNumber(m, step.node, step.delta) };
   if (step.kind === 'wire') {
     if (hasWireInto(m, step.to)) return { error: 'This input is already piped' };
     const wire = addWire(m, step.from, step.to);

@@ -8,7 +8,7 @@ import type { Chapter, ChapterOutline, Starter } from '../../campaign/schema.mjs
 import { numeral } from '../../core/notation.ts';
 import { spine } from '../../core/terms.ts';
 import type { Term } from '../../core/terms.ts';
-import { addBlock, addPort, addWire, canBlueprint, canCap, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, syncArms, toggleBlueprint, toggleCap, uncapped } from '../edit.ts';
+import { addBlock, addPort, addWire, canBlueprint, canCap, connectionFault, isLocked, moveNode, removeNode, removePort, removeWire, renamePort, stepNumber, syncArms, toggleBlueprint, toggleCap, uncapped } from '../edit.ts';
 import type { Template } from '../edit.ts';
 import { isGapError } from '../elaborate.ts';
 import type { ElabError, SocketInfo } from '../elaborate.ts';
@@ -865,11 +865,8 @@ export class Game {
     if (!this.job.allows.numerals || n?.kind !== 'const' || isLocked(n) || !numeral(n.name)) return;
     return { less: n.name !== '0', more: true };
   }
-  stepNumber = (id: NodeId, delta: -1 | 1) => this.edit((m) => {
-    const n = m.nodes.find((x) => x.id === id);
-    if (!this.job.allows.numerals || n?.kind !== 'const' || isLocked(n) || !numeral(n.name) || (delta < 0 && n.name === '0')) return 'This number cannot change';
-    n.name = String(BigInt(n.name) + BigInt(delta));
-  });
+  stepNumber = (id: NodeId, delta: -1 | 1) => this.edit(m => this.job.allows.numerals
+    ? stepNumber(m, id, delta) : 'This number cannot change');
   removePort = (zone: NodeId, port: PortId) => this.edit((m) => removePort(m, zone, port));
   editParameter = (zone: NodeId, port: PortId, name: string, bound?: boolean) => this.edit(m => {
     const refused = renamePort(m, zone, port, name);
@@ -913,6 +910,7 @@ export class Game {
   private hintEdit(step: HintEdit, made: (id: NodeId) => void): Edit {
     return (m, p) => {
       const { layers } = this;
+      if (step.kind === 'number' && !this.job.allows.numerals) return 'This number cannot change';
       if (step.kind === 'wire' && step.from.port.kind === 'out') {
         const delta = portLayer(layers, step.to.node, step.to.port) - portLayer(layers, step.from.node, step.from.port);
         const stuck = delta ? shiftLayers(m, layers, p.layers, [step.from.node], delta) : undefined;

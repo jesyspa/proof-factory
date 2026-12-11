@@ -9,6 +9,8 @@ import { loadShifts } from './app/state.ts';
 import { campaignWorkspace } from './campaign.ts';
 import { checkShift } from './check.ts';
 import { addBlock, removeNode, removeWire } from './edit.ts';
+import type { Machine } from './graph.ts';
+import { applyJobHint, nextJobHint } from './job-hint.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
@@ -67,6 +69,24 @@ test('Lean accepts the export of a shift’s reference solutions', () => {
   const result = elaborateWorkspace(workspace);
   for (const { analysis, verdict } of result.machines) assert.deepEqual(verdict.errors, [], analysis.name);
   leanAccepts(result.lean, { warnings: true });
+});
+
+test('hints step a wired starter Number in place toward the reference', () => {
+  const board = (name: string, id = 'number'): Machine => ({ name: 'setting', nodes: [
+    { kind: 'machine', id: 'root', ports: [], locked: true },
+    { kind: 'const', id, name, zone: 'root' },
+  ], wires: [{ id: 'delivery', from: { node: id, port: { kind: 'out' } }, to: { node: 'root', port: { kind: 'result' } } }] });
+  const starter = board('2'), ref = board('4'), live = structuredClone(starter);
+  const analysis = { sockets: new Map() };
+  const options = { starter, numerals: true };
+  assert.equal(nextJobHint(live, ref, analysis, { starter }).kind, 'output');
+  assert.equal(nextJobHint(board('2', 'new'), ref, analysis, options).kind, 'output');
+  for (const value of ['3', '4']) {
+    const step = nextJobHint(live, ref, analysis, options);
+    assert.deepEqual(step, { kind: 'number', node: 'number', delta: 1 });
+    assert.equal(applyJobHint(live, step).error, undefined);
+    assert.deepEqual(live, board(value));
+  }
 });
 
 // Saves.

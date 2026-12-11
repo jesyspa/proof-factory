@@ -1,6 +1,7 @@
 // Edits to a board: the operations the editor offers, each a function on a
 // Board that either changes it or says why not. Nothing here draws.
 import type { Core } from '../core/checker.ts';
+import { numeral } from '../core/notation.ts';
 import { spine } from '../core/terms.ts';
 import type { Term } from '../core/terms.ts';
 import type { BoardAnalysis } from './elaborate.ts';
@@ -27,6 +28,12 @@ export const fresh = (m: Machine, prefix: string): string => {
 };
 
 const nodeMap = (m: Machine) => new Map(m.nodes.map((n) => [n.id, n]));
+
+export function stepNumber(m: Machine, id: NodeId, delta: -1 | 1): string | undefined {
+  const n = m.nodes.find(x => x.id === id);
+  if (n?.kind !== 'const' || n.locked || !numeral(n.name) || (delta < 0 && n.name === '0')) return 'This number cannot change';
+  n.name = String(BigInt(n.name) + BigInt(delta));
+}
 
 // A new input may repeat a name the statement's `∀` binds, as in a function for it,
 // but not one an `∃` binds: a proof of `∃ x` named `x` would read as the value.
