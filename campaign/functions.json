@@ -144,7 +144,7 @@
       "toolValues": ["Shape.arrow"],
       "intro": "The blueprint takes a `Shape` and paints it red to give an `Image`. A pipe from the blueprint’s side port to the board’s output sends out the whole function, of type `Shape → Image`.",
       "allows": { "constants": ["Image.paint", "Color.red"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "solution": "fun s => Image.paint Color.red s"
+      "solution": "fun (s : Shape) => Image.paint Color.red s"
     },
     {
       "id": "paint_with",
