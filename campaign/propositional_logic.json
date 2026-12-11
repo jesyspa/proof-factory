@@ -1,7 +1,7 @@
 {
   "id": "PropositionalLogic",
   "title": "Propositional logic",
-  "intro": "The values in this topic are proofs that propositions hold, and your blocks turn proofs into other proofs.",
+  "intro": "A proposition says something that can hold or fail to hold, like “the arrow is red.” A proof shows that it holds, and on this board a proof is a value a pipe can carry.",
   "needs": ["Functions", "Products", "Sums"],
   "track": "proofs",
   "layers": false,
@@ -14,7 +14,7 @@
       "id": "use_rule",
       "title": "An if rule",
       "kind": "theorem",
-      "intro": "The output wants a proof of `q`. The `p → q` input is a rule that turns a proof of `p` into one.",
+      "intro": "The proof of `p` doesn't fit the output directly. The Build already has the rule that turns it into a proof that fits.",
       "statement": "(p q : Prop) (hp : p) (h : p → q) : q",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "h _",
@@ -25,10 +25,11 @@
       "id": "use_true",
       "title": "If True",
       "kind": "theorem",
-      "intro": "`True`, written `⊤`, is the proposition that always holds, and the “trivial” block makes a proof of it from nothing. The `True → p` input asks for such a proof before it gives a `p`.",
+      "intro": "The Build has an empty input, but this rule doesn't depend on knowing a part's shape or color. Its input is `True`, a proposition that always holds. The “trivial” block gives a proof of `True` without taking any inputs.",
       "statement": "(p : Prop) (h : True → p) : p",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "highlights": ["True.intro"],
+      "start": "h _",
       "solution": "h True.intro"
     },
     {
@@ -51,7 +52,7 @@
       "statement": "(p q : Prop) (h : p ∧ q) : q ∧ p",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | And.intro a b => And.intro b a",
-      "outro": "These are the pipes of “Swap”: proofs follow the same rules as values, so you make, open and pipe them the same way.",
+      "outro": "The Match had one case because “both” is the only way to make this pair of proofs. A proof of “the arrow is red or the square is blue” could come from either side, so its Match will need two cases.",
       "start": "match h with\n  | And.intro a b => _"
     },
     {
@@ -70,7 +71,7 @@
       "id": "cases",
       "title": "Either way",
       "kind": "theorem",
-      "intro": "In the left case, the proof of `p` feeds a rule that gives `r`. The right case has a proof of `q`, which fits the other rule.",
+      "intro": "The rule that works in the left case needs a proof the right case doesn't have. The right case does have a proof that fits the other rule.",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match h with\n  | Or.inl a => hpr a\n  | Or.inr b => _",
@@ -81,7 +82,7 @@
       "id": "compose",
       "title": "Chained ifs",
       "kind": "theorem",
-      "intro": "A proof of `p` enters the blueprint, but the Build inside it takes a proof of `q`. The `p → q` rule can turn the first proof into the second.",
+      "intro": "Neither given rule accepts `p` and gives `r`, so the output needs a new rule. Inside its blueprint, the waiting Build needs a proof of `q`, which the other rule can get from the proof entering through the wall.",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun a => hqr (hpq a)",
@@ -92,7 +93,7 @@
       "id": "from_curried",
       "title": "Both at once",
       "kind": "theorem",
-      "intro": "The blueprint gets both proofs on one pipe. Its Match makes them available separately, in the order the rule takes them.",
+      "intro": "The given rule takes two separate proofs, so it can't use the pair as-is. The Match inside the blueprint opens the pair and gives the rule's two inputs something to take.",
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => match x with\n  | And.intro a b => h a b",
@@ -115,7 +116,7 @@
       "id": "modus_tollens",
       "title": "Not the premise",
       "kind": "theorem",
-      "intro": "In an if such as `p → q`, `p` is called the premise: what has to be proved before the if gives `q`. An output of type `¬p` wants a function that turns a proof of `p` into `False`.",
+      "intro": "The premise of `p → q` is its “if” part, `p`. The blueprint lets a proof of `p` in, but `¬q` needs a proof of `q` to reach `False`. The given if rule bridges that gap.",
       "statement": "(p q : Prop) (h : p → q) (hnq : ¬q) : ¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun a => _",
@@ -126,37 +127,38 @@
       "id": "double_negation",
       "title": "Not not",
       "kind": "theorem",
-      "intro": "`¬¬p` is `¬` in front of `¬p`, so it is the same type as `¬p → False`.",
+      "intro": "The outer `¬` in `¬¬p` rules out the whole proposition `¬p`: the blueprint takes a proof of `¬p`, not `p`. This time the rule that reaches `False` comes through the wall, and the board already supplies the proof it needs.",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "solution": "fun hnp => hnp hp"
+      "solution": "fun hnp => hnp hp",
+      "outro": "A proof of `p` is enough to rule out `¬p`. That gives a rule in one direction; the board has not shown how to go from `¬¬p` back to `p`."
     },
     {
       "id": "explosion",
       "title": "From False",
       "kind": "theorem",
-      "intro": "The board has no proof of `p` to pipe straight to the output. The only proof coming in is of `False`, which has no cases to fill.",
+      "intro": "The proof of `False` doesn't fit the output directly. A Match on it fits because there is no possible case in which it would have to supply a proof of `p`.",
       "statement": "(p : Prop) (h : False) : p",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "nomatch h",
-      "outro": "No block makes a value of type `False`, so a Match on one never has to run. That is why a Match with no cases fills an output of any type.",
+      "outro": "The Match doesn't make a proof of `p` out of nothing. Its result depends on the impossible `False` input.",
       "leanNote": "Logic books call this the principle of explosion, or ex falso quodlibet."
     },
     {
       "id": "contradiction",
       "title": "From a clash",
       "kind": "theorem",
-      "intro": "A Match can open what a Build hands on, as well as an input.",
+      "intro": "Neither input is a proof of `False` on its own. A Build can bring the two together, and a Match can take its result just as it took the input in the last level.",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "nomatch hnp hp",
-      "outro": "Using a `¬p` on a proof of `p` hands on a `False`, and a Match on that fills any output, even `q`."
+      "outro": "The two inputs clash, so there is no case in which the Match has to come up with a proof of `q`. `q` need not say anything about `p`."
     },
     {
       "id": "not_or_to_and_not",
       "title": "Neither",
       "kind": "theorem",
-      "intro": "In the finished blueprint, “left” turns a proof of `p` into a proof of `p ∨ q`, which the given rule turns into `False`. A proof of `q` can reach `False` through the same rule.",
+      "intro": "The given rule reaches `False` only from a proof of `p ∨ q`. The finished blueprint uses “left” to fit a proof of `p` to that rule, and the missing blueprint needs a way to fit a proof of `q` to the same rule.",
       "statement": "(p q : Prop) (h : ¬(p ∨ q)) : ¬p ∧ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "And.intro (fun hp => h (Or.inl hp)) _",
@@ -167,7 +169,7 @@
       "id": "or_not_to_not_and",
       "title": "Not both",
       "kind": "theorem",
-      "intro": "Each case inside the blueprint gets a different rule for reaching `False`. The pair of proofs comes in through the blueprint wall, so both cases can use it.",
+      "intro": "Each Match case has a rule for reaching `False` but needs a proof to feed it. The same pair comes in through the blueprint wall and is available in both cases: “first” supplies the proof for one rule, and “second” for the other.",
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun hpq => match h with\n  | Or.inl hnp => _\n  | Or.inr hnq => _",
@@ -178,7 +180,7 @@
     {
       "id": "iff_make",
       "title": "Both directions",
-      "intro": "Each direction wants a function. You already hold both `p` and `q`, so a function can leave its input unused, as the one already built does.",
+      "intro": "Each direction needs a function, not a proof of just one side piped straight in. The finished blueprint shows why the function can leave its input unused: a proof of its result is already available outside it.",
       "kind": "theorem",
       "statement": "(p q : Prop) (hp : p) (hq : q) : p ↔ q",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
@@ -190,7 +192,7 @@
       "id": "and_or",
       "title": "Share",
       "kind": "theorem",
-      "intro": "The open Match hands on a proof of `p` no matter which side of `q ∨ r` holds. That proof is available inside either case of another Match.",
+      "intro": "The open Match gives a proof of `p` and a proof of `q ∨ r`. A second Match tells which side can go into “both” with `p`; the proof of `p` from the outer case stays available in each inner case.",
       "statement": "(p q r : Prop) (h : p ∧ (q ∨ r)) : (p ∧ q) ∨ (p ∧ r)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match h with\n  | And.intro hp hqr => _",
@@ -200,7 +202,7 @@
       "id": "not_iff",
       "title": "Negated sides",
       "kind": "theorem",
-      "intro": "In the finished direction, “backwards” gives a proof of `p` to the Build that reaches `False`. In the open direction, the proof that leads to `False` has type `q` instead.",
+      "intro": "The finished direction rules out `q` by using “backwards” to get a proof that `¬p` can take. The open direction has `¬q` instead, so it needs to turn a proof of `p` into one of `q` before it can reach `False`.",
       "statement": "(p q : Prop) (h : p ↔ q) : ¬p ↔ ¬q",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["Iff.mp"],
@@ -217,16 +219,16 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A proposition is something that may be true, such as `ArrowIsRed`, “the arrow is red”. A value of type `ArrowIsRed` is a proof that it holds, which means it is true, and a pipe that carries a proof is purple."
+          "text": "`ArrowIsRed` means “the arrow is red.” That is a proposition: it says what might hold, and a proof shows that it does."
         },
         {
           "id": "b2",
-          "text": "An output of type `ArrowIsRed` wants a proof of it. Any proof serves as well as another.",
+          "text": "`ArrowIsRed` labels the ports because it is the type of proof they take. The purple pipe carries a proof of that proposition, not the proposition itself or a picture of the arrow.",
           "board": { "statement": "(a : ArrowIsRed) : ArrowIsRed", "term": "a", "play": "deliver" }
         },
         {
           "id": "b3",
-          "text": "`ArrowIsRed → SquareIsBlue` reads “if the arrow is red, then the square is blue”. It is a function that turns a proof of the first into a proof of the second, and a Build uses it.",
+          "text": "A proof that the arrow is red won't fit a port for `SquareIsBlue`, meaning “the square is blue”. The given rule `ArrowIsRed → SquareIsBlue` means “if the arrow is red, then the square is blue”: a Build uses it to turn the first proof into the second.",
           "board": {
             "statement": "(a : ArrowIsRed) (f : ArrowIsRed → SquareIsBlue) : SquareIsBlue",
             "term": "f a",
@@ -235,8 +237,8 @@
         },
         {
           "id": "b4",
-          "text": "Letters such as `p` and `q` stand for any proposition, so a board that proves `q` from `p` and `p → q` works whatever they say.",
-          "board": { "statement": "(p q : Prop) (a : p) (f : p → q) : q", "term": "f a", "play": "run" }
+          "text": "Here `p` and `q` stand for propositions like “the arrow is red” and “the square is blue.” The same Build works no matter what those propositions say: the rule takes a proof of `p` and gives a proof of `q`.",
+          "board": { "statement": "(p q : Prop) (a : p) (f : p → q) : q", "term": "f _" }
         }
       ]
     },
@@ -247,7 +249,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `p ∧ q` reads “p and q”. The “both” block puts a proof of each into it, as “pair” put a color and a shape together.",
+          "text": "`p ∧ q` reads “p and q”: for example, “the arrow is red and the square is blue”. The “both” block puts a proof of each together in one value, just as “pair” put a color and a shape together.",
           "board": { "statement": "(p q : Prop) (a : p) (b : q) : p ∧ q", "term": "And.intro a b", "play": "run" }
         },
         {
@@ -276,7 +278,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A value of type `p ∨ q` reads “p or q”. It holds a proof of one side, as a `Shape ⊕ Color` holds one value, so “left” puts in a `p` and “right” a `q`.",
+          "text": "For “the arrow is red or the square is blue,” a proof that the square is blue is enough. A proof of `p ∨ q`, read “p or q,” carries one proof like a sum carries one value: “left” wraps a proof of `p` and “right” wraps a proof of `q`.",
           "board": { "statement": "(p q : Prop) (b : q) : p ∨ q", "term": "Or.inr b", "play": "run" }
         }
       ]
@@ -303,13 +305,19 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An output can ask for a function. This one wants `p → q`, and a blueprint fills it. Inside the zone, its input is a proof of `p`, and what leaves at the bottom has to be a proof of `q`.",
-          "board": { "statement": "(p q : Prop) : p → q", "term": "fun a => _" }
+          "text": "The board has proof that the square is blue, but no proof that the arrow is red. The output asks for an if rule, so the blueprint gives the missing proof a port on its wall: that's where it will come in when someone uses the rule.",
+          "board": {
+            "statement": "(b : SquareIsBlue) : ArrowIsRed → (ArrowIsRed ∧ SquareIsBlue)",
+            "term": "fun a => _"
+          }
         },
         {
           "id": "b2",
-          "text": "The zone turns every proof of `p` it is given into a proof of `q`, so the function it makes is a proof of “if p, then q”.",
-          "board": { "statement": "(p q : Prop) (h : p → q) : p → q", "term": "fun a => h a" }
+          "text": "Inside, “both” combines that proof with the proof from outside. The side plug sends the whole function, not the pair: it proves that if the arrow is red, then the arrow is red and the square is blue.",
+          "board": {
+            "statement": "(b : SquareIsBlue) : ArrowIsRed → (ArrowIsRed ∧ SquareIsBlue)",
+            "term": "fun a => And.intro a b"
+          }
         }
       ]
     },
@@ -319,18 +327,28 @@
       "title": "Two proofs, one at a time",
       "beats": [
         {
-          "id": "b3",
-          "text": "A Build gives a function of type `p → (q → r)` a proof of `p` and gets back a function of type `q → r`. A second Build uses that one on a proof of `q`.",
+          "id": "b2",
+          "text": "The rule `p → q → r` groups as `p → (q → r)`, read “if p, then if q, then r”. The first Build gives it a proof of `p`; what comes out is still a rule, `q → r`.",
           "board": {
             "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
             "term": "let k := g a; k b",
             "spelledOut": true,
-            "play": "run"
+            "focus": ["g", "a"]
+          }
+        },
+        {
+          "id": "b3",
+          "text": "The second Build uses that remaining rule on a proof of `q`. Only then does a proof of `r` come out.",
+          "board": {
+            "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
+            "term": "let k := g a; k b",
+            "spelledOut": true,
+            "focus": ["b", "output"]
           }
         },
         {
           "id": "b4",
-          "text": "One Build with two inputs does the same in one step, so a `p → (q → r)` gets an `r` from a `p` and a `q`.",
+          "text": "One Build with two inputs can do both steps. The proofs still enter separately, even on a single block.",
           "board": {
             "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r",
             "term": "g a b",
@@ -339,13 +357,8 @@
           }
         },
         {
-          "id": "b2",
-          "text": "Its type is usually written without the brackets, as `p → q → r`, and read “if p, then if q, then r”.",
-          "board": { "statement": "(p q r : Prop) (g : p → q → r) (a : p) (b : q) : r", "term": "g a b" }
-        },
-        {
           "id": "b1",
-          "text": "A function of type `p ∧ q → r` gets an `r` from the same two proofs together in one value.",
+          "text": "A rule of type `p ∧ q → r` has only one input: both proofs arrive on a single pipe. To use a one-at-a-time rule inside a blueprint for this one, the pair has to come apart first.",
           "board": { "statement": "(p q r : Prop) (f : p ∧ q → r) (x : p ∧ q) : r", "term": "f x", "play": "run" }
         }
       ]
@@ -357,7 +370,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`False` is the proposition that never holds, so there is no proof of it. A function of type `p → False` would turn a proof of `p` into one, so having such a function shows that `p` cannot hold.",
+          "text": "`False` is a proposition that can't hold. A rule of type `p → False` says that a proof of `p` would give a proof of `False`, so the rule rules out `p`.",
           "board": {
             "statement": "(p : Prop) (f : p → False) (a : p) : False",
             "term": "f a",
@@ -367,7 +380,7 @@
         },
         {
           "id": "b2",
-          "text": "Such functions come up often, so their type has a short form, `¬p`, read “not p”. It is the same type as `p → False`, and a Build uses it as before.",
+          "text": "`¬p` is short for `p → False` and reads “not p”. If a board assumes both a proof of `p` and a proof of `¬p`, a Build brings the two together to expose the clash as `False`.",
           "board": { "statement": "(p : Prop) (f : ¬p) (a : p) : False", "term": "f a", "play": "run" }
         }
       ]
@@ -379,13 +392,16 @@
       "beats": [
         {
           "id": "b2",
-          "text": "A Match has one case for each way its value could have been made. A Bool can be made two ways, so its Match has two cases.",
-          "board": { "statement": "(b : Bool) : Nat", "term": "match b with\n  | Bool.false => _\n  | Bool.true => _" }
+          "text": "A Match has one case for each way its value could have been made. A Bool can be made two ways, so each of its two cases still needs a proof that the square is blue.",
+          "board": {
+            "statement": "(b : Bool) : SquareIsBlue",
+            "term": "match b with\n  | Bool.false => _\n  | Bool.true => _"
+          }
         },
         {
           "id": "b3",
-          "text": "A `False` value cannot be made at all, so its Match has no cases, and nothing is left to fill.",
-          "board": { "statement": "(p : Prop) (x : False) : p", "term": "nomatch x", "play": "deliver" }
+          "text": "With a proof of `False` as input, there is no way that input could have been made. The Match has no cases, so there is no reachable case that needs its own proof that the square is blue.",
+          "board": { "statement": "(x : False) : SquareIsBlue", "term": "nomatch x" }
         }
       ]
     },
@@ -396,7 +412,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "`p ↔ q` reads “p if and only if q”. The “both ways” block puts it together from two functions, one in each direction.",
+          "text": "If a lamp is on exactly when the arrow is red, then either fact lets you prove the other. The “both ways” block joins two such rules into `p ↔ q`, read “p if and only if q.”",
           "board": {
             "statement": "(p q : Prop) (f : p → q) (g : q → p) : p ↔ q",
             "term": "Iff.intro f g",
