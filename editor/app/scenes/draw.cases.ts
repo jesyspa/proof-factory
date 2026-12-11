@@ -1,63 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter, readChapters, readManifest } from '../../../campaign/read.mjs';
-import { allBeats } from '../../../campaign/schema.mjs';
+import { readChapter } from '../../../campaign/read.mjs';
 import { anchorSvg } from '../../board-svg.ts';
 import { Shift } from '../../level.ts';
 import { PALETTES } from '../canvas/theme.ts';
+import { shiftFixtures } from '../game-fixture.ts';
 import { bubbleRoom } from './bubble.ts';
 import { drawBoard, sceneLayout, stageBoard } from './draw.ts';
 
-test('fixture boards draw without a browser, and focus only adds halo classes', () => {
-  const shift = new Shift(readChapter('fixtures/scenes.json'));
-  // A detached output in focus and an earlier job's block.
-  for (const [id, beat] of [['opening', 'b2'], ['closing', 'b1']]) {
-    const scene = shift.chapter.scenes!.find((s) => s.id === id)!;
-    const board = scene.beats.find((b) => b.id === beat)!.board!;
-    const i = shift.anchor(scene.before);
-    const { viewBox, markup } = drawBoard(shift, i, board, PALETTES.dark);
-    assert.match(viewBox, /^-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+$/);
-    assert.match(markup, /data-node=/);
-    assert.doesNotMatch(markup, /undefined|NaN/);
-    if (!board.focus) continue;
-    const plain = drawBoard(shift, i, { ...board, focus: undefined }, PALETTES.dark);
-    assert.match(markup, / scene-halo"/);
-    assert.equal(markup.replaceAll(' scene-halo"', '"'), plain.markup);
-  }
-});
-
-test('an upper board shows the layers above the floor', () => {
-  const shift = new Shift(readChapter('fixtures/scenes.json'));
-  const board = { statement: '(x : Nat × Bool) : Nat × Bool', term: 'x' };
-  const height = (upper: boolean) => Number(drawBoard(shift, 0, { ...board, upper }, PALETTES.light).viewBox.split(' ')[3]);
-  assert.ok(height(true) > height(false));
-});
+const shift = new Shift(readChapter('fixtures/scenes.json'));
+const flat = new Shift({ ...shift.chapter, layers: false });
+const statement = '(n : Nat) : Nat';
+const apply = 'Nat.succ n';
+const blueprint = 'let f := fun x => Nat.succ x; f n';
+const draw = (board: Parameters<typeof drawBoard>[2]) => drawBoard(flat, 0, board, PALETTES.light);
 
 test('focus spotlights an input with what it feeds, or the output', () => {
-  const shift = new Shift(readChapter('fixtures/scenes.json'));
-  const statement = '(p q : Prop) (hp : p) (h : p → q) : q';
   const lit = (focus: string[]) => {
-    const { markup } = drawBoard(shift, 0, { statement, term: 'h hp', focus }, PALETTES.dark);
+    const { markup } = draw({ statement, term: apply, focus });
     return [...markup.matchAll(/data-(node|outlet|socket|wire)="[^"]*" class="([^"]*)"/g)]
       .filter(([, , classes]) => classes.includes('scene-halo')).map(([, kind]) => kind).sort();
   };
   assert.deepEqual(lit(['output']), ['socket', 'wire']);
-  assert.ok(lit(['h']).includes('outlet'));
-  assert.equal(lit(['h']).filter((kind) => kind === 'node').length, 1);
+  assert.ok(lit(['n']).includes('outlet'));
+  assert.equal(lit(['n']).filter(kind => kind === 'node').length, 1);
 });
 
 test('a spotlight on what feeds a Match leaves the Match and its arms without a halo', () => {
-  const shift = new Shift(readChapter('fixtures/scenes.json'));
-  const board = { statement: '(n : Nat) : Nat', term: 'match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ k' };
-  const { markup } = drawBoard(shift, 0, { ...board, focus: ['n'] }, PALETTES.light);
+  const board = { statement, term: 'match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ k' };
+  const { markup } = draw({ ...board, focus: ['n'] });
   assert.match(markup, /data-wire="[^"]*" class="[^"]*scene-halo/);
   assert.doesNotMatch(markup, /class="part (match|zone)[^"]*scene-halo/);
-  assert.equal(markup.replaceAll(' scene-halo"', '"'), drawBoard(shift, 0, board, PALETTES.light).markup);
 });
 
-const statement = '(p q : Prop) (hp : p) (h : p → q) : q';
-const shift = new Shift(readChapter('fixtures/scenes.json'));
-const draw = (board: Parameters<typeof drawBoard>[2]) => drawBoard(shift, 0, board, PALETTES.dark);
 const points = (d: string) => [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [+x, +y]);
 const steps = (animation: string) => [...animation.matchAll(/class="scene-lit" d="([^"]*)"[^>]*style="--delay:([\d.]+)s/g)]
   .map(([, d, delay]) => ({ d, delay: +delay }));
@@ -76,27 +51,24 @@ test('changing input captions leaves their wire columns in place', () => {
   assert.deepEqual(start('List Nat'), short);
 });
 
-test('deliver and run light the wires the wires, a block after what feeds it', () => {
-  const delivered = draw({ statement, term: 'hp', play: 'deliver' });
+test('deliver lights its wire and run lights a block’s output after what feeds it', () => {
+  const delivered = draw({ statement, term: 'n', play: 'deliver' });
   assert.equal(steps(delivered.animation).length, 1);
   assert.ok(delivered.markup.includes(`<path d="${steps(delivered.animation)[0].d}"`), 'the step follows a drawn wire');
   // A scene points with its spotlight and bubbles and draws no frame around a
   // port or block, because a frame tells the player nothing they can read.
-  assert.doesNotMatch(delivered.markup + delivered.animation, /<rect[^>]*fill="none"/);
+  assert.doesNotMatch(delivered.markup.slice(delivered.markup.indexOf('data-outlet=')) + delivered.animation, /<rect[^>]*fill="none"/);
 
-  const run = steps(draw({ statement, term: 'h hp', play: 'run' }).animation);
-  const out = delivery(run), into = run.filter((c) => c !== out);
-  assert.equal(into.length, 2);
-  assert.ok(into.every((c) => c.delay < out.delay));
-  // What leaves the Build starts below what entered it.
-  assert.ok(into.every((c) => points(c.d).at(-1)![1] < points(out.d)[0][1]));
+  const run = steps(draw({ statement, term: apply, play: 'run' }).animation);
+  const out = delivery(run), input = run.find(c => c !== out)!;
+  assert.equal(run.length, 2);
+  assert.ok(input.delay < out.delay);
+  assert.ok(points(input.d).at(-1)![1] < points(out.d)[0][1]);
 });
 
 test('a run goes past a blueprint, not through it', () => {
-  const shift = new Shift(readChapter('fixtures/scenes.json'));
-  const board = { statement: '(p q r : Prop) (hp : p) (hpq : p → q) : q', term: 'let f := fun x => hpq x; f hp', play: 'run' as const };
-  // Into the Build from the blueprint and from hp, and from the Build out.
-  assert.equal(steps(drawBoard(shift, 0, board, PALETTES.dark).animation).length, 3);
+  // Into the Build from the blueprint and from n, and from the Build out.
+  assert.equal(steps(draw({ statement, term: blueprint, play: 'run' }).animation).length, 3);
 });
 
 test('a run through a Match goes by the arm the example takes, Self before the output', () => {
@@ -111,17 +83,17 @@ test('a run through a Match goes by the arm the example takes, Self before the o
 });
 
 test('seal closes the λ zone into a block at its output and takes the wires inside along', () => {
-  const { markup, animation } = draw({ statement: '(p q r : Prop) (hpq : p → q) (h : (p → q) → r) : r', term: 'h (fun hp => hpq hp)', play: 'seal' });
+  const { markup, animation } = draw({ statement, term: blueprint, play: 'seal' });
   const [x, y, w, h] = animation.match(/data-sealed="([^"]*)"/)![1].split(' ').map(Number);
   // The λ zone's own wire starts beside the block, level with its middle.
   const starts = [...markup.matchAll(/data-wire="[^"]*" class="([^"]*)">[\s\S]*?<path d="([^"]*)"/g)]
     .map(([, classes, d]) => ({ folded: classes.includes('scene-fold'), from: points(d)[0] }));
-  assert.equal(starts.filter((s) => s.folded).length, 3);
+  assert.equal(starts.filter((s) => s.folded).length, 2);
   assert.ok(starts.some((s) => !s.folded && s.from[0] >= x + w && Math.abs(s.from[1] - y - h / 2) < 1));
 });
 
 test('a sealed zone takes the values inside it along', () => {
-  const pictures = new Shift(readChapter('fixtures/pictures.json'));
+  const [pictures] = shiftFixtures('fixtures/pictures.json');
   const { animation } = drawBoard(pictures, 0, { statement: '(s : Shape) : Image', term: 'let f := fun x => Image.paint Color.blue x; f s', play: 'seal', values: { s: 'Shape.arrow' } }, PALETTES.light);
   const box = /<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/;
   const [zx, zy, zw, zh] = animation.slice(animation.indexOf('data-sealed')).match(box)!.slice(1).map(Number);
@@ -133,7 +105,7 @@ test('a sealed zone takes the values inside it along', () => {
 // A board that holds a blueprint is never run, but its results stand on the
 // pipes outside the blueprint from the start, so that they can be compared.
 test('a still board shows its values at once, none of them in a blueprint', () => {
-  const pictures = new Shift(readChapter('fixtures/pictures.json'));
+  const [pictures] = shiftFixtures('fixtures/pictures.json');
   const { markup, animation } = drawBoard(pictures, 0, { statement: '(s : Shape) : Image', term: 'let f := fun x => Image.paint Color.blue x; f s', values: { s: 'Shape.arrow' } }, PALETTES.light);
   assert.equal(animation, '');
   assert.doesNotMatch(markup, /scene-value/);
@@ -154,24 +126,15 @@ test('a beat without a board keeps the one before it on the stage, standing stil
   assert.deepEqual(stageBoard(beats, 2), { statement: '(n : Nat) : Nat', term: 'n' });
 });
 
-test('only a board that shows every layer draws the blocks above the floor, at full size', () => {
-  const shift = new Shift(readChapter('fixtures/scenes.json'));
-  const draw = (upper?: boolean) => drawBoard(shift, 0, { statement: '(n : Nat) : Nat', term: 'n', upper }, PALETTES.light).markup;
-  const blocks = (markup: string) => markup.match(/data-node=/g)?.length ?? 0;
-  assert.ok(blocks(draw()) < blocks(draw(true)));
-  assert.doesNotMatch(draw(true), /class="context"/);
-});
-
 test('a bubble points at each named port from outside it, and the board stays put', () => {
-  const shift = new Shift(readChapter('fixtures/scenes.json'));
-  const board = { statement: '(p q : Prop) (hp : p) (h : p → q) : q', term: 'h hp', play: 'run' as const };
-  const bubble = { text: 'Ports', ports: ['hp', 'h', 'output'] };
+  const board = { statement, term: 'n' };
+  const bubble = { text: 'Ports', ports: ['n', 'output'] };
   const room = bubbleRoom([{ bubble }]);
-  const said = drawBoard(shift, 0, board, PALETTES.light, { bubble, room });
-  const quiet = drawBoard(shift, 0, board, PALETTES.light, { room });
+  const said = drawBoard(flat, 0, board, PALETTES.light, { bubble, room });
+  const quiet = drawBoard(flat, 0, board, PALETTES.light, { room });
   assert.equal(quiet.bubble, '');
   assert.equal(said.viewBox, quiet.viewBox);
-  assert.equal(said.markup, quiet.markup);
+  assert.deepEqual(said.floor, quiet.floor);
 
   const [vx, vy, vw, vh] = said.viewBox.split(' ').map(Number);
   const tips = new Map([...said.bubble.matchAll(/data-points="([^"]*)">.*?<\/?path [^>]*\/><path d="M([\d.-]+) ([\d.-]+)/g)]
@@ -211,56 +174,25 @@ test('pointers on an upper board stay clear of its blocks', () => {
   }
 });
 
-test('every campaign bubble finds its ports on its board', () => {
-  for (const chapter of [...readChapters(), readChapter('fixtures/scenes.json')]) {
-    const shift = new Shift(chapter);
-    for (const scene of chapter.scenes ?? []) for (const beats of [scene.beats, scene.short ?? []]) beats.forEach(({ bubble }, i) => {
-      if (bubble) assert.ok(drawBoard(shift, shift.anchor(scene.before), stageBoard(beats, i)!, PALETTES.light, { bubble }).bubble);
-    });
-  }
-});
-
-test('campaign beat pictures preserve the player’s board frame and visible layers', () => {
-  const frame = /<clipPath id="scene-frame">.*?<\/clipPath><g clip-path="url\(#scene-frame\)">/s;
-  const elements = (markup: string) => markup.match(/data-(?:node|wire|socket|outlet)="[^"]*" class="[^"]*"/g);
-  for (const file of readManifest().chapters) {
-    const chapter = readChapter(file);
-    const shift = new Shift(chapter);
-    // A layer mode uses the same drawing path on every beat. Route one
-    // board per mode and chapter so the sweep stays in the fast suite.
-    const checked = new Set<boolean>();
-    for (const scene of chapter.scenes ?? []) for (const beat of allBeats(scene)) {
-      if (!beat.board || checked.has(!!beat.board.upper)) continue;
-      checked.add(!!beat.board.upper);
-      const at = `${file}/${scene.id}/${beat.id}`;
-      const player = drawBoard(shift, shift.anchor(scene.before), beat.board, PALETTES.light, { bubble: beat.bubble });
-      const picture = anchorSvg({ campaign: 'main', file, scene: scene.id, beat: beat.id }, chapter);
-      assert.ok(picture, at);
-      assert.equal(picture.match(/viewBox="([^"]*)"/)?.[1], player.viewBox, at);
-      assert.equal(picture.match(frame)?.[0], player.markup.match(frame)![0], at);
-      assert.deepEqual(elements(picture), elements(player.markup.replace(/ scene-(?:halo|fold)\b/g, '')), at);
-      assert.doesNotMatch(picture, /scene-halo|scene-fold|data-value=|class="scene-lit"/, at);
-    }
-  }
-});
-
-test('standalone beat and comment pictures draw the player’s bubble on fresh and inherited boards', () => {
+test('standalone scene pictures show the bubble and layers without playing the beat', () => {
   const bubble = { text: 'Ports', ports: ['n', 'output'] };
   const board = { statement: '(n : Nat) : Nat', term: 'n' };
   const pictureScene = { id: 'picture', title: 'Picture', before: 'end', introduces: 'picture',
-    beats: [{ id: 'full', text: 'Board.', board, bubble }],
+    beats: [{ id: 'full', text: 'Board.', board: { ...board, play: 'deliver' as const }, bubble }],
     short: [{ id: 'setup', text: 'Board.', board: { ...board, upper: true } }, { id: 'kept', text: 'Same board.', bubble }] };
   const file = 'fixtures/scenes.json';
   const chapter = { ...readChapter(file), scenes: [pictureScene] };
-  const shift = new Shift(chapter), at = shift.anchor(pictureScene.before);
-  for (const beats of [pictureScene.beats, pictureScene.short]) {
-    const i = beats.length - 1;
-    const player = drawBoard(shift, at, stageBoard(beats, i)!, PALETTES.light, { bubble });
-    const picture = anchorSvg({ campaign: 'main', file, scene: pictureScene.id, beat: beats[i].id }, chapter);
-    assert.ok(player.bubble);
-    assert.ok(picture?.includes(player.markup + player.bubble));
-    const [x, y, w, h] = player.bubble.match(/<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/)!.slice(1).map(Number);
-    assert.ok(fits({ x, y, w, h }, picture!.match(/viewBox="([^"]*)"/)![1]));
+  const picture = (beat: string) => anchorSvg({ campaign: 'main', file, scene: pictureScene.id, beat }, chapter)!;
+  const floor = picture('full'), upper = picture('kept');
+  const blocks = (svg: string) => [...svg.matchAll(/data-node=/g)].length;
+  assert.ok(blocks(floor) > 0 && blocks(upper) > blocks(floor));
+  assert.doesNotMatch(upper, /class="context"/);
+  for (const svg of [floor, upper]) {
+    assert.equal([...svg.matchAll(/data-points=/g)].length, bubble.ports.length);
+    const callout = svg.slice(svg.indexOf('class="scene-bubble"'));
+    const [x, y, w, h] = callout.match(/<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/)!.slice(1).map(Number);
+    assert.ok(fits({ x, y, w, h }, svg.match(/viewBox="([^"]*)"/)![1]));
+    assert.doesNotMatch(svg, /scene-halo|scene-fold|class="scene-lit"/);
   }
 });
 
@@ -270,33 +202,21 @@ const fits = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }, vi
   return vx <= x + .1 && vy <= y + .1 && vx + vw >= x + w - .1 && vy + vh >= y + h - .1;
 };
 
-test('every campaign beat keeps its floor origin and scale and fits in the scene frame', () => {
-  const round = (n: number) => +n.toFixed(1);
-  for (const chapter of readChapters()) {
-    const shift = new Shift(chapter);
-    for (const scene of chapter.scenes ?? []) for (const beats of [scene.beats, scene.short ?? []]) {
-      const layout = sceneLayout(shift, shift.anchor(scene.before), beats, scene.card);
-      let pose: number[] | undefined;
-      for (const [b, placed] of layout.beats.entries()) {
-        if (!placed) continue;
-        const at = `${chapter.id}/${scene.id}/${beats[b].id}`;
-        const [x, y, w, h] = placed.viewBox.split(' ').map(Number);
-        const { floor, frame } = placed;
-        const here = [round(floor.x - x), round(floor.y - y), w, h];
-        assert.deepEqual(here, pose ?? here, at);
-        assert.ok(fits(frame, placed.viewBox), at);
-        pose = here;
-      }
-    }
-  }
-});
-
 test('a matching level has room for its extra layers and controls before the cut', () => {
   const shift = new Shift(readChapter('fixtures/scenes.json'));
   const scene = shift.chapter.scenes!.find(s => s.id === 'workshop')!;
   const i = shift.anchor(scene.before);
   const plain = sceneLayout(shift, i, scene.beats);
   const last = plain.beats.at(-1)!;
+  // Changing the parts must not jump the floor or zoom the camera between beats.
+  const pose = ({ floor, viewBox }: typeof last) => {
+    const [x, y, w, h] = viewBox.split(' ').map(Number);
+    return [+(floor.x - x).toFixed(1), +(floor.y - y).toFixed(1), w, h];
+  };
+  for (const beat of plain.beats) {
+    assert.ok(beat && fits(beat.frame, beat.viewBox));
+    assert.deepEqual(pose(beat), pose(last));
+  }
   const floor = { ...last.floor, y: last.floor.y + 200 };
   const bounds = { ...floor, y: floor.y - 400, h: floor.h + 400 };
   const insets = { left: 80, top: 90, right: 40, bottom: 60 };

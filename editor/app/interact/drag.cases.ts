@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import { deferredGame, shiftFixtures } from '../game-fixture.ts';
-import { endKey } from '../../graph.ts';
+import { Shift } from '../../level.ts';
 import type { Ctx, View } from '../view.ts';
 import { setupBoard } from './drag.ts';
 
@@ -25,16 +25,26 @@ function page(t: TestContext, elementFromPoint: () => object | null) {
   return (clientX: number, clientY: number) => move({ clientX, clientY, pointerType: 'mouse' });
 }
 
-test('a chosen block clicked onto an empty socket comes wired to it, on its layer', t => {
-  const shifts = shiftFixtures('fixtures/boards.json');
-  const game = deferredGame(shifts);
-  game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'mirror_mirror'), true);
+const controls = new Shift({ id: 'drag', title: 'Drag', intro: '', levels: [{
+  id: 'fill', title: 'Fill', kind: 'def', statement: ': Nat', start: 'Nat.succ _', solution: 'Nat.succ 0',
+  allows: { constants: ['Nat.succ'], numerals: true, lambda: true },
+}] });
+
+function openControls() {
+  const game = deferredGame([controls]);
+  game.open(0, 0, true);
+  return game;
+}
+
+test('a chosen block dropped at the far end of an empty socket tag comes wired to it', t => {
+  const game = openControls();
   const svg = { clientWidth: 1280, clientHeight: 800, addEventListener() {}, contains: () => true, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
-  const view = { camera: { x: 0, y: 0, scale: 1 }, placing: { kind: 'self' }, feeding: null, carry: { raise: 0, at: null } } as unknown as View;
+  const view = { camera: { x: 0, y: 0, scale: 1 }, placing: { kind: 'const', name: '0' }, feeding: null, carry: { raise: 0, at: null } } as unknown as View;
   page(t, () => null);
   const board = setupBoard({ game, view, svg, draw() {}, refresh() {} } as unknown as Ctx, () => false);
-  const [part, empty] = game.scene.nodes.flatMap(v => v.plugs.map(p => [v, p] as const)).find(([v, p]) => p.socket && p.wireable
-    && v.holder !== undefined && p.pill && p.at.x - p.pill.x > 13 && !game.machine.wires.some(w => w.to.node === v.id && endKey(w.to) === `${v.id}/${p.key}`))!;
+  const part = game.scene.nodes.find(v => v.node.kind === 'const' && v.node.name === 'Nat.succ')!;
+  const empty = part.plugs.find(p => p.socket?.kind === 'arg')!;
+  assert.ok(empty.wireable && !empty.wired && empty.pill && empty.at.x - empty.pill.x > 13);
   const before = new Set(game.machine.nodes.map(n => n.id));
   // The end of the socket's tag, further from its port than the port reaches.
   const x = empty.pill!.x + 1, y = empty.pill!.y + empty.pill!.h / 2;
@@ -57,13 +67,11 @@ test('a block fed to a layer 1 socket of a wide arm stands over it, without wide
 });
 
 test('a part that is drawn is pinned by a drop or a click, and sized by a second click', t => {
-  const shifts = shiftFixtures('fixtures/boards.json');
-  const game = deferredGame(shifts);
-  game.open(0, shifts[0].chapter.levels.findIndex(l => l.id === 'mirror_mirror'), true);
+  const game = openControls();
   const on = new Map<string, (e: object) => void>();
   const svg = { clientWidth: 1280, clientHeight: 800, addEventListener: (type: string, l: (e: object) => void) => void on.set(type, l),
     contains: () => true, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} };
-  const view = { camera: { x: 0, y: 0, scale: 1 }, placing: { kind: 'match' }, feeding: null, carry: { raise: 0, at: null } } as unknown as View;
+  const view = { camera: { x: 0, y: 0, scale: 1 }, placing: { kind: 'lambda' }, feeding: null, carry: { raise: 0, at: null } } as unknown as View;
   page(t, () => null);
   const { cancelAnimationFrame } = globalThis;
   globalThis.cancelAnimationFrame = () => {};
@@ -77,13 +85,13 @@ test('a part that is drawn is pinned by a drop or a click, and sized by a second
   // A layer's floor, left of everything standing on it.
   const root = game.scene.nodes[0], x = root.x + 30, y = root.y + root.h / 2;
   const count = game.machine.nodes.length;
-  const made = () => game.scene.nodes.filter(v => v.shape === 'match').at(-1)!;
+  const made = () => game.scene.nodes.find(v => v.kind === 'lambda')!;
   board.drop(new Release(x, y));
   assert.equal(game.machine.nodes.length, count, 'a drop only pins a corner');
   click(x + 500, y + 300);
   assert.ok(made().w >= 500 && made().h >= 300);
   game.undo();
-  view.placing = { kind: 'match' };
+  view.placing = { kind: 'lambda' };
   click(x, y);
   assert.equal(game.machine.nodes.length, count, 'a click only pins a corner');
   click(x + 1, y);

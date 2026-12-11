@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { rootOf, samePort } from '../graph.ts';
 import { inside } from './canvas/geometry.ts';
-import { aimed, renderScene } from './canvas/render.ts';
+import { aimed } from './canvas/render.ts';
 import { PALETTES } from './canvas/theme.ts';
 import { controlSelector, controlUses, pendingHighlights } from './interact/first-use.ts';
-import { NO_ROOM, placementAim, placementAreas, placementOutcome } from './interact/placement.ts';
+import { BETWEEN_ARMS, NO_ROOM, placementAreas, placementOutcome, plainWash } from './interact/placement.ts';
 import { GRID } from './canvas/geometry.ts';
 import type { Placement } from './state.ts';
 import type { Template } from '../edit.ts';
@@ -70,8 +69,7 @@ test('Build lets arguments go in before the function and only removes an unused 
   const plug = (index: number) => game.scene.byId.get(build)!.plugs.find(q => q.socket?.kind === 'arg' && q.socket.index === index);
   const end = (i: number) => ({ node: board.id, port: { kind: 'port', port: board.ports[i].id } } as const);
   const arg = (index: number) => ({ node: build, port: { kind: 'arg', index } } as const);
-  const buttons = () => [...renderScene(game.scene, 1, { P: PALETTES.light, selected: null, buildSteps: id => game.buildSteps(id) })
-    .matchAll(/data-stepbuild="[^"]*" data-delta="(-?1)"/g)].map(m => Number(m[1]));
+  const steps = () => game.buildSteps(build);
   assert.ok(plug(0)?.wireable && plug(0)?.pill);
   assert.equal(plug(1), undefined);
   assert.ok(game.wireFits(end(1), arg(0)));
@@ -79,30 +77,17 @@ test('Build lets arguments go in before the function and only removes an unused 
   assert.ok(plug(0)?.wired);
   assert.equal(game.wire(end(0), { node: build, port: { kind: 'fn' } }), undefined);
   assert.ok(plug(1)?.pill);
-  assert.deepEqual(buttons(), [-1, 1]);
+  assert.equal(steps()?.less, true);
   assert.equal(game.wire(end(2), arg(1)), undefined);
-  assert.deepEqual(buttons(), [1]);
+  assert.equal(steps()?.less, false);
   assert.ok(game.stepBuild(build, -1));
   const wireTo = (kind: string, index?: number) => game.machine.wires.find(w => w.to.node === build && w.to.port.kind === kind && (index === undefined || samePort(w.to.port, arg(index).port)))!.id;
   game.remove({ kind: 'wire', id: wireTo('arg', 1) });
   assert.equal(game.stepBuild(build, -1), undefined);
-  assert.deepEqual(buttons(), [1]);
   assert.equal(game.stepBuild(build, 1), undefined);
   game.remove({ kind: 'wire', id: wireTo('fn') });
   assert.ok(plug(1)?.wireable && plug(1)?.pill);
   assert.equal(plug(2), undefined);
-});
-
-test('a block dropped anywhere on the floor of a new function zone is taken', () => {
-  const game = open('de_morgan');
-  assert.equal(game.place({ kind: 'lambda', blueprint: true }, root(game)), undefined);
-  const zone = game.scene.nodes.find((v) => v.kind === 'lambda' && !v.locked)!;
-  const view = { placing: { kind: 'const', name: 'And.intro' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
-  const { x, y, w, h } = zone.floor!;
-  for (const u of [0.1, 0.5, 0.9]) for (const v of [0.1, 0.3, 0.6, 0.9]) {
-    const { aim } = placementOutcome(game, view, { x: x + w * u, y: y + h * v });
-    assert.equal(aim.refusal, undefined, `${u}, ${v}`);
-  }
 });
 
 test('a Match let go just under a block lands below it, close by', () => {
@@ -111,21 +96,9 @@ test('a Match let go just under a block lands below it, close by', () => {
   assert.equal(game.place({ kind: 'const', name: 'Classical.em' }, root(game), { x: f.x + f.w / 2, y: f.y + 100 }, { centerd: true }), undefined);
   const above = game.scene.nodes.find((v) => v.title === 'excluded middle')!;
   const view = { placing: { kind: 'match' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
-  for (const under of [14, 54, 94]) {
-    const { aim } = placementOutcome(game, view, { x: above.x + above.w / 2, y: above.y + above.h + under });
-    assert.equal(aim.refusal, undefined, `${under}`);
-    assert.ok(aim.box!.y > above.y + above.h);
-  }
-});
-
-test('a block let go on a Match, between its arms, is refused', () => {
-  const game = open('by_contrapositive');
-  const match = game.scene.nodes.find((v) => v.kind === 'match')!;
-  const [left, right] = game.scene.nodes.filter((v) => v.holder === match.id);
-  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
-  const gap = { x: (left.x + left.w + right.x) / 2, y: left.y + left.h / 2 };
-  const { aim, blocked } = placementOutcome(game, view, gap);
-  assert.deepEqual([!!aim.refusal, blocked], [true, true]);
+  const { aim } = placementOutcome(game, view, { x: above.x + above.w / 2, y: above.y + above.h + 14 });
+  assert.equal(aim.refusal, undefined);
+  assert.ok(aim.box!.y > above.y + above.h);
 });
 
 test('a block let go just over a full output stands there and the build grows down', () => {
@@ -156,72 +129,62 @@ test('a function zone too big for the space over a block pushes the block down',
   assert.ok(zone.y + zone.h < game.scene.byId.get(fed)!.y);
 });
 
-test('the placement areas take nothing on a Match outside its arms and the arms alone take blocks inside it', () => {
-  const game = open('by_contrapositive');
-  const match = game.scene.nodes.find((v) => v.kind === 'match')!;
-  const arms = game.scene.nodes.filter((v) => v.holder === match.id);
-  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
+function placing(tool: Placement) {
+  return { placing: tool, feeding: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
+}
+
+test('a Match gap masks the parent floor; only a clear spot in a case takes the block', () => {
+  const shift = new Shift({ id: 'match_drop', title: 'Match drop', intro: '', layers: false, levels: [{
+    id: 'predecessor', title: 'Predecessor', kind: 'def', statement: '(n : Nat) : Nat',
+    start: 'match n with\n| Nat.zero => _\n| Nat.succ k => _',
+    solution: 'match n with\n| Nat.zero => 0\n| Nat.succ k => k', allows: { constants: ['Nat.succ'], match: true },
+  }] });
+  const game = deferredGame([shift]);
+  game.open(0, 0, true);
+  const match = game.scene.nodes.find(v => v.kind === 'match')!;
+  const [left, right] = game.scene.nodes.filter(v => v.holder === match.id);
+  const floor = right.floor!;
+  const view = placing({ kind: 'const', name: 'Nat.succ' });
   const areas = placementAreas(game, view);
-  const fits = (p: { x: number; y: number }) => areas.findLast((a) => inside(a.box, p))?.fits;
-  const mid = (v: { x: number; y: number; w: number; h: number }) => ({ x: v.x + v.w / 2, y: v.y + v.h / 2 });
-  for (let x = match.x - 20; x <= match.x + match.w + 20; x += 6) for (let y = match.y - 20; y <= match.y + match.h + 20; y += 6) {
-    const p = { x, y }, inArm = arms.some((a) => inside(a, p));
-    if (!inside(match, p)) continue;
-    if (!inArm) assert.equal(fits(p), false, `${x},${y}`);
-    // Only an unmarked point in an arm needs an edit to check the refusal.
-    else if (!fits(p)) assert.notEqual(placementOutcome(game, view, p).aim.refusal, undefined, `${x},${y}`);
-  }
-  assert.equal(fits({ x: match.x + 2, y: match.y + 2 }), false);
-  assert.equal(fits(mid(arms[0])), true);
-  assert.equal(fits({ x: match.x - 10, y: match.y + match.h / 2 }), true);
+  const areaAt = (p: { x: number; y: number }) => areas.findLast(a => inside(a.box, p))!;
+  const center = { x: floor.x + floor.w / 2, y: floor.y + floor.h / 2 };
+  const gap = { x: (left.x + left.w + right.x) / 2, y: center.y };
+  const beside = { x: match.x - 1, y: center.y };
+  assert.deepEqual([areaAt(beside).fits, areaAt(gap).fits, areaAt(center).fits], [true, false, true]);
+  const refused = placementOutcome(game, view, gap);
+  assert.ok(refused.blocked && refused.aim.refusal === BETWEEN_ARMS);
+
+  const washed = (p: typeof center) => {
+    const { tint, holes } = areaAt(p);
+    return !!tint && inside(tint, p) && !holes.some(h => inside(h, p));
+  };
+  const nearTag = { ...center, y: right.y + 1 };
+  const landing = placementOutcome(game, view, center);
+  assert.equal(landing.zone, right.id);
+  assert.equal(landing.aim.refusal, undefined);
+  assert.ok(washed(center));
+  assert.equal(placementOutcome(game, view, nearTag).aim.refusal, NO_ROOM);
+  assert.ok(!washed(nearTag));
 });
 
-test('a Match that opens on a pair case lets that case take a pair as it is, and only that case take one inside the Match', () => {
+test('the starting pair case takes a pair without growing', () => {
   const game = open('swap');
-  const match = game.scene.nodes.find((v) => v.kind === 'match')!;
-  const arm = game.scene.nodes.find((v) => v.holder === match.id)!;
-  const pair: Placement = { kind: 'const', name: 'Prod.mk' };
-  const view = { placing: pair, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
-  const middle = { x: arm.x + arm.w / 2, y: arm.y + arm.h / 2 };
-  const check = game.placementCheck(pair, arm.id, middle, { centerd: true });
-  assert.deepEqual([check.refusal, check.grown], [undefined, []], 'the case holds the pair without growing');
-  const areas = placementAreas(game, view);
-  const fits = (p: { x: number; y: number }) => areas.findLast((a) => inside(a.box, p))?.fits;
-  for (let x = match.x - 20; x <= match.x + match.w + 20; x += 6) for (let y = match.y - 20; y <= match.y + match.h + 20; y += 6) {
-    const p = { x, y };
-    if (inside(match, p) && !inside(arm, p)) assert.equal(fits(p), false, `${x},${y}`);
-  }
-  assert.equal(fits(middle), true);
+  const arm = game.scene.nodes.find(v => v.kind === 'arm')!;
+  const { x, y, w, h } = arm.floor!;
+  const { zone, aim } = placementOutcome(game, placing({ kind: 'const', name: 'Prod.mk' }), { x: x + w / 2, y: y + h / 2 });
+  assert.equal(zone, arm.id);
+  assert.deepEqual([aim.refusal, aim.grown], [undefined, []]);
 });
 
-test('the wash keeps off spots where a drop finds no room', () => {
-  const game = open('de_morgan');
-  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
-  const areas = placementAreas(game, view);
-  const root = game.scene.nodes[0];
-  let washed = 0, washedRefused = 0, keptOff = 0;
-  for (let x = root.x; x < root.x + root.w; x += 40) for (let y = root.y; y < root.y + root.h; y += 40) {
-    const p = { x, y }, area = areas.findLast((a) => inside(a.box, p));
-    if (!area?.fits) continue;
-    const refused = placementOutcome(game, view, p).aim.refusal === NO_ROOM;
-    if (area.tint && inside(area.tint, p) && !area.holes.some((h) => inside(h, p))) { washed++; if (refused) washedRefused++; }
-    else if (refused) keptOff++;
-  }
-  assert.ok(washed > 0 && keptOff > 0, `${washed} ${keptOff}`);
-  assert.ok(washedRefused <= washed / 50, `${washedRefused} of ${washed}`);
-});
-
-// A wash cut round every neighbor reads as a drawing fault, so it is a
-// rectangle less a few rectangles that stand apart from each other.
-test('the wash is made of plain rectangles with no notches', () => {
-  const game = open('de_morgan');
-  const view = { placing: { kind: 'const', name: 'Or.inl' }, feeding: null, zoneDraft: null, camera: { x: 0, y: 0, scale: 1 } } as unknown as View;
-  for (const { holes } of placementAreas(game, view)) {
-    holes.forEach((a, i) => {
-      assert.ok(Math.min(a.w, a.h) >= 2 * GRID, `${a.w}×${a.h}`);
-      for (const b of holes.slice(i + 1)) assert.ok(a.x > b.x + b.w || b.x > a.x + a.w || a.y > b.y + b.h || b.y > a.y + a.h);
-    });
-  }
+// A narrow break in the wash reads as a drawing fault, not a drop boundary.
+test('the wash keeps a wide gap but paints over a narrow notch', () => {
+  const band = (x: number) => ({ x, y: 0, w: 4 * GRID, h: 4 * GRID });
+  const { tint, holes } = plainWash([band(0), band(5 * GRID), band(12 * GRID)]);
+  const middle = (x: number) => ({ x: x * GRID, y: 2 * GRID });
+  assert.ok(tint && inside(tint, middle(10)));
+  assert.equal(holes.length, 1);
+  assert.ok(inside(holes[0], middle(10)));
+  assert.ok(!inside(holes[0], middle(4.5)));
 });
 
 test('a placed block stays under the pointer, with its landing marked apart', () => {

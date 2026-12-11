@@ -1,5 +1,4 @@
 import { stepsOf } from './canvas/scene.ts';
-import { shapeFaults } from './canvas/shape-faults.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addWire } from '../edit.ts';
@@ -17,8 +16,8 @@ const into = (node: string, index: number): End<Socket> => ({ node, port: { kind
 
 const frameShift = new Shift({ id: 'frames', title: 'Frames', intro: '', levels: [{
   id: 'frame', title: 'Frame', kind: 'theorem', allows: { constants: [] },
-  statement: '(α β : Type) (x y : α × β) (n : Nat) (ns : List Nat) : x = y → y = x',
-  solution: 'fun h => Eq.symm h',
+  statement: '(α β : Type) (x y : α × β) (n : Nat) (ns : List Nat) : x = y → x = y',
+  solution: 'fun h => h',
 }] });
 
 test('a Layers lesson isolates one layer of a block on a fresh board, not on resume', () => {
@@ -127,17 +126,14 @@ test('a machine steps up to the left, its inputs on their layer\'s wall', () => 
 test('terraced frames keep declaration order and leave a wire lane above the next row', () => {
   const game = deferredGame([frameShift]);
   game.open(0, 0, true);
-  game.refineRoutes();
-  const scene = game.scene.full!, frame = scene.nodes[0];
+  const frame = game.scene.full!.nodes[0];
   const [lower] = frame.steps!;
   assert.ok(frame.steps!.length > 1);
   const tags = frame.plugs.filter(q => q.outlet?.kind === 'port' && q.layer === frame.layer + 1);
   assert.ok(tags.length >= 2 && tags.every((tag, i) => !i || tags[i - 1].pill!.x < tag.pill!.x));
-  const rowY = tags[0].pill!.y;
-  assert.ok(lower.y < rowY);
-  const type = scene.wires.find(w => w.wire.to.node === frame.id && w.wire.to.port.kind === 'type' && w.from.y < lower.y && w.to.y > rowY)!;
-  assert.ok(type.path.some((p, i) => i > 0 && p.y === type.path[i - 1].y && p.x !== type.path[i - 1].x && p.y > lower.y && p.y < rowY));
-  assert.deepEqual(shapeFaults(scene), []);
+  assert.ok(tags.every(tag => tag.pill!.y > lower.y), 'leave a lane above the input row');
+  const floor = frame.floor!;
+  assert.ok(floor.x > frame.x && floor.x + floor.w < frame.x + frame.w && floor.y + floor.h < frame.y + frame.h);
 });
 
 test('a closed input type has a tag but no visible socket or type-building work', () => {

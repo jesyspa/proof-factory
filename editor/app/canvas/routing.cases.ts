@@ -1,17 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { remember, routeAround, straighten, wireWidth } from './routing.ts';
+import type { Pt, Rect } from '../board.ts';
+import { JOG, remember, routeAround, straighten, wireWidth } from './routing.ts';
 
 const from = (x: number, y: number) => ({ at: { x, y }, side: 'bottom' as const });
 const to = (x: number, y: number) => ({ at: { x, y }, side: 'top' as const });
 
-test('a type wire takes the gutter around a zone it does not enter', () => {
+function segments(path: Pt[]) {
+  return path.slice(1).map((b, i) => [path[i], b] as const);
+}
+
+const enters = ([a, b]: readonly [Pt, Pt], r: Rect) =>
+  Math.max(a.x, b.x) > r.x && Math.min(a.x, b.x) < r.x + r.w &&
+  Math.max(a.y, b.y) > r.y && Math.min(a.y, b.y) < r.y + r.h;
+
+test('a type wire takes the nearer gutter without needless short turns when it has room', () => {
   const zone = { x: 20, y: 30, w: 100, h: 140 };
   const a = from(100, 0), b = to(100, 200);
-  const path = routeAround(a, b, wireWidth('type'), [{ box: zone }], [])!;
+  const width = wireWidth('type');
+  const path = routeAround(a, b, width, [{ box: zone }], [])!;
   assert.deepEqual([path.at(0), path.at(-1)], [a.at, b.at]);
-  const side = path.find((p, i) => i && p.y >= 170 && path[i - 1].y <= 30);
-  assert.ok(side && side.x >= 124 && side.x < 130, 'takes the adjacent right-hand gutter');
+  assert.ok(segments(path).every(([p, q]) => p.x === q.x || p.y === q.y));
+  assert.ok(!segments(path).some(s => enters(s, { x: zone.x - width, y: zone.y - width, w: zone.w + 2 * width, h: zone.h + 2 * width })));
+  assert.ok(path.every(p => p.x >= a.at.x), 'takes the nearer right gutter');
+  const turns = path.filter((p, i) => {
+    const before = path[i - 1], after = path[i + 1];
+    return before && after && before.x !== after.x && before.y !== after.y;
+  });
+  assert.ok(turns.length >= 2);
+  assert.ok(segments(turns).every(([p, q]) => Math.hypot(p.x - q.x, p.y - q.y) >= JOG - .5));
 });
 
 test('a wire can go around the end of a short perpendicular track in an empty gutter', () => {
@@ -52,14 +69,11 @@ test('a wire with both ends off layer 0 runs around it, mid-band, and enters fro
   const path = routeAround(a, b, wireWidth('type'), [plate], [], room)!;
   assert.deepEqual([path.at(0), path.at(-1)], [a.at, b.at]);
   const { floor } = room;
-  for (const [i, p] of path.slice(1, -2).entries()) {
-    const q = path[i + 2];
-    const crosses = Math.max(p.x, q.x) > floor.x && Math.min(p.x, q.x) < floor.x + floor.w &&
-      Math.max(p.y, q.y) > floor.y && Math.min(p.y, q.y) < floor.y + floor.h;
-    assert.ok(!crosses, `stays off the floor: ${JSON.stringify([p, q])}`);
-  }
-  assert.ok(path.some(p => p.x === 285 || p.x === 15), 'takes the middle of a side band');
-  assert.ok(path.some(p => p.y === 245), 'takes the middle of the bottom band');
+  assert.ok(!segments(path.slice(0, -1)).some(s => enters(s, floor)), 'only the final lead may enter the floor');
+  const approach = path.at(-2)!;
+  assert.equal(approach.x, b.at.x);
+  assert.ok(approach.y > floor.y + floor.h, 'approaches from the bottom gutter');
+  assert.ok(path.every(p => p.y >= a.at.y), 'does not rise above its source');
 });
 
 test('a wire keeps clear of a wall it may cross', () => {

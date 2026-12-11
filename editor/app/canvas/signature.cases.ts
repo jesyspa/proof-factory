@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChapter } from '../../../campaign/read.mjs';
-import { Shift } from '../../level.ts';
 import { assignLayers } from '../layers.ts';
 import { show } from '../../../core/show.ts';
 import { Prop, pi, variable } from '../../../core/terms.ts';
 import type { Term } from '../../../core/terms.ts';
-import { nightlyTest } from '../../../test-support/nightly.ts';
-import { deferredGame, layered } from '../game-fixture.ts';
+import { deferredGame, shiftFixtures } from '../game-fixture.ts';
 import { K } from './geometry.ts';
 import { hasSignature, readParts } from './parts.ts';
-import { renderScene } from './render.ts';
-import { TOP } from './signature-layout.ts';
-import type { ChartWire } from './signature-layout.ts';
 import { signatureInset, signatureTypes } from './signature.ts';
-import { PALETTES } from './theme.ts';
 
 test('only exposed binders count as dependencies; variable names alone do not', () => {
   const a = variable('α'), ambient = variable('α');
@@ -28,12 +21,11 @@ test('only exposed binders count as dependencies; variable names alone do not', 
 });
 
 test('a type input’s own source feeds the value typed by it, whatever the screen order of the tags', () => {
-  const game = deferredGame([new Shift(readChapter('fixtures/boards.json'))]);
-  const i = game.outline[0].levels.findIndex(l => l.id === 'swap');
-  game.open(0, i, true);
-  game.load(game.shift.machine(i, { solution: true }));
-  game.setRange({ lower: 0, upper: game.layers.max });
-  const pair = game.scene.full!.nodes.find(v => v.title === 'pair' && v.plugs.filter(q => q.socket?.kind === 'arg').length === 4)!;
+  const shifts = shiftFixtures('fixtures/boards.json');
+  const game = deferredGame(shifts);
+  game.open(0, shifts[0].index.get('swap')!, true);
+  assert.equal(game.place({ kind: 'const', name: 'Prod.mk' }, game.machine.nodes[0].id), undefined);
+  const pair = game.scene.full!.byId.get(game.machine.nodes.at(-1)!.id)!;
   const inset = signatureInset(pair, 12, game.shift.core)!;
   const arg = (n: number) => pair.plugs.find(q => q.socket?.kind === 'arg' && q.socket.index === n)!;
   const sourceX = (q: ReturnType<typeof arg>) => (q.at.x - pair.x) / inset.unit;
@@ -46,7 +38,7 @@ test('a type input’s own source feeds the value typed by it, whatever the scre
 });
 
 test('a flat board keeps the input its claim mentions, and the Match on it', () => {
-  const shift = new Shift(readChapter('fixtures/boards.json'));
+  const [shift] = shiftFixtures('fixtures/boards.json');
   const machine = shift.machine(shift.index.get('both_same')!);
   const { core, machines } = shift.check(shift.index.get('both_same')!, machine);
   const { analysis } = machines.at(-1)!;
