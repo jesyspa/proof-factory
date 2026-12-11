@@ -8,8 +8,9 @@ import { deferredGame } from './app/game-fixture.ts';
 import { loadShifts } from './app/state.ts';
 import { campaignWorkspace } from './campaign.ts';
 import { checkShift } from './check.ts';
-import { addBlock, removeNode, removeWire } from './edit.ts';
-import type { Machine } from './graph.ts';
+import { removeNode, removeWire } from './edit.ts';
+import { rootOf } from './graph.ts';
+import type { End, Machine, MachineZone, Outlet } from './graph.ts';
 import { applyJobHint, nextJobHint } from './job-hint.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
@@ -128,18 +129,66 @@ test('locked statement parts and fixed wires cannot be removed', () => {
   if (fixedWire) assert.ok(removeWire(m, fixedWire.id));
 });
 
-test('a refused edit changes nothing, and an accepted one can be undone', () => {
-  const shifts = loadShifts([readChapter(wiringFile)]);
-  const game = deferredGame(shifts, memory());
-  game.open(0, 1);
-  const before = JSON.stringify(game.machine);
-  assert.ok(game.edit((m) => removeNode(m, m.nodes.find((n) => n.kind === 'machine')!.id)));
-  assert.equal(JSON.stringify(game.machine), before);
-  const root = game.machine.nodes.find((n) => n.kind === 'machine')!;
-  assert.equal(game.edit((m) => { addBlock(m, { kind: 'build' }, root.id); }), undefined);
-  assert.notEqual(JSON.stringify(game.machine), before);
+function inputFrom(root: MachineZone, name: string): End<Outlet> {
+  const port = root.ports.find((p) => p.name === name);
+  assert.ok(port);
+  return { node: root.id, port: { kind: 'port', port: port.id } };
+}
+
+test('wiring a proof through a Build solves the job; undo and redo recheck it', () => {
+  const shift = new Shift(readChapter(wiringFile));
+  const game = deferredGame([shift]);
+  game.open(0, shift.index.get('build')!);
+  const root = rootOf(game.machine)!;
+  const build = game.machine.nodes.find((n) => n.kind === 'build')!;
+  const start = structuredClone(game.machine);
+  assert.ok(game.remove({ kind: 'node', id: root.id }));
+  assert.deepEqual(game.machine, start);
+  assert.equal(game.history.canUndo, false);
+  assert.equal(game.wire(inputFrom(root, 'h'), { node: build.id, port: { kind: 'fn' } }), undefined);
+  assert.equal(game.wire(inputFrom(root, 'hp'), { node: build.id, port: { kind: 'arg', index: 0 } }), undefined);
+  const undelivered = structuredClone(game.machine);
+  assert.equal(game.solved, false);
+  assert.equal(game.wire({ node: build.id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } }), undefined);
+  assert.equal(game.solved, true);
+  const delivered = structuredClone(game.machine);
   assert.equal(game.undo(), true);
-  assert.equal(JSON.stringify(game.machine), before);
+  assert.deepEqual(game.machine, undelivered);
+  assert.equal(game.solved, false);
+  assert.equal(game.redo(), true);
+  assert.deepEqual(game.machine, delivered);
+  assert.equal(game.solved, true);
+});
+
+test('first-present grading rejects defaulting when only the first option is present', () => {
+  // Use the grading key without depending on the live job's starter or layout.
+  const shift = new Shift(parseChapter({ id: 'TypeOperators', title: 'Options', intro: 'Option grading fixture.', layers: false, levels: [{
+    id: 'first_of', title: 'First present', kind: 'def', statement: '(a b : Option Nat) (d : Nat) : Nat',
+    allows: { constants: [], match: true, self: false, blueprint: false, build: false, lambda: false },
+    start: `match b with
+  | Option.none => _
+  | Option.some y => match a with
+    | Option.none => y
+    | Option.some x => x`,
+    solution: `match a with
+  | Option.none => match b with
+    | Option.none => d
+    | Option.some y => y
+  | Option.some x => x`,
+  }] }, 'first-present fixture'));
+  const game = deferredGame([shift]);
+  game.open(0, 0);
+  const root = rootOf(game.machine)!;
+  const outer = game.machine.nodes.find((n) => n.kind === 'match' && n.zone === root.id)!;
+  const empty = game.machine.nodes.find((n) => n.kind === 'arm' && n.match === outer.id && n.ctor === 'Option.none')!;
+  assert.equal(game.wire(inputFrom(root, 'd'), { node: empty.id, port: { kind: 'result' } }), undefined);
+  const { verdict } = game.result.machines.at(-1)!;
+  assert.ok(verdict.definition);
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(game.solved, false);
+
+  game.load(shift.machine(0, { solution: true }));
+  assert.equal(game.solved, true);
 });
 
 test('a blueprint input takes a wire after the blueprint is made', () => {

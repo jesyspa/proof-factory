@@ -358,7 +358,10 @@ const suiteTable = {
 
   TypeOperators: {
     with_default: examples([[three, none(nat)], [three, some(nat, two)]]),
-    first_of: examples([[none(nat), none(nat), three], [none(nat), some(nat, two), three], [some(nat, one), some(nat, two), three]]),
+    first_of: examples([
+      [none(nat), none(nat), three], [some(nat, two), none(nat), num(9)],
+      [none(nat), some(nat, two), three], [some(nat, one), some(nat, two), three],
+    ]),
     split_sides: examples([[left(nat, bool, three)], [right(nat, bool, yes)]]),
     // An equation, so that no example spells out the type.
     MaybePair: [open([], (f) => [f, call('Option', pairType(nat, bool))])],
