@@ -7,7 +7,7 @@
     {
       "id": "same",
       "title": "Identity",
-      "intro": "The output is the input value unchanged, whatever its type. The arrows of Layers set the lowest layer on show, blue, and the highest, black. Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
+      "intro": "The output is the input value unchanged, whatever its type. Layers sets the lowest layer shown (blue) and the highest (black). Until the black one is raised to 1, {canvasLevel:1} shows only faintly around the board.",
       "kind": "def",
       "statement": "(α : Type) (x : α) : α",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },

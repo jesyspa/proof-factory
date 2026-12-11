@@ -200,6 +200,90 @@ const goals = {
   },
 };
 
+/** @type {Record<string, Record<string, string>>} */
+const readings = {
+  PropositionalLogic: {
+    both: 'p and q',
+    swap_and: 'q and p',
+    either_left: 'p or q',
+    compose: 'if p, then r',
+    from_curried: 'if both p and q, then r',
+    modus_tollens: 'not p',
+    double_negation: 'not not p',
+    not_or_to_and_not: 'neither p nor q',
+    or_not_to_not_and: 'not both p and q',
+    iff_make: 'p if and only if q',
+    and_or: 'either both p and q, or both p and r',
+    not_iff: 'not p if and only if not q',
+  },
+  PredicateLogic: {
+    pick_claim: 'Q holds for 3',
+    generalize: 'for every x, Q x',
+    forall_trans: 'for every x, Q x',
+    some_number: 'there is a number n with Q n',
+    witness: 'there is an x with P x',
+    match_exists: 'there is an x with P x',
+    not_exists: 'there is no x with P x',
+    forall_not: 'for every x, not P x',
+    moved_witness: 'there is a y with Q y',
+  },
+  ClassicalLogic: {
+    de_morgan: 'not p or not q',
+    forall_em: 'either every number satisfies P or not every number does',
+    no_counterexample: 'for every x, P x',
+    exists_counterexample: 'there is an x for which P fails',
+  },
+  Equality: {
+    reflexive: 'a equals itself',
+    symmetric: 'b equals a',
+    substitute: 'P holds for b',
+    flip_rule: 'a equals what f gives for a',
+    chain_two: 'a equals c',
+    equation_chain: 'a equals c',
+    congruence: 'f gives the same result for a and b',
+    congr_chain: 'g gives c for a',
+    both_arguments: 'f gives the same result for a and c as for b and d',
+    through_witness: 'f gives b for a',
+  },
+  ComputationAndCases: {
+    two_plus_two: 'two plus two is four',
+    both_false: 'testing whether true and false are both true gives false',
+    both_same: 'testing two copies of the same Bool gives back that Bool',
+    either_order: 'testing whether both Bools are true gives the same result in either order',
+    use_the_result: 'a is true',
+  },
+  InductionOnNumbers: {
+    add_succ: 'adding m to the number after n gives one more than m plus n',
+    succ_congr: 'the number after a equals the number after b',
+    zero_add: 'zero plus n is n',
+    succ_add: 'adding n to the number after m gives one more than m plus n',
+    add_assoc: 'adding a and b first gives the same sum as adding b and c first',
+    mul_one: 'n times one is n',
+    add_comm: 'swapping the two numbers leaves their sum unchanged',
+    add_right_comm: 'swapping the last two numbers leaves the sum unchanged',
+    double_is_sum: 'doubling n gives the same result as adding n to itself',
+  },
+  InductionOnListsAndTrees: {
+    length_append: 'the length of the joined list is the sum of the two lengths',
+    append_nil: 'joining an empty list onto xs leaves xs unchanged',
+    reverse_append_singleton: 'reversing xs with x at the end gives the reversed xs with x at the front',
+    reverse_reverse: 'reversing a list twice gives back the original list',
+    mirror_mirror: 'swapping left and right at every branch twice gives back the original tree',
+    length_reverse: 'reversing a list leaves its length unchanged',
+  },
+  InductivePredicates: {
+    even_four: 'four is even',
+    even_double: 'twice n is even',
+    even_add: 'm plus n is even',
+    even_half: 'there is a number k whose double is n',
+    even_or_next: 'n is even or the number after n is even',
+    even_iff_double: 'n is even if and only if it is twice some number',
+  },
+  IndexedData: {
+    count_is_index: 'counting the values in the row gives its length n',
+  },
+};
+
 // The proposition follows this phrase in the goal line for a theorem.
 export const proofGoal = 'A proof of';
 

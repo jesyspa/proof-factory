@@ -9,6 +9,7 @@
       "id": "reflexive",
       "title": "Itself",
       "kind": "theorem",
+      "intro": "The board brings in a value, not a proof. “refl” needs only that one value because both sides of the output name it.",
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Eq.refl"],
