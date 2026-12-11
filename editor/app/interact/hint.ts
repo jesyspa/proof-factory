@@ -37,6 +37,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
       }
       case 'block': return [node(step.reuse ?? step.zone), ...(step.reuse ? [node(step.zone)] : [])];
       case 'number': return [node(step.node), target(`${selector('stepnumber', step.node)}${selector('delta', String(step.delta))}`)];
+      case 'trim-build': return [node(step.node), target(`${selector('stepbuild', step.node)}${selector('delta', '-1')}`)];
       case 'dock': return [node(step.node), svg.querySelector(selector('addport', step.node))];
       case 'blueprint': return [node(step.node)];
     }
@@ -132,7 +133,7 @@ export function setupHint(ctx: Ctx, button: HTMLButtonElement, enabled: () => bo
       case 'wire': game.revealTargets(step.from, step.to); break;
       case 'output': case 'socket': game.revealTargets(step.to); break;
       case 'block': game.revealTargets({ node: step.zone }, ...(step.reuse ? [{ node: step.reuse }] : [])); break;
-      case 'number': case 'dock': case 'blueprint': game.revealTargets({ node: step.node }); break;
+      case 'number': case 'trim-build': case 'dock': case 'blueprint': game.revealTargets({ node: step.node }); break;
     }
   }
 

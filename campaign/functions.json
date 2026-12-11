@@ -200,7 +200,7 @@
       "values": [{}],
       "toolValues": ["Color.blue", "Shape.arrow"],
       "allows": { "constants": ["Color.yellow", "Image.paint", "Image.stack"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "solution": "fun c s => Image.stack (Image.paint c s) (Image.paint Color.yellow s)",
+      "solution": "fun (c : Color) s => Image.stack (Image.paint c s) (Image.paint Color.yellow s)",
       "intro": "This blueprint already has a color input and both “paint” blocks. The blueprint’s + button, Add input, makes room for a shape that can feed both.",
       "highlights": ["input"],
       "start": { "detached": "fun (c : Color) => Image.stack (Image.paint c _) (Image.paint Color.yellow _)" },

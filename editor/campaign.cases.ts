@@ -20,7 +20,7 @@ import { assignLayers, layerOf } from './app/layers.ts';
 import { rootOf } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift, startMachine } from './level.ts';
-import { starterParts } from './job-hint.ts';
+import { nextJobHint, starterParts } from './job-hint.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
 test('manifest validation identifies the bad entry before fetching chapters', () => {
@@ -159,6 +159,30 @@ test('an empty blueprint has room to work and feeds a Build from the left', () =
   const { x, y, w, h } = zone.floor!;
   const { refusal, grown } = game.placementCheck({ kind: 'lambda', blueprint: true }, zone.id, { x: x + w / 2, y: y + h / 2 }, { centerd: true });
   assert.deepEqual([refusal, grown], [undefined, []]);
+});
+
+test('Hint trims an unwired trailing input on a supplied Build', () => {
+  const shift = new Shift(parseChapter({ id: 'fixture', title: 'Fixture', intro: 'Fixture', levels: [{
+    id: 'forward', title: 'Forward', kind: 'theorem', statement: '(p q : Prop) (hp : p) (hq : q) : q → p',
+    allows: { constants: [], blueprint: true, build: true, lambda: true },
+    start: { detached: 'let f := fun (x : p) (y : q) => x; f hp _' },
+    solution: 'let f := fun (x : p) (y : q) => x; f hp',
+  }] }, 'fixture'));
+  const game = deferredGame([shift]);
+  game.open(0, 0, true);
+  const starter = game.machine, { ref, unseen } = game.hintGuide(starter);
+  const build = starter.nodes.find(n => n.kind === 'build')!, root = rootOf(starter)!;
+  const hint = () => nextJobHint(game.machine, ref, game.analysis, { starter, unseen });
+  assert.equal(game.wire({ node: root.id, port: { kind: 'port', port: root.ports[3].id } },
+    { node: build.id, port: { kind: 'arg', index: 1 } }), undefined);
+  assert.notEqual(hint().kind, 'trim-build');
+  assert.ok(game.undo());
+  const trim = hint();
+  assert.ok(trim.kind === 'trim-build' && trim.node === build.id);
+  game.applyHint(trim);
+  assert.deepEqual(game.machine.wires, starter.wires);
+  assert.equal(game.buildSteps(build.id)?.count, 1);
+  assert.equal(hint().kind, 'wire');
 });
 
 function checkJob(shift: Shift, i: number, game?: ReturnType<typeof deferredGame>) {

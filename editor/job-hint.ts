@@ -14,6 +14,7 @@ export type HintStep =
   | { kind: 'wire'; from: End<Outlet>; to: End<Socket> }
   | { kind: 'block'; ref: Block; zone: NodeId; reuse?: NodeId; container?: Container; feeds?: End<Socket> }
   | { kind: 'number'; node: NodeId; delta: -1 | 1 }
+  | { kind: 'trim-build'; node: NodeId }
   | { kind: 'dock'; node: NodeId; name: string; abstracted: boolean }
   | { kind: 'blueprint'; node: NodeId; ref: Node; sockets: Socket[] };
 
@@ -29,13 +30,14 @@ function translate<P extends Port>(p: P, from: Node, to: Node): P | undefined {
   return port && { ...p, port: port.id };
 }
 
-function samePart(n: Node, r: Node, tuneNumber = false) {
+function samePart(n: Node, r: Node, tune = false) {
   if (n.kind !== r.kind) return false;
   if (n.kind === 'const' && r.kind === 'const' && n.name !== r.name &&
-      !(tuneNumber && numeral(n.name) && numeral(r.name))) return false;
+      !(tune && numeral(n.name) && numeral(r.name))) return false;
   if (n.kind === 'sort' && r.kind === 'sort' && n.level !== r.level) return false;
   if (n.kind === 'arm' && r.kind === 'arm' && n.ctor !== r.ctor) return false;
-  if (n.kind === 'build' && r.kind === 'build' && n.applyCount != null && n.applyCount !== r.applyCount) return false;
+  if (n.kind === 'build' && r.kind === 'build' && n.applyCount != null && n.applyCount !== r.applyCount &&
+      !(tune && r.applyCount != null && r.applyCount < n.applyCount)) return false;
   if (isZone(n) && isZone(r) && (n.kind === 'lambda' || n.kind === 'pi' ? n.ports.length > r.ports.length : n.ports.length !== r.ports.length)) return false;
   return caps(n).every(({ socket }) => {
     const s = translate(socket, n, r);
@@ -85,11 +87,18 @@ function correspondence(board: Machine, ref: Machine, loose: ReadonlySet<NodeId>
     spare: parts.filter(n => loose.has(n.id) && !mapping.has(n.id)) };
 }
 
+// Only wired starter Builds are eligible; matching still checks all pipes and caps.
+function trimmableBuilds(board: Machine, starter: Machine) {
+  const fed = (m: Machine, id: NodeId) => m.wires.some(w => w.to.port.kind === 'fn' && w.to.node === id);
+  return board.nodes.filter(n => n.kind === 'build' && n.applyCount != null && fed(board, n.id) && fed(starter, n.id) &&
+    starter.nodes.some(s => s.id === n.id && s.kind === 'build' && s.applyCount != null && s.applyCount >= n.applyCount!)).map(n => n.id);
+}
+
 // The supplied parts by reference ID. Filling a hole can renumber everything
-// after it, and a starting Number can be a different value in the solution.
+// after it, and starting Numbers and Builds can be adjusted in place.
 export function starterParts(start: Machine, ref: Machine) {
-  const numbers = new Set(start.nodes.filter(n => n.kind === 'const' && numeral(n.name)).map(n => n.id));
-  return correspondence(start, ref, new Set(), numbers)?.mapped;
+  const numbers = start.nodes.filter(n => n.kind === 'const' && numeral(n.name)).map(n => n.id);
+  return correspondence(start, ref, new Set(), new Set([...numbers, ...trimmableBuilds(start, start)]))?.mapped;
 }
 
 // What keeps the board off the reference path: one wire, else one block. With
@@ -135,13 +144,14 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
       !board.wires.some(w => w.from.node === n.id || w.to.node === n.id) && !board.nodes.some(p => parent(p) === n.id);
   }).map(n => n.id));
   let match = correspondence(board, ref, loose);
-  if (!match && numerals && starter) {
-    // A wired starter Number can be adjusted in place, but only when its pipes
-    // agree with the reference. Don't retune Numbers the player placed.
+  if (!match && starter) {
+    // Only wired starter parts can be adjusted in place.
     const sources = (m: Machine) => new Set(m.wires.map(w => w.from.node));
     const before = sources(starter), now = sources(board);
-    const tunable = new Set(starter.nodes.filter(n => n.kind === 'const' && numeral(n.name) &&
-      before.has(n.id) && now.has(n.id)).map(n => n.id));
+    const numbers = numerals ? starter.nodes.filter(n => n.kind === 'const' && numeral(n.name) &&
+      before.has(n.id) && now.has(n.id) && board.nodes.some(live => live.id === n.id && live.kind === 'const'))
+      .map(n => n.id) : [];
+    const tunable = new Set([...numbers, ...trimmableBuilds(board, starter)]);
     if (tunable.size) match = correspondence(board, ref, loose, tunable);
   }
   if (!match) {
@@ -189,6 +199,9 @@ export function nextJobHint(board: Machine, ref: Machine, analysis: Pick<BoardAn
     }
     if (r.kind === 'const' && n.kind === 'const' && n.name !== r.name && numeral(n.name) && numeral(r.name)) {
       return { kind: 'number', node: n.id, delta: BigInt(n.name) < BigInt(r.name) ? 1 : -1 };
+    }
+    if (r.kind === 'build' && n.kind === 'build' && r.applyCount != null && n.applyCount != null && n.applyCount > r.applyCount) {
+      return { kind: 'trim-build', node: n.id };
     }
     if ((r.kind === 'lambda' || r.kind === 'pi') && isZone(n) && n.ports.length < r.ports.length) {
       const { id: port, name } = r.ports[n.ports.length];
@@ -290,7 +303,7 @@ export function blockBlueprintReference(ref: Machine, starter: Machine): Machine
   return m;
 }
 
-export type HintEdit = Exclude<HintStep, { kind: 'output' | 'socket' }>;
+export type HintEdit = Exclude<HintStep, { kind: 'output' | 'socket' | 'trim-build' }>;
 
 // Apply one step to the caller's edit copy, returning a refusal or the placed block.
 export function applyJobHint(m: Machine, step: HintEdit): { error?: string; placed?: NodeId } {

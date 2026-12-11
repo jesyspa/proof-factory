@@ -30,7 +30,7 @@ import { buildScene, local, plugOf, routedWires } from './canvas/scene.ts';
 import { Routes } from './canvas/routes.ts';
 import type { Scene } from './canvas/scene.ts';
 import { applyJobHint, blockBlueprintReference, starterParts } from '../job-hint.ts';
-import type { HintEdit } from '../job-hint.ts';
+import type { HintEdit, HintStep } from '../job-hint.ts';
 import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
 import type { JobId, Storage } from './persistence.ts';
@@ -844,7 +844,8 @@ export class Game {
     return toggleCap(m, zone, gap);
   });
   // Applies a hint on the layers its wires need. Returns the block it placed.
-  applyHint(step: HintEdit): NodeId | undefined {
+  applyHint(step: HintEdit | Extract<HintStep, { kind: 'trim-build' }>): NodeId | undefined {
+    if (step.kind === 'trim-build') { this.stepBuild(step.node, -1); return; }
     let placed: NodeId | undefined;
     const refused = this.edit(this.hintEdit(step, id => placed = id));
     return refused ? undefined : placed;
