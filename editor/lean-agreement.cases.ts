@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import fastTest from 'node:test';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { DeclaredType, Level } from '../campaign/schema.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
@@ -360,7 +359,7 @@ test('a Match index wired to a term that only reduces to the written one is the 
 
 // The index is known before the wire is checked in the second row, so the
 // wired `b` does not become the discriminant.
-fastTest('Match on `a = t`, t not a variable, exports `a` as a discriminant', () => {
+test('Match on `a = t`, t not a variable, exports `a` as a discriminant', () => {
   const inner = machines([level('eqField', '(P : Nat → Type) (a b : Nat) (w : a = Nat.add b 0 ∧ True) (x : P b) : P a',
     'match w with\n| And.intro h _ =>\n  (match h with\n  | Eq.refl _ => x)')], {
     edit({ machines: [m] }) {

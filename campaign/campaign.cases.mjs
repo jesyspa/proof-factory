@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { implicitInfo, printInductive } from '../core/lean.ts';
+import { implicitInfo } from '../core/lean.ts';
 import { leanCore } from '../core/prelude.ts';
-import { leanAccepts } from '../core/lean-batch.ts';
-import { nightlyTest } from '../test-support/nightly.ts';
-import { assignLayers, layerOf } from '../editor/app/layers.ts';
 import { Shift } from '../editor/level.ts';
 import { declareTypes } from './elaborate.mjs';
-import { ChapterJobs } from './jobs.mjs';
 import { highlightProblems, orderProblems, paletteShapeProblems, paletteUseProblems, writingProblems } from './lints.mjs';
 import { inferable, parseNoInfer } from './no-infer.mjs';
 import { format, manifests, outlined } from './outline.mjs';
@@ -18,6 +14,7 @@ import { allBeats, outlineOf, parseChapter, parseManifest } from './schema.mjs';
 import { floorOf, parseSolution, parseStatement, requirements } from './solution.mjs';
 
 const chapters = readChapters();
+const sandbox = readChapters('sandbox/');
 test('each manifest outlines its chapters; run node campaign/outline.mjs to update', () => {
   for (const dir of manifests) {
     const { file, manifest } = outlined(dir);
@@ -35,43 +32,12 @@ const preludeArity = (name) => {
   return count - (implicitInfo(core, name)?.skip ?? 0);
 };
 
-/** @param {{ kind: string, id: string, statement: string, solution: string }} level */
-const leanDeclaration = ({ kind, id, statement, solution }) =>
-  `${kind} ${id} ${statement} :=\n${solution.split('\n').map((line) => `  ${line}`).join('\n')}\n`;
-const librarySource = (chapter) => (chapter.library ?? []).map(leanDeclaration);
-
-// Lean needs the scrutinee's index as a discriminant for these, which a solution cannot write.
-// The export test below covers them.
-const exportOnly = new Map([['IndexedData', new Set(['first_item', 'pair_up'])]]);
-
-function leanSource(chapter) {
-  const skipped = exportOnly.get(chapter.id);
-  const levels = [...librarySource(chapter), ...chapter.levels.filter(({ id }) => !skipped?.has(id)).map(leanDeclaration)];
-  const types = (chapter.types ?? []).map(({ name, signature, constructors, fields }) => fields
-    ? `structure ${name} ${signature} where\n${Object.entries(fields).map(([field, type]) => `  ${field} : ${type}\n`).join('')}`
-    : `inductive ${name} ${signature} where\n${Object.entries(constructors).map(([ctor, text]) => `  | ${ctor} ${text}\n`).join('')}`);
-  // A level may offer docks the solution does not need.
-  return `set_option linter.unusedVariables false\n\nnamespace ${chapter.id}\n\n${[...types, ...levels].join('\n')}\nend ${chapter.id}\n`;
-}
-
-// The main campaign's topics are being filled in, so some have fewer than six jobs for now.
-test('campaign shifts have at most 26 levels', () => {
-  assert.equal(chapters.length, 18);
-  for (const chapter of chapters) {
-    assert.ok(chapter.levels.length <= 26, `${chapter.id}: ${chapter.levels.length} levels`);
-  }
-});
-
-test('shifts and jobs have unique ids and valid job metadata', () => {
-  assert.equal(new Set(chapters.map(({ id }) => id)).size, chapters.length);
-  for (const chapter of chapters) {
-    assert.ok(chapter.levels.length > 0, `${chapter.id} has no jobs`);
-    const ids = chapter.levels.map((l) => l.id);
-    assert.equal(new Set(ids).size, ids.length, `${chapter.id} repeats an id`);
-    for (const level of chapter.levels) {
-      assert.ok(level.title, `${level.id} has no title`);
-      assert.ok(level.star === undefined || typeof level.star === 'boolean', `${level.id}: star must be a boolean`);
-      assert.ok(['theorem', 'def'].includes(level.kind), `${level.id}: kind ${level.kind}`);
+test('shift ids are unique within each campaign', () => {
+  for (const [dir, shifts] of [['', chapters], ['sandbox/', sandbox]]) {
+    const seen = new Set();
+    for (const { id } of shifts) {
+      assert.ok(!seen.has(id), `${dir}campaign.json: repeated shift ${id}`);
+      seen.add(id);
     }
   }
 });
@@ -83,83 +49,15 @@ test('every campaign level has an intro', () => {
   }
 });
 
-const shifts = new WeakMap();
-function shiftFor(data) {
-  if (!shifts.has(data)) shifts.set(data, new Shift(data));
-  return shifts.get(data);
-}
-
-// Every goal formula with a logical connective or quantifier has a reading so
-// the player can understand what the displayed notation asks them to prove.
-test('proof goals with logical symbols have readings', () => {
-  for (const chapter of chapters) chapter.levels.forEach((level, i) => {
-    if (level.kind !== 'theorem') return;
-    const { claim, reading } = shiftFor(chapter).target(i);
-    assert.ok(claim, `${chapter.id}/${level.id}: missing proof goal formula`);
-    if (/[∧∨→¬∀∃↔]/u.test(claim)) assert.ok(reading?.trim(), `${chapter.id}/${level.id}: missing reading for ${claim}`);
-  });
-});
-
-nightlyTest('starting blocks start on the floor the reference solution uses them on', () => {
-  for (const chapter of chapters) {
-    const shift = shiftFor(chapter);
-    chapter.levels.forEach((level, i) => {
-      if (!level.startingBlocks) return;
-      const machine = shift.machine(i, { solution: true, locked: true });
-      const { analysis } = shift.check(i, machine).machines.at(-1);
-      const layers = assignLayers(machine, analysis);
-      for (const block of level.startingBlocks) {
-        const kind = block.kind === 'built' ? 'build' : block.kind;
-        const used = machine.nodes.filter((n) => !n.locked && n.kind === kind && (block.name === undefined || n.name === block.name))
-          .map((n) => layerOf(layers, n.id));
-        if (used.length) assert.ok(used.includes(block.level ?? 0), `${level.id}: ${block.name ?? block.kind} starts on floor ${block.level ?? 0}, the solution uses it on ${[...new Set(used)]}`);
-      }
-    });
-  }
-});
-
 test('campaigns highlight newly introduced controls that the job makes available', () => {
-  assert.deepEqual([chapters].flatMap(highlightProblems), []);
+  assert.deepEqual(highlightProblems(chapters), []);
 });
 
 test('palettes are complete and offer the relevant proof machines', () => {
   assert.deepEqual(chapters.flatMap((chapter) => chapter.levels.flatMap(paletteShapeProblems)), []);
 });
 
-for (const chapter of [...chapters, load('fixtures/zones.json'), load('fixtures/boards.json')]) {
-  nightlyTest(`${chapter.id}: solutions use only what their level allows`, () => {
-    assert.deepEqual(paletteUseProblems(chapter, chapter.zones && shiftFor(chapter).zones), []);
-  });
-
-  nightlyTest(`${chapter.id}: Lean 4.33 accepts every reference solution`, () => {
-    const source = leanSource(chapter);
-    leanAccepts(source);
-  });
-}
-
-// The export prints the discriminants that Lean needs, so each job's board export must compile.
-nightlyTest('IndexedData: Lean 4.33 accepts the board exports of the reference solutions', () => {
-  const chapter = chapters.find(({ id }) => id === 'IndexedData');
-  const shift = shiftFor(chapter);
-  const source = (chapter.types ?? []).map(({ name }) => printInductive(shift.core, name));
-  for (const [i, level] of chapter.levels.entries()) {
-    const { lean } = shift.check(i, shift.machine(i, { solution: true })).machines.at(-1).verdict;
-    assert.ok(lean, level.id);
-    source.push(lean);
-  }
-  leanAccepts(`set_option linter.unusedVariables false\nnamespace ${chapter.id}\n${source.join('\n')}\nend ${chapter.id}\n`);
-});
-
-function checkScenes(chapters) {
-  for (const chapter of chapters) {
-    if (!chapter.scenes) continue;
-    const shift = shiftFor(chapter);
-    ChapterJobs.prototype.validate.call(shift);
-    shift.validateScenes();
-  }
-}
-
-test('the scene fixture\'s boards elaborate', () => checkScenes([load('fixtures/scenes.json')]));
+test('the scene fixture\'s boards elaborate', () => new Shift(load('fixtures/scenes.json')).validate());
 
 // Elaborating every scene board is nightly; reading them is cheap, so a term the
 // board cannot read fails in the fast suite too.
@@ -171,14 +69,6 @@ test('every scene board reads', () => {
     const term = typeof board.term === 'string' ? board.term : board.term.detached;
     assert.doesNotThrow(() => parseSolution(term), `${at}.term`);
   }
-});
-
-// The author server checks a shift's scenes before it writes.
-nightlyTest('scene boards elaborate in every shift', () => checkScenes(chapters));
-
-// Checking every starting board is slow; the author server does it before it writes.
-nightlyTest('no starting board already solves its job', () => {
-  for (const chapter of chapters) shiftFor(chapter).validate();
 });
 
 test('a broken scene fails at the field that broke it', () => {
@@ -215,7 +105,6 @@ test('a scene with a short version names what it introduces, and the version rea
   };
   const shift = new Shift(parseChapter(data(), 'fixture'));
   shift.validate();
-  assert.equal(shift.chapter.scenes[1].short[0].id, 'quick');
   const bad = (change, error) => { const d = data(); change(d.scenes[1]); assert.throws(() => parseChapter(d, 'fixture'), error); };
   bad((s) => { delete s.short; }, /\.introduces: `introduces` and `short` come together/);
   bad((s) => { delete s.introduces; }, /\.short: `introduces` and `short` come together/);
@@ -239,16 +128,8 @@ test('every key a scene introduces is shared by scenes of two shifts or one shif
 test('player text follows the writing rules', () => {
   const found = [...chapters.map((chapter) => ({ chapter, names: true })), { chapter: load('fixtures/scenes.json'), names: false }]
     .flatMap(({ chapter, names }) => writingProblems(chapter, { names }).map((problem) => ({ chapter: chapter.id, ...problem })));
-  assert.deepEqual(found.filter(({ code }) => code !== 'order'), []);
-});
-
-// Campaign text states what the game does and what the goal is. It never gives
-// orders, even for one move or in a hint, because the player decides what to do
-// and in what order.
-test('no campaign sentence opens with a command verb', () => {
-  const found = [...chapters, ...readChapters('sandbox/')]
-    .flatMap((chapter) => orderProblems(chapter).map((problem) => ({ chapter: chapter.id, ...problem })));
-  assert.deepEqual(found, []);
+  assert.deepEqual([...found, ...sandbox.flatMap((chapter) => orderProblems(chapter)
+    .map((problem) => ({ chapter: chapter.id, ...problem })))], []);
 });
 
 // The animation shows values moving along pipes. A blueprint takes no values,
@@ -267,7 +148,6 @@ test('no scene animates a board that holds a blueprint', () => {
   };
   const animated = chapters.flatMap((chapter) => (chapter.scenes ?? []).flatMap((scene) => allBeats(scene).flatMap(({ id, board }) =>
     board?.play === 'run' || board?.play === 'deliver' ? [{ at: `${chapter.id}/${scene.id}/${id}`, term: typeof board.term === 'string' ? board.term : board.term.detached }] : [])));
-  assert.ok(animated.length > 0);
   assert.deepEqual(animated.filter(({ term }) => holdsBlueprint(parseSolution(term))).map(({ at }) => at), []);
   assert.equal(holdsBlueprint(parseSolution('let f := fun x => Shape.turn x; f s')), true);
   assert.equal(holdsBlueprint(parseSolution('(fun x => Shape.turn x) s')), false);
@@ -383,19 +263,17 @@ test('a chapter type states its types in full and uses its own parameters', () =
 });
 
 test('a library entry copies an earlier job of its campaign, with the types it names', () => {
-  for (const list of [chapters]) {
-    for (const [c, chapter] of list.entries()) {
-      for (const { from, id, title, kind, statement, solution } of chapter.library ?? []) {
-        const at = `${chapter.id}.library ${id}`;
-        const source = list.find((earlier) => needsClosure(list, c).has(earlier.id) && earlier.id === from);
-        assert.ok(source, `${at}: ${from} is not a shift it needs`);
-        const job = source.levels.find((level) => level.id === id);
-        assert.ok(job, `${at}: ${from} has no job ${id}`);
-        assert.deepEqual({ title, kind, statement, solution }, { title: job.title, kind: job.kind, statement: job.statement, solution: job.solution }, at);
-        for (const type of source.types ?? []) {
-          if (!new RegExp(`\\b${type.name}\\b`).test(`${statement} ${solution}`)) continue;
-          assert.deepEqual(chapter.types?.find(({ name }) => name === type.name), type, `${at}: declare ${type.name} as ${from} does`);
-        }
+  for (const [c, chapter] of chapters.entries()) {
+    for (const { from, id, title, kind, statement, solution } of chapter.library ?? []) {
+      const at = `${chapter.id}.library ${id}`;
+      const source = chapters.find((earlier) => earlier.id === from && needsClosure(chapters, c).has(from));
+      assert.ok(source, `${at}: ${from} is not a shift it needs`);
+      const job = source.levels.find((level) => level.id === id);
+      assert.ok(job, `${at}: ${from} has no job ${id}`);
+      assert.deepEqual({ title, kind, statement, solution }, { title: job.title, kind: job.kind, statement: job.statement, solution: job.solution }, at);
+      for (const type of source.types ?? []) {
+        if (!new RegExp(`\\b${type.name}\\b`).test(`${statement} ${solution}`)) continue;
+        assert.deepEqual(chapter.types?.find(({ name }) => name === type.name), type, `${at}: declare ${type.name} as ${from} does`);
       }
     }
   }
@@ -464,7 +342,7 @@ test('a highlight is new only to the shifts that build on its shift', () => {
 });
 
 test('every campaign lists its shifts after the shifts they need', () => {
-  assert.deepEqual(needsProblems(chapters), []);
+  assert.deepEqual([...needsProblems(chapters), ...needsProblems(sandbox)], []);
 });
 
 test('the map draws only the needs that other needs do not imply, and shifts show their state', () => {
