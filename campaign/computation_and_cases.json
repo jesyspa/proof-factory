@@ -1,7 +1,7 @@
 {
   "id": "ComputationAndCases",
   "title": "Computation and cases",
-  "intro": "Some equations hold because both sides give the same result once the blocks have run. Others need a proof for each Bool.",
+  "intro": "A counter that starts at 2 and adds 2 ends at the same number as a counter reading 4. Blocks can settle an equality by running; when a block is waiting to find out which Bool it has, a Match can let it run in each case.",
   "needs": ["Functions", "Products", "Sums", "NaturalNumbersAndRecursion", "Equality"],
   "track": "proofs",
   "library": [
@@ -20,7 +20,7 @@
       "title": "2 + 2",
       "kind": "theorem",
       "statement": ": 2 + 2 = 4",
-      "intro": "“refl” proves that the number on its `a` input equals itself. That input is on {canvasLevel:1}, because the number changes what “refl” proves.",
+      "intro": "The two sides look different, but a single number fits both once the addition runs. The proof from “refl” is on {canvasLevel:0}; the number it proves equal to itself is part of the proof’s type on {canvasLevel:1} and has type `Nat` one layer higher.",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "noInfer": ["Eq.refl 1"],
       "start": "Eq.refl _",
@@ -30,7 +30,7 @@
     {
       "id": "both_false",
       "title": "One false",
-      "intro": "“both true” is your level “Both true”, ready to use. The output asks for a proof of what it gives for these two Bools.",
+      "intro": "The “both true” block from “Both true” checks its first input, not its second. Here that first input is true, so the block passes on its second input unchanged. The proof needs the Bool the block gives back, just as “2 + 2” needed the number the addition gave back.",
       "kind": "theorem",
       "statement": ": both_true Bool.true Bool.false = Bool.false",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -40,7 +40,7 @@
     {
       "id": "both_same",
       "title": "Same Bool twice",
-      "intro": "“both true” cannot run while `b` is unknown, but a Match on `b` has a case for each Bool.",
+      "intro": "“both true” has to check its first input before it can run. Matching on `b` gives a concrete Bool in each case, and here it gives that same Bool to both inputs of the block.",
       "kind": "theorem",
       "statement": "(b : Bool) : both_true b b = b",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -51,7 +51,7 @@
     {
       "id": "either_order",
       "title": "Either order",
-      "intro": "The two sides give “both true” the same Bools in opposite orders. Knowing one Bool is not enough for both sides to run.",
+      "intro": "Each side checks a different Bool first. When a Match reveals the first Bool on one side, the other side can still be waiting for its own first Bool.",
       "kind": "theorem",
       "statement": "(a b : Bool) : both_true a b = both_true b a",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -61,12 +61,12 @@
     {
       "id": "use_the_result",
       "title": "From the result",
-      "intro": "The input’s type has blocks to run too. The input’s type changes in each case of a Match on `a`.",
+      "intro": "Matching on `b` would still leave “both true” waiting for its first input. Matching on `a` lets it run inside the given proof’s type. In the false case it returns false without looking at `b`, so the given proof’s type becomes exactly what that case needs.",
       "kind": "theorem",
       "statement": "(a b : Bool) (h : both_true a b = Bool.true) : a = Bool.true",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match a with\n  | Bool.false => h\n  | Bool.true => Eq.refl _",
-      "outro": "Where `a` is false, “both true” runs to false, so the input says `false = true`. That is what the output asks for in that case."
+      "outro": "In the true case the output is `true = true`, so “refl” is enough even without knowing `b`. In the false case the given proof says `false = true`, which is exactly the case’s output: the case still has that input, even though no such proof can come from “refl”."
     }
   ],
   "scenes": [
@@ -77,17 +77,17 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A proposition can say that two numbers are equal, even when blocks still have to work one of them out."
+          "text": "One counter combines a pile of two parts with a pile of three. Another already reads five."
         },
         {
           "id": "b2",
-          "text": "This output wants a proof that `1 + 2` and `3` are equal.",
-          "board": { "statement": ": 1 + 2 = 3", "term": { "detached": "_" }, "focus": ["output"] }
+          "text": "The output compares the counts, not the way the counters got them. One side still shows an addition, while the other is already a number.",
+          "board": { "statement": ": 2 + 3 = 5", "term": { "detached": "_" }, "focus": ["output"], "upper": true }
         },
         {
           "id": "b3",
-          "text": "A “refl” block proves that a value equals itself. Both sides are run before they are compared, so “refl” proves this too.",
-          "board": { "statement": ": 1 + 2 = 3", "term": "Eq.refl 3" }
+          "text": "Once the addition runs, both sides are `5`. The same “refl” block from Equality works here because the checker compares what the two sides give back.",
+          "board": { "statement": ": 2 + 3 = 5", "term": "Eq.refl 5", "upper": true }
         }
       ]
     }

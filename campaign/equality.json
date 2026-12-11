@@ -1,7 +1,7 @@
 {
   "id": "Equality",
   "title": "Equality",
-  "intro": "A value of type `a = b` is a proof that `a` and `b` are the same value. Equal values can stand in for each other, and a function turns equal inputs into equal outputs.",
+  "intro": "Two counters can report the same number of parts. A proof that the counts are equal lets you use what you know about one count for the other, even after both go through the same block.",
   "needs": ["PredicateLogic"],
   "track": "proofs",
   "levels": [
@@ -9,7 +9,7 @@
       "id": "reflexive",
       "title": "Itself",
       "kind": "theorem",
-      "intro": "The board brings in a value, not a proof. “refl” needs only that one value because both sides of the output name it.",
+      "intro": "The scene used the count `3`, but this dock can give a value of any type. Both sides of the output name that one value, so it is all “refl” needs.",
       "statement": "(α : Type) (a : α) : a = a",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Eq.refl"],
@@ -18,7 +18,7 @@
     {
       "id": "symmetric",
       "title": "Reversed equality",
-      "intro": "The input proves `a = b`, but the output asks for `b = a`. Inside the case, the output asks for an equality with the same value on both sides.",
+      "intro": "The two sides of the given proof are in the opposite order from the output’s, so a direct pipe won’t fit. The Match uses the fact that the two values are the same: its case output has the very same value on both sides, so “refl” can prove it.",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -29,7 +29,7 @@
     {
       "id": "substitute",
       "title": "Transfer P",
-      "intro": "You have a proof of `P a`, and the output wants the same proposition about `b`.",
+      "intro": "The proof about `a` cannot go straight to the output: its type says `P a`, not `P b`. A Match on the equality makes those two types agree inside its case.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -40,7 +40,7 @@
     {
       "id": "flip_rule",
       "title": "Reversed rule",
-      "intro": "The rule gives `f x = x` for any `x`, which is the wrong way around for the output. The “symm” block turns a proof of `a = b` into a proof of `b = a`, as you did in “Reversed equality”.",
+      "intro": "The rule works for every input, but the output is about the particular value `a`. A Build with `a` gives `f a = a`; “symm” reverses it, as the Match did in “Reversed equality”.",
       "kind": "theorem",
       "statement": "(α : Type) (f : α → α) (h : ∀ x, f x = x) (a : α) : a = f a",
       "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
@@ -50,7 +50,7 @@
     {
       "id": "chain_two",
       "title": "Chain",
-      "intro": "The “trans” block joins two equalities that meet in the middle: the first ends at the value the second starts from.",
+      "intro": "The two proofs overlap at `b`: one gets from `a` to `b`, the other from `b` to `c`. The “trans” block joins such a chain into one equality between its ends.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hbc : b = c) : a = c",
       "allows": { "constants": ["Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -60,7 +60,7 @@
     {
       "id": "equation_chain",
       "title": "Opposite ends",
-      "intro": "Both equalities end at `b`, but “trans” needs its second one to start there.",
+      "intro": "Both proofs arrive at `b`. For the two proofs to form a chain from `a`, the second needs to lead away from `b` instead.",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -69,7 +69,7 @@
     {
       "id": "congruence",
       "title": "Equal outputs",
-      "intro": "The “congrArg” block uses one function on both sides of an equality, because equal inputs give equal results. The function goes in on {canvasLevel:1}, since it shows up in the type the block makes.",
+      "intro": "If two docks give the same shape, turning both shapes gives the same turned shape. “congrArg” does this for any supplied function: `f` sets the two sides of the proof’s type to `f a` and `f b`. The proof is on {canvasLevel:0}, so its type and the value `f` used in it are on {canvasLevel:1}, with `f`’s own type one layer higher.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
       "allows": { "constants": ["congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -80,7 +80,7 @@
     {
       "id": "congr_chain",
       "title": "Through a function",
-      "intro": "The output needs an equality that starts at `g a`, and neither input equality starts there.",
+      "intro": "The given equalities do not meet: one ends at `b`, but the other starts at `g b`. The first proof can go through `g` to meet the second at `g b`.",
       "kind": "theorem",
       "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -91,18 +91,19 @@
     {
       "id": "both_arguments",
       "title": "Both arguments",
-      "intro": "`f` takes two values, and both change. Each “congrArg” changes one value at a time. It needs a function of that value, made from `f` with the other value held fixed.",
+      "intro": "If two colors are equal, painting the same shape with either color gives the same picture. The blueprint on {canvasLevel:1} leaves one input of `f` free to vary and has an open port for the value that stays fixed. The result of that first comparison has to meet the second one at a shared middle value.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → α → β) (a b c d : α) (hab : a = b) (hcd : c = d) : f a c = f b d",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["congrArg 4"],
+      "start": "Eq.trans (congrArg (fun x => f x _) hab) _",
       "solution": "Eq.trans (congrArg (fun x => f x c) hab) (congrArg (f b) hcd)",
-      "outro": "The first step changed `a` to `b` while `c` stayed, and the second changed `c` to `d` while `b` stayed."
+      "outro": "To change `a` to `b`, the blueprint passed its own input first and `c` second. To change `c` to `d`, a Build fed `b` to just the first input of `f`, leaving a function of the second input. Both steps met at `f b c`."
     },
     {
       "id": "through_witness",
       "title": "Through a witness",
-      "intro": "The input says that some value equals `a` and that `f` sends it to `b`. A Match on it gives you that value and both equalities.",
+      "intro": "A Match on the `∃` proof gives a value and two facts about it. One equality links that value to `a`; the other links what `f` gives for it to `b`. For the two equalities to meet, both need to talk about what comes out of `f`.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a : α) (b : β) (h : ∃ x, x = a ∧ f x = b) : f a = b",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Eq.symm", "Eq.trans", "congrArg"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -117,27 +118,20 @@
       "title": "Equal values",
       "beats": [
         {
+          "id": "b1",
+          "text": "If two counters each report three parts, their counts are equal: `3 = 3`. In general a value of type `a = b` is evidence that `a` and `b` are the same value.",
+          "board": { "statement": "(h : 3 = 3) : 3 = 3", "term": "h", "focus": ["h"] },
+          "bubble": { "text": "A proof that the counts agree", "ports": ["h"] }
+        },
+        {
           "id": "b3",
-          "text": "This output wants a proof that `f b` equals `f b`, and no input is one.",
-          "board": {
-            "statement": "(α : Type) (f : α → α) (b : α) : f b = f b",
-            "term": { "detached": "_" },
-            "focus": ["output"]
-          }
+          "text": "Here there’s no proof on an input dock, only the request for `3 = 3`. The two sides already name the same number, so there’s nothing to measure or compare.",
+          "board": { "statement": ": 3 = 3", "term": { "detached": "_" }, "focus": ["output"], "upper": true }
         },
         {
           "id": "b2",
-          "text": "The “refl” block proves that any value equals itself.",
-          "board": {
-            "statement": "(α : Type) (f : α → α) (b : α) : f b = f b",
-            "term": "Eq.refl (f b)",
-            "focus": ["Eq.refl"]
-          }
-        },
-        {
-          "id": "b1",
-          "text": "A value of type `a = b` proves that `a` and `b` are the same value.",
-          "board": { "statement": "(α : Type) (a b : α) (h : a = b) : a = b", "term": "h", "focus": ["h"] }
+          "text": "The “refl” block needs just one value: it proves that the value equals itself. Here it gets `3`, so its proof fits the output.",
+          "board": { "statement": ": 3 = 3", "term": "Eq.refl 3", "focus": ["Eq.refl"], "upper": true }
         }
       ]
     },
@@ -148,10 +142,21 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match opens an equality too, with one case, because “refl” is the only way to make one from scratch. Inside the case `b` is the same value as `a`, so types there that mentioned `b` say `a`.",
+          "text": "Here `P n` can mean that a tray holds exactly `n` parts. A proof of `P a` won’t fit the output for `P b` directly: the equality proof at the other dock doesn’t change either label by itself.",
           "board": {
-            "statement": "(α : Type) (f : α → α) (a b : α) (h : a = b) : f a = f b",
-            "term": "match h with | Eq.refl _ => _"
+            "statement": "(P : Nat → Prop) (a b : Nat) (h : a = b) (ha : P a) : P b",
+            "term": { "detached": "_" },
+            "focus": ["ha", "output"]
+          },
+          "bubble": { "text": "Proof about a; output about b", "ports": ["ha", "output"] }
+        },
+        {
+          "id": "b2",
+          "text": "A Match on equality has one case, “refl,” because “refl” is how equality proofs are made from scratch. Inside the case both counts are `a`, so the proof fits the inner port labeled `P a` even though the Match delivers `P b` outside.",
+          "board": {
+            "statement": "(P : Nat → Prop) (a b : Nat) (h : a = b) (ha : P a) : P b",
+            "term": "match h with | Eq.refl _ => ha",
+            "focus": ["ha", "output"]
           }
         }
       ]
