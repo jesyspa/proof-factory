@@ -21,8 +21,10 @@ export function shapeFaults({ nodes, byId, wires }: Scene): string[] {
     }
     const kids = nodes.filter(n => n.holder === v.id);
     const ports = v.plugs.filter(q => q.outlet?.kind === 'port');
-    v.steps.forEach((_, i) => {
+    v.steps.forEach((step, i) => {
       const xs = [...kids.filter(n => n.layer - v.layer > i).map(n => n.x), ...ports.filter(q => q.layer - v.layer > i).map(q => q.pill!.x)];
+      // A level can reserve a step for the player's first block on it.
+      if (!xs.length && step.w > 0 && kids.some(k => k.plugs.some(q => q.missing && q.layer - v.layer > i))) return;
       if (Math.min(...xs) - v.x > K.BAND + 4 * K.PAD) faults.push(`${v.id} layer ${i + 1} stands right of its wall`);
     });
     for (const { wire: { from, to }, path } of wires) {

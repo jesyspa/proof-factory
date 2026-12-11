@@ -4,11 +4,11 @@ import type { Core } from '../core/checker.ts';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { allBeats, parseChapter, parseManifest } from '../campaign/schema.mjs';
 import { readChapter, readManifest } from '../campaign/read.mjs';
-import { runSlow } from '../test-support/nightly.ts';
+import { nightlyTest, runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspaces } from './campaign.ts';
 import { blankPresentation } from './app/board.ts';
 import { MAX_SCALE } from './app/camera.ts';
-import { arrange, context } from './app/canvas/geometry.ts';
+import { arrange, context, findSpot, GRID, hasRoom, layerOfPart, layerRect } from './app/canvas/geometry.ts';
 import { readParts } from './app/canvas/parts.ts';
 import { renderScene } from './app/canvas/render.ts';
 import { buildScene } from './app/canvas/scene.ts';
@@ -22,7 +22,7 @@ import type { Machine, Node } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
-import { isGapError } from './elaborate.ts';
+import { starterParts } from './job-hint.ts';
 
 test('manifest validation identifies the bad entry before fetching chapters', () => {
   assert.throws(() => parseManifest({ title: 'Shifts', intro: 'Start here', chapters: ['../other.json'] }), /campaign\.json\.chapters\[0\].*relative/);
@@ -171,13 +171,51 @@ test('blueprints and Π zones have one bare output on the right, and Build has a
   for (const kind of ['lambda', 'pi', 'build']) assert.ok(seen.has(kind), kind);
 });
 
-// A flat board's function zones with something left to build open with the room
-// that building takes, so that the player need not resize them: an empty one holds a
-// blueprint, and one already holding parts holds blocks beside them. A
-// blueprint feeding Builds stands to their left, where their function plugs
+// All the missing parts must fit together, with room to drop each a grid
+// step off center. Keep the actual opening's walls, dividers and blocks in
+// place; use the solution for the size of each missing part, contents included.
+function checkSolutionRoom(game: ReturnType<typeof deferredGame>) {
+  const name = `${game.shift.chapter.id}/${game.job.id}`, start = game.presentation;
+  const ref = game.referenceBoard(game.machine, true), supplied = starterParts(game.machine, ref);
+  assert.ok(supplied, `${name}: start does not match the solution`);
+  game.load(ref);
+  const { parts, p: solved } = game.scene.ctx;
+  const p = blankPresentation(), ctx = { ...game.scene.ctx, p };
+  for (const [k, n] of supplied) {
+    if (!parts.byId.has(k)) continue;
+    p.boxes[k] = start.boxes[n.id];
+    if (!solved.floors[k]) continue;
+    const floor = p.floors[k] = start.floors[n.id];
+    const { w, h } = solved.floors[k];
+    assert.ok(floor.w >= w && floor.h >= h, `${name}: ${n.id} opens at ${floor.w}×${floor.h}, solution uses ${w}×${h}`);
+    if (start.islands[n.id]) p.islands[k] = start.islands[n.id];
+  }
+  // Place large parts first. Leave each in the way of the rest, rather
+  // than counting the same free space once per block.
+  const missing = parts.order.filter(k => !supplied.has(k) && supplied.has(parts.byId.get(k)!.holder!));
+  const area = (k: string) => solved.boxes[k].w * solved.boxes[k].h;
+  for (const k of missing.sort((a, b) => area(b) - area(a))) {
+    const part = parts.byId.get(k)!, zone = part.holder!, layer = layerOfPart(ctx, k);
+    const { w, h } = solved.boxes[k];
+    const box = p.boxes[k] = { x: 0, y: 0, w: w + 2 * GRID, h: h + 2 * GRID };
+    assert.ok(layerRect(ctx, zone, layer) && hasRoom(ctx, zone, layer, k),
+      `${name}: no room for ${part.title || part.kind} in ${supplied.get(zone)!.id} on layer ${layer}`);
+    Object.assign(box, findSpot(ctx, zone, layer, box, k));
+  }
+}
+
+nightlyTest('every fresh level has room for its reference solution on each layer', () => {
+  const game = deferredGame(campaignShifts());
+  for (const [c, shift] of game.outline.entries()) for (const i of shift.levels.keys()) {
+    game.open(c, i, true);
+    checkSolutionRoom(game);
+  }
+});
+
+// A blueprint feeding Builds stands to their left, where their function plugs
 // are, clear of the pipes from the inputs.
-test('level zones open with room to build in, and blueprints stand left of their Builds', () => {
-  let zones = 0, builds = 0;
+test('level function zones have room for the solution and blueprints stand left of their Builds', () => {
+  let builds = 0;
   for (const shift of campaignShifts()) {
     const game = deferredGame([shift]);
     shift.chapter.levels.forEach((level, i) => {
@@ -193,19 +231,8 @@ test('level zones open with room to build in, and blueprints stand left of their
         builds++;
         assert.ok(bp.x + bp.w < build.x, `${level.id}: blueprint left of its Build`);
       }
-      for (const zone of scene.nodes) {
-        const inner = machine.nodes.filter((n) => 'zone' in n && n.zone === zone.id);
-        const holds = (id: string) => inner.some((n) => n.id === id);
-        const built = machine.wires.some((w) => w.to.node === zone.id && w.to.port.kind === 'result')
-          && !game.problems.some((e) => isGapError(e) && e.at.kind === 'socket' && holds(e.at.node));
-        if (zone.kind !== 'lambda' || zone.locked || scene.nodes[0].banded || built || inner.some((n) => n.kind === 'lambda' || n.kind === 'match')) continue;
-        zones++;
-        const { x, y, h, w } = zone.floor!;
-        const aim = game.placementCheck(inner.length ? { kind: 'build' } : { kind: 'lambda', blueprint: true }, zone.id,
-          { x: x + (inner.length ? 20 : (w - 300) / 2), y: y + h / 2 - (inner.length ? 20 : 145) }, {});
-        assert.deepEqual([aim.refusal, aim.grown], [undefined, []], `${level.id}: room in the zone`);
-      }
+      if (!runSlow) checkSolutionRoom(game);
     });
   }
-  assert.ok(zones && builds);
+  assert.ok(builds);
 });

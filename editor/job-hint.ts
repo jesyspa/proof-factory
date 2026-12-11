@@ -85,6 +85,13 @@ function correspondence(board: Machine, ref: Machine, loose: ReadonlySet<NodeId>
     spare: parts.filter(n => loose.has(n.id) && !mapping.has(n.id)) };
 }
 
+// The supplied parts by reference ID. Filling a hole can renumber everything
+// after it, and a starting Number can be a different value in the solution.
+export function starterParts(start: Machine, ref: Machine) {
+  const numbers = new Set(start.nodes.filter(n => n.kind === 'const' && numeral(n.name)).map(n => n.id));
+  return correspondence(start, ref, new Set(), numbers)?.mapped;
+}
+
 // What keeps the board off the reference path: one wire, else one block. With
 // neither, the reference wires the board differently as a whole.
 export type Stray = { wire?: Wire; node?: NodeId };

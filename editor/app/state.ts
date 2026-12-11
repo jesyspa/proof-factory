@@ -15,7 +15,7 @@ import type { ElabError, SocketInfo } from '../elaborate.ts';
 import type { Metas } from '../metas.ts';
 import type { End, Machine, Node, NodeId, Outlet, Port, PortId, Socket, Wire } from '../graph.ts';
 import { endKey, isAbstracted, isZone, outletScope, portKey, provisionalArgs, rootOf, samePort, socketScope, zonesBetween } from '../graph.ts';
-import { makeBoard } from './board.ts';
+import { blankPresentation, makeBoard } from './board.ts';
 import type { Board, Presentation, Pt, Rect, Size } from './board.ts';
 import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
 import { layerRefusal } from './problem-list.ts';
@@ -25,13 +25,13 @@ import { placeWired } from '../wired-start.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
 import { context, dividerRange, factor, leastFrom, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
-import type { Ctx, Placed, Sides } from './canvas/geometry.ts';
+import type { Ctx, LevelPlan, Placed, Sides } from './canvas/geometry.ts';
 import { visibleScene } from './canvas/visible.ts';
 import type { Range } from './canvas/visible.ts';
 import { buildScene, local, plugOf, routedWires } from './canvas/scene.ts';
 import { Routes } from './canvas/routes.ts';
 import type { Scene } from './canvas/scene.ts';
-import { applyJobHint, blockBlueprintReference } from '../job-hint.ts';
+import { applyJobHint, blockBlueprintReference, starterParts } from '../job-hint.ts';
 import type { HintEdit } from '../job-hint.ts';
 import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
@@ -241,7 +241,7 @@ export class Game {
       this.board = makeBoard(this.start(layers));
       Object.assign(this.presentation.layers, layers);
       this.recompute(this.board, undefined, undefined, {
-        opening: true, freshFloor: () => shift.machine(i, { solution: true }),
+        opening: true, freshFloor: this.levelPlan(this.machine),
       });
     }
     // A Layers lesson leaves one layer for the player to reveal. On resume,
@@ -298,7 +298,7 @@ export class Game {
   private recompute(board = this.board, result = this.checkMachine(board.machine),
     layers = this.assign(board.machine, result.machines.at(-1)!.analysis, board.presentation.layers),
     { layoutReady = false, opening = false, freshFloor }: {
-      layoutReady?: boolean; opening?: boolean; freshFloor?: true | (() => Pick<Machine, 'nodes' | 'wires'>);
+      layoutReady?: boolean; opening?: boolean; freshFloor?: true | LevelPlan;
     } = {}) {
     const { machine, presentation } = board;
     const { analysis, problems, verdict } = result.machines.at(-1)!;
@@ -477,7 +477,10 @@ export class Game {
   // adds to the starting board, and the player's own blocks.
   defaultRange(): Range {
     const key = this.jobKey();
-    if (!this.workLayers.has(key)) this.workLayers.set(key, this.referenceWork());
+    if (!this.workLayers.has(key)) {
+      try { this.measureReference(this.start()); }
+      catch { this.workLayers.set(key, 0); }
+    }
     let upper = this.workLayers.get(key)!;
     for (const n of this.machine.nodes) if (choosesLayer(n)) upper = Math.max(upper, layerOf(this.layers, n.id));
     return { lower: 0, upper };
@@ -499,16 +502,28 @@ export class Game {
     return { ref, unseen: new Set(ref.wires.filter(w => portLayer(layers, w.to.node, w.to.port) > 0).map(w => w.id)) };
   }
 
-  private referenceWork(): number {
-    try {
-      const start = this.start();
-      const wires = new Set(start.wires.map(connectionKey));
-      const nodes = new Set(start.nodes.map(n => n.id));
-      const ref = this.shift.machine(this.i, { solution: true });
-      const layers = assignLayers(ref, this.checkMachine(ref).machines.at(-1)!.analysis);
-      return Math.max(0, ...ref.wires.filter(w => !wires.has(connectionKey(w))).map(w => portLayer(layers, w.from.node, w.from.port)),
-        ...ref.nodes.filter(n => !nodes.has(n.id)).map(n => layerOf(layers, n.id)));
-    } catch { return 0; }
+  // Measure the board Hint builds, with the same locked statement, visible
+  // layers and labels as the player's board. Only a fresh start uses its layout.
+  private measureReference(start: Machine) {
+    const reference = this.referenceBoard(start, true);
+    const { core, machines } = this.checkMachine(reference);
+    const { analysis } = machines.at(-1)!;
+    const layers = assignLayers(reference, analysis);
+    const wires = new Set(start.wires.map(connectionKey));
+    const nodes = new Set(start.nodes.map(n => n.id));
+    this.workLayers.set(this.jobKey(), Math.max(0,
+      ...reference.wires.filter(w => !wires.has(connectionKey(w))).map(w => portLayer(layers, w.from.node, w.from.port)),
+      ...reference.nodes.filter(n => !nodes.has(n.id)).map(n => layerOf(layers, n.id))));
+    return { reference, analysis, core, layers };
+  }
+
+  private levelPlan(start: Machine): LevelPlan | true {
+    const { reference, analysis, core, layers } = this.measureReference(start);
+    const supplied = starterParts(start, reference);
+    // An author can preview a start that is not yet part of the solution.
+    if (!supplied) return true;
+    const parts = readParts(reference, analysis, core, [], layers, this.flat, this.zoneNames, this.shift.declaredNames(this.i));
+    return { reference, solution: context(parts, blankPresentation(), reference.wires), supplied };
   }
 
   private includeLayers(layers: Iterable<number>) {

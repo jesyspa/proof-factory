@@ -282,10 +282,19 @@ export function naturalSize(part: PartInfo): Size {
 // The relative layer each part and input of a zone stands on.
 const rel = (parts: Parts, zone: NodeId, layer: number) => Math.max(0, layer - (parts.byId.get(zone)?.layer ?? 0));
 
-// The job's solved board, which orders an opening floor's inputs.
-type Reference = () => Pick<Machine, 'nodes' | 'wires'>;
+export interface LevelPlan {
+  reference: Machine;
+  solution: Ctx;
+  supplied: ReadonlyMap<NodeId, { id: NodeId }>;
+}
 
-export interface Ctx { parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number; floor?: { w: number; h: number }; room?: boolean; scene?: boolean }
+type StartingSize = { box: Size; floor?: Size; head: number };
+
+export interface Ctx {
+  parts: Parts; p: Presentation; children: Map<NodeId, NodeId[]>; links: readonly Wire[]; statement: number;
+  floor?: Size; room?: boolean; scene?: boolean;
+  starting?: ReadonlyMap<NodeId, StartingSize>;
+}
 
 // `statement` is the scale of the statement above the floor; 1 where a board is about it.
 export function context(parts: Parts, p: Presentation, wires: readonly Wire[], statement = CONTEXT): Ctx {
@@ -723,20 +732,35 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
     by.get(r)!.push(id);
   }
   const flows = new Map<number, ReturnType<typeof flow>>();
-  for (let r = 0; r <= top; r++) flows.set(r, flow(ctx, zone, by.get(r) ?? [], sizes, u(r)));
+  const { starting } = ctx, start = starting?.get(zone);
+  const unfinished = (ids: NodeId[]) => start && ids.some(id => !starting?.has(id));
+  // Leave a normal gap on either side of the work still to place, and
+  // share a row gap above and below it. Don't pad every enclosing zone too.
+  const work = (ids: NodeId[], unit: number) => {
+    const row = flow(ctx, zone, ids, sizes, unit);
+    if (unfinished(ids)) {
+      row.w += 2 * K.GAPX;
+      row.h += K.GAPY;
+      for (const at of row.at.values()) { at.x += K.GAPX; at.y += K.GAPY / 2; }
+    }
+    return row;
+  };
+  for (let r = 0; r <= top; r++) flows.set(r, work(by.get(r) ?? [], u(r)));
   // The player's parts above the board's floor stand in a row of their own,
   // between the statement and the floor.
   const fixed = (id: NodeId) => !!ctx.parts.byId.get(id)!.locked;
   const one = by.get(1) ?? [];
   if (part.kind === 'machine' && one.some(fixed) && !one.every(fixed)) {
-    const said = flow(ctx, zone, one.filter(fixed), sizes, u(1)), own = flow(ctx, zone, one.filter(id => !fixed(id)), sizes);
+    const said = flow(ctx, zone, one.filter(fixed), sizes, u(1)), own = work(one.filter(id => !fixed(id)), 1);
     const w = Math.max(said.w, own.w);
     flows.set(1, { w, h: said.h + K.GAPY + own.h, at: new Map([
-      ...[...said.at].map(([id, at]): [NodeId, Pt] => [id, { x: at.x + (w - said.w) / 2, y: at.y }]),
+      // Spare space for the player's row must not pull the statement away from its inputs.
+      ...[...said.at].map(([id, at]): [NodeId, Pt] => [id, { x: at.x + (start ? 0 : (w - said.w) / 2), y: at.y }]),
       ...[...own.at].map(([id, at]): [NodeId, Pt] => [id, { x: at.x + (w - own.w) / 2, y: at.y + said.h + K.GAPY }]),
     ]) });
   }
-  const head = (r: number) => headOf(ctx, zone, r, top);
+  // A floor input needs its own row even if it rises when connected.
+  const head = (r: number) => Math.max(headOf(ctx, zone, r, top), r ? 0 : start?.head ?? 0);
   const contentW = (r: number) => Math.max(flows.get(r)!.w, portsWidth(part, ports.get(r), u(r)));
   const result = part.sockets.find(s => s.key === 'result');
   const flowH = flows.get(0)!.h;
@@ -745,13 +769,18 @@ function arrangeZone(ctx: Ctx, zone: NodeId): Size {
   const least = machine ? ctx.floor?.w ?? K.FLOOR_W : emptyLambda ? 300 : part.kind === 'arm' && flowH === 0 ? typedRoom(ctx) ? K.ARM_ROOM_TYPED_W : 210 : 170;
   // A board with a statement above its floor is already large.
   const unbuilt = ctx.room && !typedRoom(ctx) && part.kind === 'lambda' && (!result?.wired || kids.some(id => ctx.parts.byId.get(id)!.sockets.some(s => !s.wired && !s.folded)));
-  const floorW = Math.max(least, unbuilt ? Math.max(ROOM.w, flows.get(0)!.w && contentW(0) + 2 * ROOM.side) : 0, contentW(0) + 2 * K.PAD, (top === 0 || part.kind === 'arm') && ports.has(0) ? portsWidth(part, ports.get(0)) + titleRailExtra(part) : 0,
+  const floorW = Math.max(least, start?.floor?.w ?? 0, unbuilt ? Math.max(ROOM.w, flows.get(0)!.w && contentW(0) + 2 * ROOM.side) : 0, contentW(0) + 2 * K.PAD, (top === 0 || part.kind === 'arm') && ports.has(0) ? portsWidth(part, ports.get(0)) + titleRailExtra(part) : 0,
     result ? resultW(part, result) + 2 * K.PAD + 40 : 0);
   const workSpace = flowH === 0 ? part.kind === 'arm' ? 10 : 30 : result?.wired ? 0 : 16;
   // An arm still to be built opens with room for a couple of blocks in a row.
   const emptyArm = part.kind === 'arm' && flowH === 0 && !result?.wired;
-  const floorH = Math.max(emptyLambda ? 264 : emptyArm ? 240 : machine ? ctx.floor?.h ?? (top ? K.FLOOR_H_UNDER : K.FLOOR_H) : 0, head(0) + flowH + K.RESULT + workSpace,
+  const floorH = Math.max(start?.floor?.h ?? 0, emptyLambda ? 264 : emptyArm ? 240 : machine ? ctx.floor?.h ?? (top ? K.FLOOR_H_UNDER : K.FLOOR_H) : 0, head(0) + flowH + K.RESULT + workSpace,
     unbuilt ? Math.max(ROOM.h, flowH && head(0) + flowH + K.RESULT + ROOM.under) : 0);
+  // The starting floor can already be larger than its finished contents.
+  if (unfinished(by.get(0) ?? [])) {
+    const spare = floorH - head(0) - flowH - K.RESULT;
+    for (const at of flows.get(0)!.at.values()) at.y += spare / 2;
+  }
   const titleW = titleWidth(part);
   const place = (r: number, x: number, y: number, w: number) => {
     const f = flows.get(r)!;
@@ -864,7 +893,12 @@ function arrangeMatch(ctx: Ctx, id: NodeId): Size {
 // Lays out a part and its contents; returns its size and leaves its box to the caller.
 function arrangePart(ctx: Ctx, id: NodeId): Size {
   const part = ctx.parts.byId.get(id)!;
-  return part.shape === 'zone' ? arrangeZone(ctx, id) : part.shape === 'match' ? arrangeMatch(ctx, id) : naturalSize(part);
+  if (part.shape === 'zone') return arrangeZone(ctx, id);
+  if (part.shape === 'match') return arrangeMatch(ctx, id);
+  const size = naturalSize(part), start = ctx.starting?.get(id);
+  // An unwired block's provisional labels can be wider than its final ones.
+  if (start) size.w = Math.max(size.w, start.box.w);
+  return size;
 }
 
 // Use spare width in the dependency rows once all zone rails have their
@@ -976,7 +1010,7 @@ function orderLeaves(ctx: Ctx, wires: readonly Wire[], uses: ReadonlyMap<NodeId,
 
 // A flat floor has no nested rails constraining its placement. Keep its
 // dependency rows together and share spare space between the two wire runs.
-function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Reference) {
+function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Machine) {
   const floor = ctx.p.floors[root];
   const kids = (ctx.children.get(root) ?? []).filter(id => layerOfPart(ctx, id) === 0);
   if (kids.some(id => ctx.parts.byId.get(id)!.shape === 'zone')) return;
@@ -984,13 +1018,14 @@ function balanceOpeningFloor(ctx: Ctx, root: NodeId, reference?: Reference) {
   if (ports.length) {
     const keys = ports.map(p => p.key);
     const loose = kids.toSorted((a, b) => ctx.p.boxes[a].x - ctx.p.boxes[b].x);
-    const order = floorInputOrder(root, keys, { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] }, loose, keys.length > 1 ? reference?.() : undefined,
+    const order = floorInputOrder(root, keys, { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] }, loose, reference,
       key => ports.find(p => p.key === key)!.type ?? key);
     ctx.p.floorInputs = { order, width: ctx.p.floors[root].w };
   }
   // A Match only takes the order: its arms hold their own rows.
   if (kids.some(id => ctx.parts.byId.get(id)!.shape === 'match')) return;
-  if (kids.length) {
+  // A planned floor already balances the full set of rows, including gaps.
+  if (!reference && kids.length && !kids.some(k => ctx.starting && !ctx.starting.has(k))) {
     const bottom = Math.max(...kids.map(id => { const e = extent(ctx, id); return e.y + e.h; }));
     const dy = Math.max(0, floor.y + floor.h - K.RESULT - bottom) / 2;
     for (const id of kids) ctx.p.boxes[id].y += dy;
@@ -1112,12 +1147,15 @@ export function stepWidths(ctx: Ctx, zone: NodeId): number[] {
   let w = titleRail(part);
   for (let r = top; r >= 1; r--) {
     const u = regionUnit(ctx, zone, r);
-    for (const t of ports) if (rel(ctx.parts, zone, t.o.layer) === r) w = Math.max(w, t.pill.x + t.pill.w + K.PAD * u + (r === top ? addPortSpace(part) : 0));
-    for (const id of ctx.children.get(zone) ?? []) {
-      if (!ctx.p.boxes[id] || layerOfPart(ctx, id) !== r) continue;
+    const tags = ports.filter(t => rel(ctx.parts, zone, t.o.layer) === r);
+    const kids = (ctx.children.get(zone) ?? []).filter(id => ctx.p.boxes[id] && layerOfPart(ctx, id) === r);
+    for (const t of tags) w = Math.max(w, t.pill.x + t.pill.w + K.PAD * u + (r === top ? addPortSpace(part) : 0));
+    for (const id of kids) {
       const e = extent(ctx, id);
       w = Math.max(w, e.x + e.w + K.PAD * u);
     }
+    // An empty step reserved for a missing type still needs a landing area.
+    if (!tags.length && !kids.length && r >= 2) w = Math.max(w, ctx.p.islands[zone][r - 2].w);
     // A step too slight to read as one is none.
     w = w > box.w - K.BAND ? box.w : w;
     widths[r - 1] = w;
@@ -1136,14 +1174,47 @@ function terrace(ctx: Ctx) {
   }
 }
 
-export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
+// Use the finished layout for the supplied parts only. A hole can stand
+// for a whole nested board. Its size must reach the outer floor through
+// each intervening Match arm, zone and layer before we hide its contents.
+function reserveSolution(ctx: Ctx, root: NodeId, { solution, supplied }: LevelPlan) {
+  const starting = new Map<NodeId, StartingSize>();
+  for (const [key, { id }] of supplied) {
+    const box = ctx.p.boxes[id], floor = ctx.p.floors[id];
+    if (box) starting.set(key, { box, floor, head: floor ? headOf(ctx, id, 0) : 0 });
+  }
+  arrange({ ...solution, starting }, root, true);
+  for (const [key, { id }] of supplied) {
+    if (!ctx.p.boxes[id] || !solution.p.boxes[key]) continue;
+    ctx.p.boxes[id] = solution.p.boxes[key];
+    if (solution.p.floors[key]) ctx.p.floors[id] = solution.p.floors[key];
+    if (solution.p.islands[key]) ctx.p.islands[id] = solution.p.islands[key];
+  }
+  // Keep the solution's gaps clear when aligning the remaining pipes.
+  // Re-align only layers with no missing parts, using the starter's labels.
+  const planned = new Set<NodeId>();
+  for (const [key, { id }] of supplied) {
+    if (!ctx.p.floors[id]) continue;
+    const work = solution.children.get(key) ?? [];
+    const missing = new Set(work.filter(k => !supplied.has(k)).map(k => layerOfPart(solution, k)));
+    for (const k of ctx.children.get(id) ?? []) if (missing.has(layerOfPart(ctx, k))) planned.add(k);
+    // An input may rise after wiring. Reserve its future outline in the
+    // parent, but don't show an empty step unless there's work to put there.
+    dropLayers(ctx, id, Math.max(neededLayers(ctx, id), ...missing));
+  }
+  return planned;
+}
+
+export function arrange(ctx: Ctx, root: NodeId, opening?: true | LevelPlan) {
   ctx.p.boxes = {}; ctx.p.floors = {}; ctx.p.islands = {};
   // A scene's small pictures keep to their own floor.
   ctx.room = !ctx.floor;
   const s = arrangePart(ctx, root);
   delete ctx.room;
   ctx.p.boxes[root] = { x: 0, y: 0, ...s };
-  const simple = opening && balanceOpeningFloor(ctx, root, opening === true ? undefined : opening);
+  const plan = opening === true ? undefined : opening;
+  const planned = plan && reserveSolution(ctx, root, plan);
+  const simple = opening && balanceOpeningFloor(ctx, root, plan?.reference);
   if (opening) orderFloorTypes(ctx, root);
   const wires = new Map<NodeId, Wire[]>(), uses = new Map<NodeId, number>();
   for (const w of ctx.links) {
@@ -1151,6 +1222,7 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
     if (w.from.port.kind === 'out') uses.set(w.from.node, (uses.get(w.from.node) ?? 0) + 1);
     const from = ctx.parts.byId.get(w.from.node), to = ctx.parts.byId.get(w.to.node);
     if (!from || !to) continue;
+    if (w.from.port.kind === 'out' && planned?.has(from.id) || w.to.port.kind !== 'result' && planned?.has(to.id)) continue;
     const zone = w.from.port.kind === 'port' ? from.id : from.holder;
     const target = w.to.port.kind === 'result' ? to.id : to.holder;
     if (zone === undefined || zone !== target || !ctx.p.floors[zone]) continue;
@@ -1161,7 +1233,7 @@ export function arrange(ctx: Ctx, root: NodeId, opening?: true | Reference) {
   for (const links of wires.values()) orderLeaves(ctx, links, uses);
   const floorWires = wires.get(root);
   if (simple && floorWires) clearFunctionApproaches(ctx, root, floorWires);
-  if (opening) flankHolders(ctx, root, opening === true ? { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] } : opening());
+  if (opening) flankHolders(ctx, root, plan?.reference ?? { nodes: [...ctx.parts.byId.values()].map(p => p.node), wires: [...ctx.links] });
   if (opening) standOverBuilds(ctx, root);
   terrace(ctx);
 }
@@ -1423,7 +1495,12 @@ function dropLayers(ctx: Ctx, zone: NodeId, top: number) {
 
 // Gives a zone the layers its parts and inputs need.
 function ensureLayers(ctx: Ctx, zone: NodeId) {
-  const top = neededLayers(ctx, zone);
+  let top = neededLayers(ctx, zone);
+  // Keep a reserved step through unrelated edits while its input waits.
+  const existing = (ctx.p.islands[zone]?.length ?? 0) + (banded(ctx, zone) ? 1 : 0);
+  if (existing > top) for (const id of ctx.children.get(zone) ?? []) {
+    for (const q of ctx.parts.byId.get(id)!.sockets) if (q.missing) top = Math.max(top, Math.min(existing, rel(ctx.parts, zone, q.layer)));
+  }
   if (top >= 1 && !banded(ctx, zone)) {
     const floor = ctx.p.floors[zone];
     const hasWork = (ctx.children.get(zone) ?? []).some(id => layerOfPart(ctx, id) === 1);
@@ -1742,7 +1819,7 @@ function leftenSteps(ctx: Ctx) {
   }
 }
 
-export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | Reference) {
+export function settle(ctx: Ctx, root: NodeId, placed?: Placed, opening?: true | LevelPlan) {
   const { p, parts } = ctx;
   const ready = new Set<NodeId>();
   const ensure = (id: NodeId) => {

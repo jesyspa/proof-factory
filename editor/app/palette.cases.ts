@@ -166,7 +166,10 @@ test('the placement areas take nothing on a Match outside its arms and the arms 
   const mid = (v: { x: number; y: number; w: number; h: number }) => ({ x: v.x + v.w / 2, y: v.y + v.h / 2 });
   for (let x = match.x - 20; x <= match.x + match.w + 20; x += 6) for (let y = match.y - 20; y <= match.y + match.h + 20; y += 6) {
     const p = { x, y }, inArm = arms.some((a) => inside(a, p));
-    if (inside(match, p)) assert.equal(fits(p), inArm && placementOutcome(game, view, p).aim.refusal === undefined ? true : inArm ? fits(p) : false, `${x},${y}`);
+    if (!inside(match, p)) continue;
+    if (!inArm) assert.equal(fits(p), false, `${x},${y}`);
+    // Only an unmarked point in an arm needs an edit to check the refusal.
+    else if (!fits(p)) assert.notEqual(placementOutcome(game, view, p).aim.refusal, undefined, `${x},${y}`);
   }
   assert.equal(fits({ x: match.x + 2, y: match.y + 2 }), false);
   assert.equal(fits(mid(arms[0])), true);
