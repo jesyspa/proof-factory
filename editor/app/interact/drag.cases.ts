@@ -66,7 +66,7 @@ test('a block fed to a layer 1 socket of a wide arm stands over it, without wide
   assert.ok(made.x <= tool.at.x && tool.at.x <= made.x + made.w);
 });
 
-test('a part that is drawn is pinned by a drop or a click, and sized by a second click', t => {
+test('a click or palette drop places immediately; a board drag sizes both zones and blocks', t => {
   const game = openControls();
   const on = new Map<string, (e: object) => void>();
   const svg = { clientWidth: 1280, clientHeight: 800, addEventListener: (type: string, l: (e: object) => void) => void on.set(type, l),
@@ -77,24 +77,29 @@ test('a part that is drawn is pinned by a drop or a click, and sized by a second
   globalThis.cancelAnimationFrame = () => {};
   t.after(() => Object.assign(globalThis, { cancelAnimationFrame }));
   const board = setupBoard({ game, view, svg, draw() {}, refresh() {} } as unknown as Ctx, () => false);
-  const click = (clientX: number, clientY: number) => {
+  const gesture = (clientX: number, clientY: number, dx = 0, dy = 0) => {
     const e = { clientX, clientY, button: 0, pointerId: 1, shiftKey: false, target: {}, preventDefault() {} };
     on.get('pointerdown')!(e);
-    on.get('pointerup')!(e);
+    on.get('pointerup')!({ ...e, clientX: clientX + dx, clientY: clientY + dy });
   };
   // A layer's floor, left of everything standing on it.
   const root = game.scene.nodes[0], x = root.x + 30, y = root.y + root.h / 2;
   const count = game.machine.nodes.length;
-  const made = () => game.scene.nodes.find(v => v.kind === 'lambda')!;
+  const made = () => game.scene.byId.get(game.machine.nodes[count].id)!;
   board.drop(new Release(x, y));
-  assert.equal(game.machine.nodes.length, count, 'a drop only pins a corner');
-  click(x + 500, y + 300);
-  assert.ok(made().w >= 500 && made().h >= 300);
+  assert.ok(game.machine.nodes.length > count);
+  const natural = made();
+  assert.equal(natural.kind, 'lambda');
   game.undo();
   view.placing = { kind: 'lambda' };
-  click(x, y);
-  assert.equal(game.machine.nodes.length, count, 'a click only pins a corner');
-  click(x + 1, y);
-  assert.ok(game.machine.nodes.length > count);
-  assert.ok(made().w < 500, 'the same spot takes its own size');
+  gesture(x, y, 1);
+  assert.equal(made().w, natural.w);
+  assert.equal(made().h, natural.h);
+  game.undo();
+  for (const tool of [{ kind: 'lambda' }, { kind: 'const', name: 'Nat.succ' }] as const) {
+    view.placing = tool;
+    gesture(x, y, 500, 300);
+    assert.ok(made().w >= 500 && made().h >= 300);
+    game.undo();
+  }
 });

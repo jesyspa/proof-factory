@@ -9,9 +9,9 @@ import { inside, layerAt } from '../canvas/geometry.ts';
 import { shows } from '../canvas/visible.ts';
 import { portLayer } from '../layers.ts';
 import type { Pt } from '../board.ts';
-import { BETWEEN_ARMS, NO_ROOM, currentDraft, drawTo, movedAside, noZone, overMatch, pinCorner, placementOutcome, sizesOnPlacement } from './placement.ts';
+import { BETWEEN_ARMS, NO_ROOM, currentDraft, drawTo, movedAside, noZone, overMatch, pinCorner, placementOutcome } from './placement.ts';
 import { cancelAction } from './keyboard.ts';
-import type { Ctx, View } from '../view.ts';
+import type { Ctx } from '../view.ts';
 
 export const RESIZE_STEP = 12;
 
@@ -76,7 +76,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       ctx.refresh(); return;
     }
     if (view.placing.kind === 'build-from') {
-      const id = game.applyFunction(view.placing.from, zone, at, options.layer);
+      const id = game.applyFunction(view.placing.from, zone, at, options.layer, options.size);
       if (!id) { ctx.refresh(); return; }
       view.selected = { kind: 'node', id };
       view.placing = null; view.carry.raise = 0;
@@ -94,7 +94,6 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     view.carry.at = world(e);
     put(e.shiftKey, outcome);
   };
-  const awaitCorner = (draft: NonNullable<View['zoneDraft']>) => { draft.hint ||= game.takeDrawHint(); };
   // Where the mouse or pen rests, followed over the whole page: a list that
   // closes may uncover the board under a pointer that does not move.
   let resting: { clientX: number; clientY: number } | null = null;
@@ -189,7 +188,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   type Origin = { x: number; y: number; moved: boolean; edges?: string };
   type Drag = Origin & ({ kind: 'pan' | 'wire' | 'move' | 'resize'; id?: string; capOnClick?: boolean }
     | { kind: 'divider'; id: string; min: number; max: number }
-    | { kind: 'place-zone'; id?: never; pointerId: number; first: boolean });
+    | { kind: 'place-zone'; id?: never; pointerId: number });
   let drag: Drag | null = null;
   let lastOutletClick: { key: string; at: number; x: number; y: number } | undefined;
   const resizeAt = (d: Drag, p: Pt) => {
@@ -235,17 +234,15 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
     const p = point(e);
     const last = lastOutletClick;
     lastOutletClick = undefined;
-    if (view.placing && sizesOnPlacement(view.placing)) {
+    if (view.placing) {
+      e.preventDefault();
       view.carry.at = world(e);
-      const pinned = currentDraft(game, view);
-      if (!pinned && !pinCorner(game, view, view.carry.at)) { e.preventDefault(); place(e); return; }
-      drag = { kind: 'place-zone', x: p.x, y: p.y, moved: false, pointerId: e.pointerId, first: !pinned };
+      if (!pinCorner(game, view, view.carry.at)) { place(e); return; }
+      drag = { kind: 'place-zone', x: p.x, y: p.y, moved: false, pointerId: e.pointerId };
       svg.setPointerCapture(e.pointerId);
       ctx.draw();
       return;
     }
-    // A press that places chooses nothing, so it takes no focus either.
-    if (view.placing) { e.preventDefault(); place(e); return; }
     const divider = t.closest('[data-divider]')?.getAttribute('data-divider');
     const range = divider && game.dividerRange(divider);
     if (divider && range) {
@@ -314,8 +311,6 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
   function move(e: PointerEvent) {
     if (!drag && view.placing) {
       view.carry.at = world(e);
-      const draft = currentDraft(game, view);
-      if (draft) drawTo(draft, view.camera, view.carry.at);
       ctx.draw(); return;
     }
     if (!drag) {
@@ -355,8 +350,6 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       const draft = currentDraft(game, view);
       if (!draft) { ctx.draw(); return; }
       drawTo(draft, view.camera, world(e));
-      // A press let go where it pinned waits for the other corner.
-      if (d.first && !draft.to) { awaitCorner(draft); ctx.draw(); return; }
       place(e, placementOutcome(game, view, draft.press));
       return;
     }
@@ -485,11 +478,7 @@ export function setupBoard(ctx: Ctx, renameInput: (from: End<Outlet>) => boolean
       view.carry.at = overBoard(e) ? world(e) : null;
       ctx.draw();
     },
-    // Places it where it is let go, or pins the first corner of a part that is
-    // drawn; where it cannot go, it is dropped.
     drop(e: { clientX: number; clientY: number; shiftKey: boolean }) {
-      const draft = overBoard(e) ? pinCorner(game, view, world(e)) : undefined;
-      if (draft) { view.carry.at = draft.press; awaitCorner(draft); ctx.draw(); return; }
       if (overBoard(e)) place({ clientX: e.clientX, clientY: e.clientY, shiftKey: false });
       view.placing = null; view.feeding = null; view.carry = { raise: 0, at: null };
       ctx.draw();

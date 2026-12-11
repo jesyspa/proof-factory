@@ -139,7 +139,6 @@ export class Game {
 
   unknownNoteFits = () => this.store.unknownNoteFits(this.jobId);
   markUnknownNote = () => this.store.markUnknownNote(this.jobId);
-  takeDrawHint = () => this.store.takeDrawHint();
   closeNameNote = () => this.store.closeNameNote(this.jobId);
   // The level's note on input names: until the player closes it or edits the board.
   nameNoteShows() {
@@ -795,13 +794,13 @@ export class Game {
     const type = this.analysis.outlets.get(from.node)?.find((o) => samePort(o.outlet, from.port))?.type;
     return !!this.job.allows.build && !!type && this.analysis.metas.whnf(type).tag === 'pi';
   }
-  applyFunction(from: End<Outlet>, zone: NodeId, center: Pt, layer?: number | null): NodeId | undefined {
+  applyFunction(from: End<Outlet>, zone: NodeId, at: Pt, layer?: number | null, size?: Size): NodeId | undefined {
     let id: NodeId | undefined;
     const refusal = this.edit((m, p) => {
       const made = this.addPlacement(m, p, { kind: 'build-from', from }, zone, layer);
       if ('error' in made) return made.error;
       id = made.id;
-      this.placed = this.placementAt(id, zone, center, 'center');
+      this.placed = this.placementAt(id, zone, at, 'center', size);
       p.moved[id] = true;
     });
     return refusal ? undefined : id;

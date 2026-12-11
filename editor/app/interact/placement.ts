@@ -45,19 +45,13 @@ export function noZone(game: Game, pointer: Pt) {
   return inside(root, pointer) ? 'That layer is hidden' : 'Blocks go on the board';
 }
 
-export function sizesOnPlacement(tool: Placement) {
-  return tool.kind === 'lambda' || tool.kind === 'pi' || tool.kind === 'match' || tool.kind === 'map' || tool.kind === 'bind';
-}
-
-// A part drawn corner to corner: one corner is pinned, and the other follows
-// the pointer. `hint` says how to finish, the first time a corner waits.
+// A press places the part at its own size unless the pointer drags out a rectangle.
 export type ZoneDraft = {
   tool: Placement;
   presentation: Presentation;
   range: Range;
   press: Pt;
   to?: Pt;
-  hint?: boolean;
 };
 
 // The draft, dropped once the tool, the board or the layer range has changed.
@@ -70,7 +64,7 @@ export function currentDraft(game: Game, view: View) {
 // Pins the first corner of a part that is drawn, where there is a zone to take it.
 export function pinCorner(game: Game, view: View, press: Pt): ZoneDraft | undefined {
   const tool = view.placing;
-  if (!tool || !sizesOnPlacement(tool) || placementAt(game, view, press).zone === undefined) return;
+  if (!tool || placementAt(game, view, press).zone === undefined) return;
   return view.zoneDraft = { tool, presentation: game.presentation, range: game.range, press };
 }
 

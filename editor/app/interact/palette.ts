@@ -12,7 +12,7 @@ import { esc } from '../canvas/render.ts';
 import { PALETTES } from '../canvas/theme.ts';
 import type { Ctx } from '../view.ts';
 import { cancelAction } from './keyboard.ts';
-import { currentDraft, placementAt, sizesOnPlacement } from './placement.ts';
+import { currentDraft, placementAt } from './placement.ts';
 import { SLOT_KEYS, editBar, readBar, shownSlots } from '../hotbar.ts';
 import type { BarEdit } from '../hotbar.ts';
 
@@ -270,9 +270,7 @@ export function setupPalette(ctx: Ctx, el: HTMLElement, bar: HTMLElement) {
           ? view.placing.kind === 'const' && /^\d+$/.test(view.placing.name) && !items.has(`const:${view.placing.name}`)
           : same(item.template, view.placing)));
       }
-      const sized = !!view.placing && sizesOnPlacement(view.placing);
       ctx.svg.classList.toggle('placing', !!view.placing);
-      ctx.svg.classList.toggle('sizing', sized);
       // The layer under the pointer, or under a pinned corner, is the one a
       // placed block stands on.
       const at = currentDraft(ctx.game, view)?.press ?? view.carry.at;
