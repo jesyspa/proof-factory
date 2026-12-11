@@ -59,23 +59,22 @@
         "Functions"
       ],
       "levels": [
-        { "id": "order_part", "title": "Ordered image" },
-        { "id": "turned_order", "title": "Turned order" },
         { "id": "pack", "title": "Pair" },
-        { "id": "first_number", "title": "The number" },
         { "id": "paint_pair", "title": "Painted pair" },
-        { "id": "swap", "title": "Swap" },
+        { "id": "swap", "title": "Shape first" },
         { "id": "uncurry", "title": "Pair input" },
-        { "id": "curry", "title": "Two inputs" },
-        { "id": "trade_colors", "title": "Trade colors" },
-        { "id": "merge_orders", "title": "Merged order" }
+        { "id": "curry", "title": "Separate inputs" },
+        { "id": "batch_shape", "title": "Shape in a batch" },
+        { "id": "order_part", "title": "Order preview" },
+        { "id": "recolor_order", "title": "Recolored order" },
+        { "id": "merge_orders", "title": "One print run" }
       ],
       "scenes": [
-        { "id": "opening", "before": "order_part" },
-        { "id": "pairs", "before": "pack", "title": "Pairs" },
-        { "id": "open_pair", "before": "first_number", "title": "Opening a pair" }
+        { "id": "pairs", "before": "pack" },
+        { "id": "open_pair", "before": "paint_pair", "title": "Opening a pair" },
+        { "id": "opening", "before": "order_part", "title": "Named fields" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 3, "build": 6, "step-count": 6, "rename-input": 7, "blueprint": 7 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "parts": 0, "size-part": 1, "blocks": 2, "rename-input": 3, "build": 3, "step-count": 3, "blueprint": 3 }
     },
     {
       "id": "Sums",

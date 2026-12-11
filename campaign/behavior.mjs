@@ -212,12 +212,11 @@ const choicePairs = [[pair(nat, nat, three, one)], [pair(nat, nat, zero, four)]]
 /** @param {Term} c @param {Term} s @param {Term} n */
 const order = (c, s, n) => call('Order.mk', c, s, n);
 const orders = [[order(red, arrow, three)], [order(blue, turn(triangle), zero)]];
-const orderType = constant('Order');
-/** @param {Term} c @param {Term} s @param {Term} d */
-const tradeInput = (c, s, d) => pair(pairType(colorType, shapeType), colorType, pair(colorType, shapeType, c, s), d);
-const paintPairs = [[pair(colorType, shapeType, red, arrow)], [pair(colorType, shapeType, blue, turn(square))]];
-const stackPair = fn(pairType(colorType, shapeType), (p) => app(stackBoth,
-  call('Prod.fst', colorType, shapeType, p), call('Prod.snd', colorType, shapeType, p)));
+const paintPairType = pairType(colorType, shapeType);
+const paintInputs = [[red, arrow], [blue, turn(square)]];
+const paintPairs = paintInputs.map(([c, s]) => [pair(colorType, shapeType, c, s)]);
+const pairRecipes = [paintAnyFn, stackBoth].map(recipe => fn(paintPairType, (p) => app(recipe,
+  call('Prod.fst', colorType, shapeType, p), call('Prod.snd', colorType, shapeType, p))));
 const addNat = fn(nat, (a) => fn(nat, (b) => call('Nat.add', a, b), 'b'), 'a');
 const choices = {
   pack: examples([[three, yes], [zero, no]]),
@@ -339,15 +338,15 @@ const suiteTable = {
     double: doubling,
   },
   Products: {
-    order_part: examples(orders), turned_order: examples(orders),
     pack: examples([[red, arrow], [yellow, turn(square)]]),
-    first_number: examples([[pair(nat, shapeType, three, arrow)], [pair(nat, shapeType, zero, square)]]),
     paint_pair: examples(paintPairs), swap: examples(paintPairs),
-    uncurry: examples(paintPairs.map(([x]) => [stackBoth, x])),
-    curry: [[red, arrow], [blue, turn(square)]].flatMap((xs) => examples([[stackPair]], (f) => app(f, ...xs))),
-    trade_colors: examples([[tradeInput(red, arrow, blue)], [tradeInput(yellow, turn(square), red)]]),
-    merge_orders: examples([[pair(orderType, orderType, order(red, arrow, three), order(blue, square, one))],
-      [pair(orderType, orderType, order(yellow, turn(triangle), zero), order(red, arrow, four))]]),
+    uncurry: paintPairs.flatMap(([p]) => examples([[paintAnyFn], [stackBoth]], (f) => app(f, p))),
+    curry: paintInputs.flatMap((xs) => examples(pairRecipes.map(recipe => [recipe]), (f) => app(f, ...xs))),
+    batch_shape: examples(paintPairs.map(([p], i) => [pair(paintPairType, nat, p, i === 0 ? three : zero)])),
+    order_part: examples(orders),
+    recolor_order: examples([[order(yellow, arrow, two), blue], [order(blue, turn(square), five), red]]),
+    merge_orders: examples([[order(red, arrow, three), order(blue, square, one)],
+      [order(yellow, turn(triangle), two), order(red, arrow, five)]]),
   },
   Records: records,
 

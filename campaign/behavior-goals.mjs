@@ -66,16 +66,15 @@ const only = (table, ...ids) => Object.fromEntries(ids.map((id) => [id, table[id
 /** @type {Record<string, Record<string, string>>} */
 const goals = {
   Products: {
-    order_part: 'The result is the order’s shape painted in the order’s color.',
-    turned_order: 'The resulting order has its shape turned a quarter turn clockwise.',
-    pack: 'The result pairs the color with the shape.',
-    first_number: 'The result is the number in the pair.',
+    pack: 'The result is a pair with the color first and the shape second.',
     paint_pair: 'The result is the pair’s shape painted in the pair’s color.',
     swap: 'The result is a pair with the shape first and the color second.',
-    uncurry: 'The result is what the function gives for the pair’s color and shape, taken one at a time.',
-    curry: 'The result is a function that takes a color and a shape one at a time and uses the given function on them as a pair.',
-    trade_colors: 'The two colors trade places in the result, and the shape stays in place.',
-    merge_orders: 'The resulting order has the first order’s color, the second order’s shape and both counts added.',
+    uncurry: 'The result is a recipe that takes a pair and gives the incoming recipe’s image for its color and shape.',
+    curry: 'The result is a recipe that takes a color and a shape separately and gives the incoming recipe’s image for that pair.',
+    batch_shape: 'The result is the shape from the inner pair.',
+    order_part: 'The result is the order’s shape painted in the order’s color.',
+    recolor_order: 'The resulting order has the new color and keeps its original shape and count.',
+    merge_orders: 'The resulting order has the color from `first`, the shape from `second`, and the sum of their counts.',
   },
   Records: records,
   Sums: {
