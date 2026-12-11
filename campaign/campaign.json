@@ -31,22 +31,16 @@
         { "id": "turn_twice", "title": "Two turns" },
         { "id": "first_floor", "title": "First image" },
         { "id": "blue_arrow", "title": "Blue arrow" },
-        { "id": "shape_and_turn", "title": "The shape above the same shape turned" },
-        { "id": "two_colors", "title": "Two colors, one turned shape" },
+        { "id": "shape_and_turn", "title": "Before and after" },
         { "id": "badge_zone", "title": "Inside a zone" },
-        { "id": "two_badges", "title": "Two badges alike" },
-        { "id": "paint_red", "title": "Red paint function" },
-        { "id": "paint_with", "title": "Paint function by color" },
+        { "id": "two_badges", "title": "Badge recipe" },
+        { "id": "paint_with", "title": "Custom badge" },
         { "id": "apply", "title": "A function input" },
         { "id": "twice", "title": "Two uses" },
-        { "id": "plus_two", "title": "Two more" },
-        { "id": "plus_five", "title": "Five more" },
-        { "id": "paint_maker", "title": "A blueprint inside a blueprint" },
-        { "id": "paint_any", "title": "Any color over yellow" },
-        { "id": "use_both", "title": "Both inputs" },
         { "id": "pick_color", "title": "Only the color" },
-        { "id": "paint_blueprint", "title": "Single-block blueprint" },
-        { "id": "one_color_two_shapes", "title": "Two shapes in one color" }
+        { "id": "paint_any", "title": "Yellow backing" },
+        { "id": "paint_blueprint", "title": "Paint recipe" },
+        { "id": "plus_five", "title": "Five more" }
       ],
       "scenes": [
         { "id": "opening", "before": "pick_shape" },
@@ -54,10 +48,9 @@
         { "id": "zones", "before": "badge_zone", "title": "Zones" },
         { "id": "blueprint", "before": "two_badges", "title": "Blueprints" },
         { "id": "function_inputs", "before": "apply", "title": "Functions on inputs" },
-        { "id": "makers", "before": "paint_maker", "title": "Functions that make functions" },
-        { "id": "two_inputs", "before": "paint_any", "title": "Two inputs at once" }
+        { "id": "makers", "before": "pick_color", "title": "A color first" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "parts": 1, "blocks": 2, "size-part": 7, "rename-input": 7, "build": 8, "step-count": 8, "blueprint": 8, "add-input": 16 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "parts": 1, "blocks": 2, "size-part": 6, "rename-input": 6, "blueprint": 7, "build": 9, "step-count": 9, "add-input": 12 }
     },
     {
       "id": "Products",
