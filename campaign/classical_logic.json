@@ -33,27 +33,27 @@
     {
       "id": "de_morgan",
       "title": "One fails",
-      "intro": "The rule against `p ∧ q` doesn’t say which one fails. With a proof of `p` in one case of a Match, a blueprint could take a proof of `q` and use the “both” block to give the rule the pair it needs.",
+      "intro": "The rule says `p` and `q` can’t both hold. It doesn’t say which one fails. If you knew that one of them held, what would that tell you about the other?",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬(p ∧ q)) : ¬p ∨ ¬q",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Classical.em 0"],
       "start": "match Classical.em _ with\n  | Or.inl hp => _\n  | Or.inr hnp => _",
       "solution": "match Classical.em p with\n  | Or.inl hp => Or.inr (fun hq => h (And.intro hp hq))\n  | Or.inr hnp => Or.inl hnp",
-      "outro": "Where `p` fails, you have the left side of the or. Where `p` holds, `q` is the one that fails, and your blueprint proves it.",
+      "outro": "If `p` fails, you already have one side of the result. If it holds, a proof of `q` would complete the forbidden pair. That gives you a proof of `¬q`.",
       "leanNote": "This is one of De Morgan's laws. The other three hold without `Classical.em`."
     },
     {
       "id": "not_not_elim",
       "title": "Without the two nots",
-      "intro": "In “Not not”, a proof of `p` gave a way to rule out `¬p`. Here only that rule is given, but the other input still needs a proof of `p`. A split can supply that proof in one case and show why the other case is impossible.",
+      "intro": "In “Not not”, you went from `p` to `¬¬p`. Here the rule for proving `q` needs a proof of `p`, but the other input gives you only `¬¬p`. Can one of the two cases for `p` be ruled out?",
       "kind": "theorem",
       "statement": "(p q : Prop) (h : ¬¬p) (hpq : p → q) : q",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
       "highlights": ["Classical.em"],
       "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => nomatch (h hnp)",
-      "outro": "The `¬¬p` turns a proof of `¬p` into `False`, so that case is impossible. In the other case, the rule can use the proof of `p`.",
+      "outro": "The proof of `¬¬p` turns a proof of `¬p` into `False`, so that case is impossible. In the other case, the rule can use the proof of `p`.",
       "leanNote": "With `q` taken to be `p`, this is `¬¬p → p`, double negation elimination, which relies on the law of excluded middle."
     },
     {
@@ -84,7 +84,7 @@
     {
       "id": "no_counterexample",
       "title": "No counterexample",
-      "intro": "If `P` means a part passes inspection, a counterexample is a part that fails. The proof on the board rules out such a part but does not give a proof for any particular part. The input through a blueprint’s wall gives you a value to test with “excluded middle”.",
+      "intro": "If `P x` means that part `x` passes inspection, a counterexample is a part that fails. The input rules out any counterexample. A blueprint has to prove that the part it receives passes, even in the case where you assume it fails.",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ¬(∃ x, ¬P x)) : ∀ x, P x",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr", "Exists.intro"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -95,13 +95,13 @@
     {
       "id": "exists_counterexample",
       "title": "Counterexample",
-      "intro": "No particular part is known to fail, so the Match splits on whether there is a counterexample at all. In the case where there isn’t one, the “No counterexample” block gives a proof for every value, which is exactly what the input rules out.",
+      "intro": "You know that not every part passed, but you don’t know which part failed. The Match splits on whether a counterexample exists. What did you prove in the last level about the case where there isn’t one?",
       "kind": "theorem",
       "statement": "(α : Type) (P : α → Prop) (h : ¬(∀ x, P x)) : ∃ x, ¬P x",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr", "no_counterexample", "Not", "Exists"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "match Classical.em (∃ x, ¬P x) with\n  | Or.inl he => _\n  | Or.inr hne => _",
       "solution": "match Classical.em (∃ x, ¬P x) with\n  | Or.inl he => he\n  | Or.inr hne => nomatch (h (no_counterexample _ _ hne))",
-      "outro": "“None passed” and “Every part failed” connected “none pass” and “every part fails” without “excluded middle”. Here, “excluded middle” lets “not every part passes” give you a proof that at least one fails, without naming a particular part."
+      "outro": "If there were no counterexample, every part would have passed. That contradicts the input, so at least one part failed. Unlike the step from “None passed” to “Every part failed”, this step used “excluded middle”."
     }
   ],
   "scenes": [
@@ -112,7 +112,7 @@
       "beats": [
         {
           "id": "b4",
-          "text": "A red arrow and a non-red arrow each have their own route to approval, but neither rule can run without a proof of its condition. Here `r` says the arrow is red and `s` says the part passes inspection.",
+          "text": "Here `r` says the arrow is red and `s` says the part passes inspection. One rule clears the part if the arrow is red, the other if it isn’t. We don’t know which rule applies.",
           "board": {
             "upper": true,
             "statement": "(r s : Prop) (hrs : r → s) (hnrs : ¬r → s) : s",
@@ -149,7 +149,7 @@
       "beats": [
         {
           "id": "need_proposition",
-          "text": "Does every numbered tray contain only sound parts, or is there a faulty part somewhere? To split on that question, “excluded middle” needs one proposition about all the trays, not a separate proposition about each tray."
+          "text": "Is every tray free of faulty parts? Checking trays 0, 1 and 2 can’t show that all the trays are clear. To split on the whole question, “excluded middle” needs one proposition about all the trays."
         },
         {
           "id": "b1",

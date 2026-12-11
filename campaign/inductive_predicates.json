@@ -52,7 +52,7 @@
       "id": "even_half",
       "title": "Half an even",
       "kind": "theorem",
-      "intro": "One more pair takes six parts to eight, so their half goes from three to four. The inner Match opens Self’s proof to get the old half `k` and its equality; the supplied blueprint adds two to both sides. The empty number port on “witness” needs a new half whose double fits that larger count.",
+      "intro": "Going from six parts to eight takes you from three pairs to four. The inner Match gives you the old number of pairs `k` and a proof that twice `k` was the old count. The blueprint adds two to both sides of that equality, so how many pairs does “witness” need now?",
       "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Exists.intro", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
       "noInfer": ["Exists.intro 2"],
@@ -64,23 +64,23 @@
       "id": "even_or_next",
       "title": "Even or next",
       "kind": "theorem",
-      "intro": "Self gives an “or” proof about `k`, not a proof of either side on its own. A Match on that proof separates the two ways to get the new result: if `k + 1` was already even, it’s now the first number; if `k` was even, adding a pair makes the new second number even.",
+      "intro": "Self proves that either `k` or `k + 1` is even. The new pair of numbers is `k + 1` and `k + 2`. One of the two cases gives you a proof you can reuse unchanged.",
       "statement": "(n : Nat) : Even n ∨ Even (n + 1)",
       "allows": { "constants": ["Even.zero", "Even.step", "Or.inl", "Or.inr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Or.inl Even.zero\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Or.inl Even.zero\n  | Nat.succ k =>\n    match even_or_next k with\n    | Or.inl a => Or.inr (Even.step _ a)\n    | Or.inr b => Or.inl b",
-      "outro": "At 0 the left side holds. At 1 it’s the right side, because 2 is even. Each “+1” switches the side again."
+      "outro": "A proof about `k + 1` moves from right to left unchanged. A proof about `k` moves from left to right with one extra pair. The side that’s even switches at every step."
     },
     {
       "id": "even_iff_double",
       "title": "Even means double",
       "kind": "theorem",
-      "intro": "“Half an even” already gives the result in one direction whenever it gets a proof of evenness. In the other direction, the “∃” gives a number and an equality: “Even doubles” proves that number’s double is even, and matching the equality lets that proof fit the required output.",
+      "intro": "You’ve counted the pairs in an even number of parts, and you’ve proved that any number of pairs gives an even count. In the second direction, there’s one gap: the proof you can make is about `2 * k`, but the output needs a proof about `n`.",
       "statement": "(n : Nat) : Even n ↔ ∃ k, 2 * k = n",
       "allows": { "constants": ["Iff.intro", "even_double", "even_half"], "match": true, "self": false, "blueprint": true, "build": false, "lambda": true },
       "highlights": ["even_double", "even_half"],
       "solution": "Iff.intro (fun h => even_half n h)\n  (fun e =>\n    match e with\n    | Exists.intro k hk =>\n      match hk with\n      | Eq.refl _ => even_double k)",
-      "outro": "The two rules for `Even` and “twice some number” describe the same numbers."
+      "outro": "Inside the Match on `2 * k = n`, the proof that `2 * k` is even fits the output for `n`. The rules for proving `Even` describe exactly the numbers you can make by doubling."
     }
   ],
   "scenes": [

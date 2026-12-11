@@ -25,7 +25,7 @@
       "id": "use_true",
       "title": "If True",
       "kind": "theorem",
-      "intro": "The Build has an empty input, but this rule doesn't depend on knowing a part's shape or color. Its input is `True`, a proposition that always holds. The “trivial” block gives a proof of `True` without taking any inputs.",
+      "intro": "The rule needs a proof of `True`, but there’s no such proof on an input dock. Fortunately, `True` is a proposition that always holds. The “trivial” block gives a proof of `True` without taking any inputs.",
       "statement": "(p : Prop) (h : True → p) : p",
       "allows": { "constants": ["True.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "highlights": ["True.intro"],
@@ -71,7 +71,7 @@
       "id": "cases",
       "title": "Either way",
       "kind": "theorem",
-      "intro": "The rule that works in the left case needs a proof the right case doesn't have. The right case does have a proof that fits the other rule.",
+      "intro": "Both cases need a proof of `r`. The rule used in the left case expects a proof of `p`, but the right case gives you a proof of `q` instead.",
       "statement": "(p q r : Prop) (h : p ∨ q) (hpr : p → r) (hqr : q → r) : r",
       "allows": { "constants": ["Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match h with\n  | Or.inl a => hpr a\n  | Or.inr b => _",
@@ -82,7 +82,7 @@
       "id": "compose",
       "title": "Chained ifs",
       "kind": "theorem",
-      "intro": "Neither given rule accepts `p` and gives `r`, so the output needs a new rule. Inside its blueprint, the waiting Build needs a proof of `q`, which the other rule can get from the proof entering through the wall.",
+      "intro": "Neither rule goes all the way from `p` to `r`. Inside the blueprint, a proof of `p` comes through the wall, but the waiting Build needs a proof of `q`.",
       "statement": "(p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun a => hqr (hpq a)",
@@ -93,11 +93,11 @@
       "id": "from_curried",
       "title": "Both at once",
       "kind": "theorem",
-      "intro": "The given rule takes two separate proofs, so it can't use the pair as-is. The Match inside the blueprint opens the pair and gives the rule's two inputs something to take.",
+      "intro": "The blueprint takes a pair of proofs on one pipe. The rule needs them on separate pipes, so the Match opens the pair.",
       "statement": "(p q r : Prop) (h : p → q → r) : p ∧ q → r",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => match x with\n  | And.intro a b => h a b",
-      "outro": "A function that takes its proofs one at a time becomes a function that takes them together in one value, and either one gets `r` from the same `p` and `q`.",
+      "outro": "The old rule and the new one use the same two proofs to prove `r`. Only the way the proofs arrive has changed.",
       "leanNote": "Turning a function that takes its inputs one at a time into one on pairs is called uncurrying, and the reverse is currying, after the logician Haskell Curry.",
       "start": "fun x => match x with\n  | And.intro a b => _"
     },
@@ -105,7 +105,7 @@
       "id": "not_elim",
       "title": "p and not p",
       "kind": "theorem",
-      "intro": "Here `¬p` is the function piped to the Build. The Build’s empty port takes a proof of `p`, the very thing `¬p` rules out.",
+      "intro": "The proof of `¬p` is a function. The Build can use it because the other input supplies the very thing it rules out: a proof of `p`.",
       "statement": "(p : Prop) (hp : p) (hnp : ¬p) : False",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "hnp _",
@@ -127,11 +127,11 @@
       "id": "double_negation",
       "title": "Not not",
       "kind": "theorem",
-      "intro": "The outer `¬` in `¬¬p` rules out the whole proposition `¬p`: the blueprint takes a proof of `¬p`, not `p`. This time the rule that reaches `False` comes through the wall, and the board already supplies the proof it needs.",
+      "intro": "In `¬¬p`, the outer “not” rules out `¬p`. This time the blueprint will receive a proof of `¬p` through its wall. What can that proof do?",
       "statement": "(p : Prop) (hp : p) : ¬¬p",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun hnp => hnp hp",
-      "outro": "A proof of `p` is enough to rule out `¬p`. That gives a rule in one direction; the board has not shown how to go from `¬¬p` back to `p`."
+      "outro": "The rule for reaching `False` came through the wall. That’s how you got from `p` to `¬¬p`. Going back from `¬¬p` to `p` is a different problem."
     },
     {
       "id": "explosion",
@@ -148,7 +148,7 @@
       "id": "contradiction",
       "title": "From a clash",
       "kind": "theorem",
-      "intro": "Neither input is a proof of `False` on its own. A Build can bring the two together, and a Match can take its result just as it took the input in the last level.",
+      "intro": "Last time the board gave you a proof of `False`. Here neither input gives you one on its own, but the two inputs contradict each other.",
       "statement": "(p q : Prop) (hp : p) (hnp : ¬p) : q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "nomatch hnp hp",
@@ -169,12 +169,12 @@
       "id": "or_not_to_not_and",
       "title": "Not both",
       "kind": "theorem",
-      "intro": "Each Match case has a rule for reaching `False` but needs a proof to feed it. The same pair comes in through the blueprint wall and is available in both cases: “first” supplies the proof for one rule, and “second” for the other.",
+      "intro": "Each Match case has a rule for reaching `False` but needs a proof to feed it. The pair of proofs coming through the blueprint wall is available in both cases.",
       "statement": "(p q : Prop) (h : ¬p ∨ ¬q) : ¬(p ∧ q)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun hpq => match h with\n  | Or.inl hnp => _\n  | Or.inr hnq => _",
       "solution": "fun hpq => match h with\n  | Or.inl hnp => hnp (And.left hpq)\n  | Or.inr hnq => hnq (And.right hpq)",
-      "outro": "Whichever side of the or holds, the `p ∧ q` hands over the proof that side rules out.",
+      "outro": "The pair supplies a proof of `p` in the case that rules out `p`, and a proof of `q` in the case that rules out `q`.",
       "leanNote": "This is one of De Morgan's laws. Of their four directions, only `¬(p ∧ q) → ¬p ∨ ¬q` cannot be proved in general with the rules of this topic."
     },
     {
@@ -192,7 +192,7 @@
       "id": "and_or",
       "title": "Share",
       "kind": "theorem",
-      "intro": "The open Match gives a proof of `p` and a proof of `q ∨ r`. A second Match tells which side can go into “both” with `p`; the proof of `p` from the outer case stays available in each inner case.",
+      "intro": "Both sides of the output need a proof of `p`. The open Match gives you one, but what tells you whether to pair it with a proof of `q` or a proof of `r`?",
       "statement": "(p q r : Prop) (h : p ∧ (q ∨ r)) : (p ∧ q) ∨ (p ∧ r)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match h with\n  | And.intro hp hqr => _",
@@ -202,13 +202,13 @@
       "id": "not_iff",
       "title": "Negated sides",
       "kind": "theorem",
-      "intro": "The finished direction rules out `q` by using “backwards” to get a proof that `¬p` can take. The open direction has `¬q` instead, so it needs to turn a proof of `p` into one of `q` before it can reach `False`.",
+      "intro": "The lamp is on (`p`) if and only if the arrow is red (`q`). The finished direction shows that if the lamp is off, the arrow can’t be red. If the arrow isn’t red, how could you prove the lamp is off?",
       "statement": "(p q : Prop) (h : p ↔ q) : ¬p ↔ ¬q",
       "allows": { "constants": ["Iff.intro", "Iff.mp", "Iff.mpr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["Iff.mp"],
       "start": "Iff.intro (fun (hnp : ¬p) => fun hq => hnp (Iff.mpr h hq)) (fun (hnq : ¬q) => _)",
       "solution": "Iff.intro\n  (fun (hnp : ¬p) => fun hq => hnp (Iff.mpr h hq))\n  (fun (hnq : ¬q) => fun hp => hnq (Iff.mp h hp))",
-      "outro": "Each direction of the output uses the opposite direction of `p ↔ q`: to rule out `q` from `¬p`, you first go back from `q` to `p`."
+      "outro": "If the lamp were on (`p`), the arrow would be red (`q`). So a proof of `¬q` rules out `p`. Each direction of `¬p ↔ ¬q` uses the opposite direction of `p ↔ q`."
     }
   ],
   "scenes": [
@@ -266,7 +266,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A Match opens a `p ∧ q` value as it opened a pair, and its case hands on both proofs.",
+          "text": "A Match opens a proof of `p ∧ q` just as it opened a pair. Both proofs are available inside its one case.",
           "board": { "statement": "(p q : Prop) (x : p ∧ q) : p", "term": "match x with\n  | And.intro a b => _" }
         }
       ]

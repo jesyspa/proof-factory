@@ -20,7 +20,7 @@
       "title": "2 + 2",
       "kind": "theorem",
       "statement": ": 2 + 2 = 4",
-      "intro": "The two sides look different, but a single number fits both once the addition runs. The proof from “refl” is on {canvasLevel:0}; the number it proves equal to itself is part of the proof’s type on {canvasLevel:1} and has type `Nat` one layer higher.",
+      "intro": "The proof from “refl” is on the {canvasLevel:0}. The number it takes goes on {canvasLevel:1} because it appears on both sides of the equality. Which number fits both sides once the addition runs?",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "noInfer": ["Eq.refl 1"],
       "start": "Eq.refl _",
@@ -30,7 +30,7 @@
     {
       "id": "both_false",
       "title": "One false",
-      "intro": "The “both true” block from “Both true” checks its first input, not its second. Here that first input is true, so the block passes on its second input unchanged. The proof needs the Bool the block gives back, just as “2 + 2” needed the number the addition gave back.",
+      "intro": "The “both true” block checks its first input. If it’s false, the block returns false at once. If it’s true, the block passes on its second input unchanged.",
       "kind": "theorem",
       "statement": ": both_true Bool.true Bool.false = Bool.false",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -61,12 +61,12 @@
     {
       "id": "use_the_result",
       "title": "From the result",
-      "intro": "Matching on `b` would still leave “both true” waiting for its first input. Matching on `a` lets it run inside the given proof’s type. In the false case it returns false without looking at `b`, so the given proof’s type becomes exactly what that case needs.",
+      "intro": "This time “both true” appears in the type of the proof you’re given. A Match can let it run there too. Which input does the block need to see first?",
       "kind": "theorem",
       "statement": "(a b : Bool) (h : both_true a b = Bool.true) : a = Bool.true",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match a with\n  | Bool.false => h\n  | Bool.true => Eq.refl _",
-      "outro": "In the true case the output is `true = true`, so “refl” is enough even without knowing `b`. In the false case the given proof says `false = true`, which is exactly the case’s output: the case still has that input, even though no such proof can come from “refl”."
+      "outro": "When `a` is true, “refl” proves `true = true`. When `a` is false, “both true” returns false without checking `b`. The input proof now says `false = true`. You couldn’t make that proof with “refl”, but it’s exactly the proof the case needs."
     }
   ],
   "scenes": [

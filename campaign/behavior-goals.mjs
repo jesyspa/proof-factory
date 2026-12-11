@@ -247,9 +247,9 @@ const readings = {
     either_order: 'testing whether both Bools are true gives the same result in either order',
   },
   InductionOnNumbers: {
-    add_succ: 'm plus the number after n equals one more than the sum of m and n',
+    add_succ: 'increasing the second number by one increases the sum by one',
     succ_congr: 'the number after a equals the number after b',
-    succ_add: 'the number after m plus n equals one more than the sum of m and n',
+    succ_add: 'increasing the first number by one increases the sum by one',
     add_assoc: 'adding a and b first gives the same sum as adding b and c first',
     add_comm: 'swapping the two numbers leaves their sum unchanged',
     add_right_comm: 'swapping the last two numbers leaves the sum unchanged',

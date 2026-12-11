@@ -18,7 +18,7 @@
     {
       "id": "symmetric",
       "title": "Reversed equality",
-      "intro": "The two sides of the given proof are in the opposite order from the output’s, so a direct pipe won’t fit. The Match uses the fact that the two values are the same: its case output has the very same value on both sides, so “refl” can prove it.",
+      "intro": "The input proves `a = b`, but the output needs `b = a`. Inside the Match, `b` has become `a`. What does that leave to prove?",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -69,7 +69,7 @@
     {
       "id": "congruence",
       "title": "Equal outputs",
-      "intro": "If two docks give the same shape, turning both shapes gives the same turned shape. “congrArg” does this for any supplied function: `f` sets the two sides of the proof’s type to `f a` and `f b`. The proof is on {canvasLevel:0}, so its type and the value `f` used in it are on {canvasLevel:1}, with `f`’s own type one layer higher.",
+      "intro": "Equal shapes stay equal after a quarter turn. The “congrArg” block works for any function `f`: from a proof of `a = b` it gives a proof of `f a = f b`. That proof is on the {canvasLevel:0}, so `f` is part of its type on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
       "allows": { "constants": ["congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -80,7 +80,7 @@
     {
       "id": "congr_chain",
       "title": "Through a function",
-      "intro": "The given equalities do not meet: one ends at `b`, but the other starts at `g b`. The first proof can go through `g` to meet the second at `g b`.",
+      "intro": "One equality ends at `b`, but the other starts at `g b`. How could you change the first equality so the two meet?",
       "kind": "theorem",
       "statement": "(α : Type) (g : α → α) (a b c : α) (h : a = b) (k : g b = c) : g a = c",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -91,7 +91,7 @@
     {
       "id": "both_arguments",
       "title": "Both arguments",
-      "intro": "With “paint”, you can compare colors while keeping the shape fixed, then compare shapes while keeping the color fixed. Here the blueprint on {canvasLevel:1} leaves the first input of `f` free to vary, and the unfinished Build inside needs the second input held fixed. The two comparisons need to meet at the same result of `f`.",
+      "intro": "Here `f` could be “stack”, which puts one image on top of another. The blueprint on {canvasLevel:1} lets you compare the top images while keeping the bottom one fixed. Which stack could sit between `f a c` and `f b d` so that each step changes just one input?",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → α → β) (a b c d : α) (hab : a = b) (hcd : c = d) : f a c = f b d",
       "allows": { "constants": ["Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
@@ -108,7 +108,7 @@
       "statement": "(α β : Type) (f : α → β) (a : α) (b : β) (h : ∃ x, x = a ∧ f x = b) : f a = b",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Eq.symm", "Eq.trans", "congrArg"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match h with\n  | Exists.intro x k => Eq.trans (congrArg f (Eq.symm (And.left k))) (And.right k)",
-      "outro": "You never learned which value the input holds. Its two equalities were enough to get from `f a` to `b`."
+      "outro": "The first equality says that the value inside the Match is `a`. So the second equality, which tells you what `f` gives for that value, tells you what it gives for `a` too."
     }
   ],
   "scenes": [

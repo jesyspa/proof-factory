@@ -108,13 +108,13 @@
       "id": "moved_witness",
       "title": "Next arrow",
       "kind": "theorem",
-      "intro": "Every blue arrow on the belt is followed by a red one. The Match gives you a blue arrow, but the rule proves something about the next arrow. A Build on {canvasLevel:1} can use `f` to go from one arrow to the next.",
+      "intro": "On this belt, `P` means blue, `Q` means red, and `f` gives the next arrow. Every blue arrow is followed by a red one. The Match gives you a blue arrow `w`, so which arrow does the rule prove red?",
       "statement": "(α : Type) (P Q : α → Prop) (f : α → α) (h : ∀ x, P x → Q (f x)) (he : ∃ x, P x) : ∃ y, Q y",
       "allows": { "constants": ["Exists.intro"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Exists.intro 2"],
       "start": "match he with\n  | Exists.intro w k => _",
       "solution": "match he with\n  | Exists.intro w k => Exists.intro (f w) (h w k)",
-      "outro": "You proved there was a red arrow without knowing its number. The Match supplied the blue arrow, `f` found the next one, and the rule proved it was red."
+      "outro": "The rule took `w` but proved `Q (f w)`. That’s why “witness” needed the next arrow, `f w`, from a Build on {canvasLevel:1}. You proved there was a red arrow without ever learning its number."
     }
   ],
   "scenes": [
@@ -254,7 +254,10 @@
           },
           "bubble": { "text": "Was it arrow 2?", "ports": ["output"] }
         },
-        { "id": "unknown", "text": "A proof of `P w` won’t fit `P 2`. The red arrow might be number 5." },
+        {
+          "id": "unknown",
+          "text": "The pink `P` badge shows what the Match has to prove: `P 2`. A proof of `P w` won’t fit. The red arrow might be number 5."
+        },
         {
           "id": "paint",
           "text": "Can we tell whether the factory used red paint? This rule says that for any arrow, if it’s red, the factory used red paint.",

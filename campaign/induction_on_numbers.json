@@ -28,7 +28,7 @@
     {
       "id": "succ_congr",
       "title": "+1 both sides",
-      "intro": "The given proof is about two numbers; “congrArg” needs the whole “+1” function to prove their next numbers equal. That function is a value on {canvasLevel:1}, where the proof’s type is formed, and the function’s own type `Nat → Nat` is on {canvasLevel:2}. Make blueprint turns the selected “+1” block into that function.",
+      "intro": "To put “+1” on both sides of the equality, “congrArg” needs the function itself. Make blueprint turns the selected “+1” block into a function on {canvasLevel:1}. Its type, `Nat → Nat`, is one layer higher on {canvasLevel:2}.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -41,7 +41,7 @@
     {
       "id": "zero_add",
       "title": "Zero plus",
-      "intro": "The “+1” case still needs an equality about the smaller sum. The port on Self takes a number on {canvasLevel:1}, with its type `Nat` one layer up; `k` makes Self return a proof of `0 + k = k`. The block below Self puts “+1” on both sides of that equality.",
+      "intro": "The block below Self puts “+1” on both sides of an equality. Self can prove that smaller equality, but which number should it use? Its orange port takes the number on {canvasLevel:1}.",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -66,18 +66,18 @@
     {
       "id": "add_assoc",
       "title": "Regroup",
-      "intro": "The last number controls both sides: it’s the second input of the outer sum on the left and the inner sum on the right. Once a Match exposes its “+1”, running `+` can bring that “+1” outside both sums.",
+      "intro": "On the left, the outer `+` is waiting for its second input. On the right, one sum has to run before the other can start. Which number would let both sides take a step?",
       "kind": "theorem",
       "statement": "(a b c : Nat) : (a + b) + c = a + (b + c)",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 2"],
       "solution": "match c with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (add_assoc a b k)",
-      "outro": "The proof changes which pair is added first, without changing the order of the three numbers."
+      "outro": "The last number, `c`, controls the outer sum on the left and the inner sum on the right. In the second case, its “+1” moves all the way to the outside on both sides. That leaves Self with the same problem for a smaller number."
     },
     {
       "id": "mul_one",
       "title": "Times one",
-      "intro": "Multiplication counts down its second number: `n * 0` is 0, and each “+1” adds one more `n`. The second number is already known here, so running `*` takes you as far as the sum from “Zero plus”.",
+      "intro": "Multiplication counts down its second number: `n * 0` is 0, and each “+1” adds one more `n`. Here the second number is known, so the multiplication can run even though the sum it leaves behind can’t.",
       "kind": "theorem",
       "statement": "(n : Nat) : n * 1 = n",
       "allows": { "constants": ["Eq.refl", "zero_add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -88,7 +88,7 @@
     {
       "id": "add_comm",
       "title": "Swapped sum",
-      "intro": "The first proof in the “+1” case has already swapped the smaller sum. It ends with a “+1” outside that sum, but the case needs the “+1” on its first input. Your earlier proof about “+1” on the first input goes in the other direction, so the two equalities won’t meet until that step is turned around.",
+      "intro": "After swapping the smaller sum, the first step ends at `+1 (k + m)`, but the case needs `+1 k + m`. You’ve proved an equality between those two expressions before. Which way did it go?",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + n = n + m",
       "allows": { "constants": ["Eq.refl", "succ_congr", "zero_add", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -111,13 +111,13 @@
     {
       "id": "double_is_sum",
       "title": "Double is sum",
-      "intro": "“double” from “Double” adds two “+1”s to its result in each step. The sum instead gets a “+1” on each input. Self relates the smaller results, but the “+1”s must line up before that equality can help.",
+      "intro": "For each extra part on the tray, “double” adds two to its previous count. The sum `n + n` gains one on each input instead. To use the smaller equality from Self, the two “+1”s need to be on the outside of both expressions.",
       "kind": "theorem",
       "statement": "(n : Nat) : double n = n + n",
       "allows": { "constants": ["double", "Eq.refl", "succ_congr", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (Eq.trans (succ_congr _ _ (double_is_sum k)) (Eq.symm (succ_add k k)))",
-      "outro": "At 3, “double” adds two to the result for 2, while the sum adds one to each of the two 2s. Your proof about “+1” on the first input makes those two ways of adding two agree at every step."
+      "outro": "On the right, `+` moves one “+1” outside the sum. Your earlier proof moves the other one out too. Now both sides have two “+1”s around the smaller counts that Self proved equal."
     }
   ],
   "scenes": [
