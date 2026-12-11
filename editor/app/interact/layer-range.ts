@@ -34,6 +34,8 @@ export function setupLayerRange(ctx: Ctx, rail: HTMLElement) {
     for (const bound of ['lower', 'upper'] as const) {
       const thumb = thumbs[bound];
       thumb.style.top = position(range[bound]);
+      const closed = bound === 'upper' ? range.upper < top() : range.lower > 0;
+      thumb.classList.toggle('layer-prompt', game.job.layerIntro === bound && closed && !game.solved);
       thumb.setAttribute('aria-valuemin', String(min(bound)));
       thumb.setAttribute('aria-valuemax', String(max(bound)));
       thumb.setAttribute('aria-valuenow', String(range[bound]));

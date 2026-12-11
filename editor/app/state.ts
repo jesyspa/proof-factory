@@ -244,7 +244,12 @@ export class Game {
         opening: true, freshFloor: () => shift.machine(i, { solution: true }),
       });
     }
-    this.setRange(this.defaultRange());
+    // A Layers lesson leaves one layer for the player to reveal. On resume,
+    // show the player's work as on any other board.
+    const range = this.defaultRange();
+    if (!restored && this.job.layerIntro === 'upper') range.upper--;
+    if (!restored && this.job.layerIntro === 'lower') range.lower++;
+    this.setRange(range);
     this.history = new History(this.board);
     // Opening a fallback floor must not replace an unreadable saved board.
     if (restored || fresh) this.store.saveBoard(this.jobId, this.board);

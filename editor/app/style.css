@@ -396,14 +396,14 @@ button.job-hint-control { outline: 2px solid var(--accent); outline-offset: -2px
 button.first-use { outline: 3px solid var(--accent); outline-offset: -2px; animation: first-use 1.1s ease-in-out infinite; position: relative; }
 button.first-use::after { content: 'new'; position: absolute; top: -7px; right: -7px; padding: 0 3px; border-radius: 4px; background: var(--accent); color: white; font: 700 12px/14px var(--sans, sans-serif); pointer-events: none; }
 @keyframes first-use { 50% { box-shadow: inset 0 0 12px color-mix(in srgb, var(--accent) 75%, transparent); } }
-svg .first-use { filter: drop-shadow(0 0 4px var(--accent)); animation: first-use-svg 1.1s ease-in-out infinite; }
+svg .first-use, .layer-prompt { filter: drop-shadow(0 0 4px var(--accent)); animation: first-use-svg 1.1s ease-in-out infinite; }
 @keyframes first-use-svg { 50% { filter: drop-shadow(0 0 10px var(--accent)) drop-shadow(0 0 4px var(--accent)); } }
 #board .name-label { cursor: pointer; }
 #board .open-label { animation: open-label 1.1s ease-in-out infinite; }
 @keyframes open-label { 50% { filter: drop-shadow(0 0 10px #e8a317); } }
 :is(#board, .scene-board) .flow { animation: flow 1.6s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: calc(var(--gap) * -1); } }
-@media (prefers-reduced-motion: reduce) { button.first-use, svg .first-use, #board .open-label { animation: none; } :is(#board, .scene-board) .flow { display: none; } }
+@media (prefers-reduced-motion: reduce) { button.first-use, svg .first-use, .layer-prompt, #board .open-label { animation: none; } :is(#board, .scene-board) .flow { display: none; } }
 dialog.scene { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); outline: none; cursor: pointer; }
 dialog.scene[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; }
 .scene-stage {

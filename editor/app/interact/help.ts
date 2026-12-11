@@ -29,8 +29,8 @@ export const controlGroups: [heading: string, rows: Row[]][] = [
     ['view', 'Pan', 'Drag empty space', ''],
     ['view', 'Zoom', 'Wheel', '+, −'],
     ['view', 'Fit the board', '', 'F'],
-    ['layers', 'Raise or lower', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
-    ['layers', 'Show layers', 'Drag the arrows of Layers', 'Arrows on an arrow'],
+    ['layers', 'Show layers', 'Drag the left arrow for the lowest layer, the right for the highest', '↑ or ↓ on a handle'],
+    ['layers', 'Move a block between layers', 'Hover or select, then Raise or Lower', 'PgUp, PgDn'],
     ['view', 'Light or dark', 'Menu', 'T'],
   ]],
   ['Undo and hints', [

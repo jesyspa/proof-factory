@@ -40,7 +40,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
 /**
  * @typedef {{
  *   id: string, title: string, intro?: string, outro?: string, leanNote?: string, star?: boolean,
- *   kind: 'theorem' | 'def', statement: string, solution: string,
+ *   kind: 'theorem' | 'def', statement: string, solution: string, layerIntro?: 'upper' | 'lower',
  *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, values?: Record<string, string>[], toolValues?: string[], highlights?: string[], spelledOut?: boolean, hideBlocks?: boolean, showNames?: string[], nameNote?: boolean,
  * }} Level
  */
@@ -306,8 +306,9 @@ function parseExample(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values, toolValues, spelledOut, hideBlocks, showNames, nameNote } = object(value, at);
+  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values, toolValues, spelledOut, hideBlocks, showNames, nameNote, layerIntro } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
+  if (layerIntro !== undefined && layerIntro !== 'upper' && layerIntro !== 'lower') invalid(`${at}.layerIntro`, 'expected upper or lower');
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   if (values !== undefined && kind !== 'def') invalid(`${at}.values`, 'only a def job has examples');
   const examples = values === undefined ? undefined : list(values, `${at}.values`, parseExample);
@@ -334,6 +335,7 @@ function parseLevel(value, at) {
     ...(spelledOut === undefined ? {} : { spelledOut: bool(spelledOut, `${at}.spelledOut`) }),
     ...(showNames === undefined ? {} : { showNames: list(showNames, `${at}.showNames`, text) }),
     ...(nameNote === undefined ? {} : { nameNote: bool(nameNote, `${at}.nameNote`) }),
+    ...(layerIntro === undefined ? {} : { layerIntro }),
     ...(hideBlocks === undefined ? {} : { hideBlocks: bool(hideBlocks, `${at}.hideBlocks`) }),
   };
 }

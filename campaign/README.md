@@ -49,7 +49,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - Every port carries its type label except the [side ports](../editor/README.md#the-board): the output of a blueprint or a Π zone and the function input of a Build. The result socket inside a zone keeps its label. Types become something the player pipes in the Polymorphism topic.
 - A label states its type exactly: a port labeled α carries values of type α.
 - A type and a value of that type look clearly different, and each thing on the board has a label of its own.
-- A level shows the layers the player works on; a higher layer appears when the level needs it.
+- A level opens with the layers the player works on active, except when the player is learning to reveal a layer. Teach the Layers control on the playable board, because scenes show the board without its controls. A port takes a value on one layer and its type on the next. A number can help specify a type, so layer 1 is not reserved for types.
 - A port shows a name when the player needs it to tell inputs apart, and the first level with such a name points it out.
 - Example values appear in introductory levels, in a form the player has met. An input whose type is a type input shows its type alone.
 - Lean on the board stays light, in the notation the player knows; a player who wants more can see a block's Lean signature.
@@ -127,6 +127,7 @@ An optional shift field `track` is `"programs"` (the default) or `"proofs"`. The
 | `start` | Optional. A [partial term](#partial-starts) that supplies editable parts and pipes on a fresh board or restart. A saved board takes precedence. |
 | `showNames` | Optional. Inputs of the job whose names show on the board, and on its block in later jobs. Default: no name shows, except on an input that another type refers to, as `n` in `h : Even n`. Declare a name where the job has a real ambiguity: `m - n` is ambiguous, `m + n` is not, though both inputs are `Nat`. Job text, goals and examples name an input only where its name shows; the lints check it in the main campaign. |
 | `nameNote` | Optional. `true` draws a note beside the job's first named input that says what names are for. Set it on the first job of the campaign with `showNames`. |
+| `layerIntro` | Optional. A fresh level that teaches the Layers control leaves the highest working layer inactive for `"upper"`, or layer 0 for `"lower"`. The named arrow pulses until that layer is in reach. A saved board opens with the usual range. |
 | `hideBlocks` | Optional. `true` hides the Blocks panel and the Hotkeys bar, for a job whose only block is already on the board. Do not also highlight a palette block. |
 | `spelledOut` | Optional. `true` makes the job's board show `p → False` as written instead of `¬p`, as in a [scene board](#scenes). |
 | `solution` | The reference solution: a term-mode Lean term, without tactics. |

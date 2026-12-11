@@ -21,6 +21,28 @@ const frameShift = new Shift({ id: 'frames', title: 'Frames', intro: '', levels:
   solution: 'fun h => Eq.symm h',
 }] });
 
+test('a Layers lesson isolates one layer of a block on a fresh board, not on resume', () => {
+  const saved = new Map<string, string>();
+  const storage: Storage = { getItem: k => saved.get(k) ?? null, setItem: (k, v) => { saved.set(k, v); } };
+  const shift = new Shift({ id: 'layers', title: 'Layers', intro: '', levels: (['upper', 'lower'] as const).map(layerIntro => ({
+    id: layerIntro, title: layerIntro, layerIntro, kind: 'def', allows: { constants: ['Prod.mk', 'Nat'] },
+    statement: '(n : Nat) : Nat × Nat', start: 'Prod.mk (α := Nat) n _', solution: 'Prod.mk (α := Nat) n n',
+  })) });
+  const game = deferredGame([shift], storage);
+  const inputs = () => {
+    const pair = game.machine.nodes.find(n => n.kind === 'const' && n.name === 'Prod.mk')!;
+    return game.scene.byId.get(pair.id)!.plugs.filter(p => p.socket?.kind === 'arg').map(p => p.layer).sort();
+  };
+  game.open(0, 0, true);
+  assert.deepEqual(inputs(), [0, 0]);
+  game.setRange({ lower: 0, upper: 1 });
+  assert.deepEqual(inputs(), [0, 0, 1, 1]);
+  game.open(0, 1, true);
+  assert.deepEqual(inputs(), [1, 1]);
+  game.open(0, 1);
+  assert.deepEqual(inputs(), [0, 0, 1, 1]);
+});
+
 test('a value wired into a type socket gives no new layer', () => {
   const shifts = layered(shiftFixtures('fixtures/boards.json'));
   const game = deferredGame(shifts);
