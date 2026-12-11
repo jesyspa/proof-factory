@@ -33,7 +33,6 @@ import './editor/campaign.cases.ts';
 import './test-support/git.cases.mjs';
 import './editor/edit.cases.ts';
 import './editor/elaborate.cases.ts';
-import './editor/fuzz.cases.ts';
 import './editor/gameplay.cases.ts';
 import './editor/higher-kinds.cases.ts';
 import './editor/lean-agreement.cases.ts';

@@ -9,12 +9,11 @@ import { endKey, portKey } from './graph.ts';
 import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
 import { show } from '../core/show.ts';
-import { campaignWorkspace } from './campaign.ts';
-import { readChapter } from '../campaign/read.mjs';
+import { addBlock, addWire } from './edit.ts';
+import { nightlyTest } from '../test-support/nightly.ts';
 import { parseChapter } from '../campaign/schema.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { Shift } from './level.ts';
-import { elaborateWorkspace } from './workspace.ts';
 
 const core = leanCore();
 const arity = (name: string) => {
@@ -121,31 +120,29 @@ test('a Match on a value that is not of an inductive type blames the scrutinee w
   assert.deepEqual(e.errors.map((x) => x.at), [{ kind: 'wire', wire: w.id }]);
 });
 
-// A campaign board after edits, elaborated after the boards before it.
-function campaignMachine(file: string, name: string, change: (m: Machine) => void) {
-  const { workspace } = campaignWorkspace(readChapter(file));
-  const i = workspace.machines.findIndex((m) => m.name === name);
-  const machine = structuredClone(workspace.machines[i]);
-  change(machine);
-  const result = elaborateWorkspace({ ...workspace, machines: [...workspace.machines.slice(0, i), machine] });
-  return { machine, ...result.machines.at(-1)! };
-}
-const rewire = (m: Machine, wire: string, from: { node: string; port: { kind: 'out' } }) => { m.wires.find((w) => w.id === wire)!.from = from; };
-
 test('a block the definition does not use takes the blame for a conflict with one it uses', () => {
-  // single := Tree.leaf α, with the same Tree.leaf also wired into an unused
-  // Tree.node that wants a Tree Type.
-  const { analysis } = campaignMachine('lists_and_trees.json', 'single', (m) => {
-    rewire(m, 'w16', { node: 'n11', port: { kind: 'out' } });
-    rewire(m, 'w13', { node: 'n7', port: { kind: 'out' } });
-    rewire(m, 'w15', { node: 'n11', port: { kind: 'out' } });
-  });
-  const unused = new Set(analysis.unused);
+  // The result fixes the shared empty list at List Nat. Only the unused
+  // branch that tries to prepend a Bool should be blamed.
+  const shift = new Shift({ id: 's', title: 'Lists', intro: '', levels: [{
+    id: 'empty', title: 'Empty', kind: 'def', statement: ': List Nat', solution: 'List.nil', allows: { constants: [] },
+  }] });
+  const m = shift.machine(0, { solution: true });
+  const root = find(m, n => n.kind === 'machine').id;
+  const nil = wireInto(m, root, { kind: 'result' }).from;
+  const [cons] = addBlock(m, { kind: 'const', name: 'List.cons' }, root);
+  const [truth] = addBlock(m, { kind: 'const', name: 'Bool.true' }, root);
+  addWire(m, { node: truth, port: { kind: 'out' } }, { node: cons, port: { kind: 'arg', index: 1 } });
+  addWire(m, nil, { node: cons, port: { kind: 'arg', index: 2 } });
+  const { analysis, verdict } = shift.check(0, m).machines.at(-1)!;
+  assert.ok(verdict.lean);
   assert.ok(analysis.errors.length);
-  for (const { at } of analysis.errors) assert.ok(at.kind === 'wire' ? ['w13', 'w15', 'w12'].includes(at.wire) : at.kind !== 'machine' && unused.has(at.node), JSON.stringify(at));
+  for (const { at } of analysis.errors) {
+    const node = at.kind === 'wire' ? m.wires.find(w => w.id === at.wire)?.to.node : at.kind === 'machine' ? undefined : at.node;
+    assert.ok(node === cons || node === truth, JSON.stringify(at));
+  }
 });
 
-test('a chain of blocks that doubles its value stops with an error before it grows large', () => {
+nightlyTest('a chain of blocks that doubles its value stops with an error before it grows large', () => {
   for (const [name, args, first] of [['And', [0, 1], { kind: 'sort', level: 0 }], ['And.intro', [2, 3], { kind: 'const', name: 'True.intro' }]] as const) {
     const nodes: Node[] = [{ kind: 'machine', id: 'm', ports: [] }, { ...first, id: 'a0', zone: 'm' }];
     const wires: Machine['wires'] = [];

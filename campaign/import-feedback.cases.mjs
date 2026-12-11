@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { expiredText, expirePlaytest, readComments, readEvents, retention } from './comments.mjs';
+import { nightlyTest } from '../test-support/nightly.ts';
+import { readComments } from './comments.mjs';
 import { importFeedback } from './import-feedback.mjs';
 import { playtest } from '../author-review.mjs';
 import { makeBoard } from '../editor/app/board.ts';
 import { Shift } from '../editor/level.ts';
-import { readChapter, readChapters, readManifest } from './read.mjs';
+import { readChapter, readManifest } from './read.mjs';
 
-test('retired draft feedback is anchored in its shift and its board is drawn for review', async (t) => {
+// Reviewing a legacy board starts the isolated drawing worker.
+nightlyTest('retired draft feedback is anchored in its shift and its board is drawn for review', async (t) => {
   const scratch = mkdtempSync(join(tmpdir(), 'feedback-'));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   const events = join(scratch, 'events.jsonl'), dir = join(scratch, 'authoring');

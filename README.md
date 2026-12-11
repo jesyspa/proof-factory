@@ -49,8 +49,9 @@ Put a reverse proxy in front that allows request bodies up to 4 MiB. The systemd
 
 The tests need Node.js 26 and Lean `leanprover/lean4:v4.33.0` through elan. Run `./worktree-setup.sh` to install the editor's dependencies.
 
-- `./test.sh` type-checks the project and runs the fast suite, including server, gameplay and Lean checks. Budget: 5 seconds.
-- `BOTS_RUN_SLOW=1 ./test.sh` also checks the campaign and board exports, runs a short fuzz check against Lean, and builds and runs the browser smoke test. Budget: 15 seconds, including the browser build and smoke. Promotion runs this command once.
+- `./test.sh` runs TypeScript's incremental checker and the fast suite, including server, gameplay and Lean checks. Budget: 5 seconds.
+- `BOTS_RUN_SLOW=1 ./test.sh` also checks the campaign and board exports, compares accepted and rejected boards with Lean, and builds and runs the browser smoke test. Budget: 15 seconds, including the browser build and smoke. Promotion runs this command once.
+- To compare random board edits with Lean, run `node editor/fuzz.ts [runs] [edits] [seed]` separately. The nightly suite uses fixed examples so a change in campaign order cannot change which mistakes it checks.
 - For a campaign edit, run `BOTS_RUN_SLOW=1 ./test.sh campaign/campaign.cases.mjs editor/campaign.cases.ts editor/level.cases.ts`. This checks all chapters, including chapters that depend on the ones you edited, without building or launching the browser.
 - For a targeted rerun, use `./test.sh editor/gameplay.cases.ts` or `BOTS_RUN_SLOW=1 ./test.sh editor/level.cases.ts`. With paths or Node test flags, the script runs only the requested tests without type-checking or browser smoke. Set `BOTS_RUN_SLOW=1` if the tests are nightly.
 - `./test.sh --browser` builds the browser modules and runs only the smoke test. Both browser commands need Playwright and system Chromium, or `CHROMIUM` set to a Chromium binary.

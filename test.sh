@@ -32,13 +32,16 @@ fi
 selection=$(python3 -m substrate.test_scope select --match '*.mjs' --match '*.ts')
 case "$selection" in
     '') exit 0 ;;
+    # Keep process isolation: Node 26 can return success for a failed Lean
+    # after-hook with --test-isolation=none.
     all) tests=(proving-with-pipes.test.mjs) ;;
     *) mapfile -t tests <<< "$selection" ;;
 esac
 
 # The tests strip types without checking them. Check our sources, not the
 # installed declaration files, which the compiler still uses to type our code.
-timeout --verbose --kill-after=1s "$limit" editor/node_modules/.bin/tsc -p editor --skipLibCheck --singleThreaded
+timeout --verbose --kill-after=1s "$limit" editor/node_modules/.bin/tsc -p editor --skipLibCheck --singleThreaded \
+    --incremental --tsBuildInfoFile editor/node_modules/.cache/tests.tsbuildinfo
 
 junit=$(mktemp "${TMPDIR:-/tmp}/proving-with-pipes-junit.XXXXXX")
 trap 'rm -f -- "$junit"' EXIT
