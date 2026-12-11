@@ -135,7 +135,7 @@ function zonePlugs(ctx: Ctx, part: PartInfo, w: number, h: number): Plug[] {
   plugs.push(...topPlugs(ctx, part, w, ports));
   const out = outletPlug(part, w, h);
   if (out) {
-    // A blueprint's function stands on the floor's wall, which reaches farthest.
+    // The right plug must stand on the widest part of a terraced zone.
     const down = out.side === 'right' && floor && hasLayers(floor) ? Math.max(0, floor.y - out.pill!.y) : 0;
     plugs.push(down ? { ...out, at: { x: out.at.x, y: out.at.y + down }, pill: { ...out.pill!, y: out.pill!.y + down } } : out);
   }

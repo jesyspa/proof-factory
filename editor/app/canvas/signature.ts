@@ -41,10 +41,9 @@ function makeChart(v: Part, core: Core) {
   const ports = v.plugs.filter(q => q.socket?.kind === 'arg' && q.pill && q.typeSlot)
     .toSorted((a, b) => (a.socket as { index: number }).index - (b.socket as { index: number }).index);
   const result = v.plugs.find(q => q.outlet?.kind === 'out' && q.pill && q.typeSlot);
-  if (!result) return;
-  const boundary = [...ports, result];
+  const boundary = result ? [...ports, result] : ports;
   const signature = signatureTypes(v.signature, ports.length, t => show(t, { ...coreHooks(core), boardNames: true }),
-    (t, i) => t.tag === 'sort' && boundary[i].sort === t.level);
+    (t, i) => !boundary[i] || t.tag === 'sort' && boundary[i].sort === t.level);
   if (!signature) return;
   const { direct, expressions } = signature;
   const destinations = [...direct.map(([, to]) => to), ...expressions.flatMap(e => e.ports)];
@@ -52,14 +51,11 @@ function makeChart(v: Part, core: Core) {
   const unit = Math.min(v.h / CHART_HEIGHT, v.w / chartWidth(expressions));
   const width = v.w / unit, height = v.h / unit;
   const inputs = ports.map(q => (q.at.x - v.x) / unit);
-  const box = tagBox(result.pill!, result.unit);
-  const resultY = result.side === 'right' ? (box.y + box.h / 2 - v.y) / unit : undefined;
-  const sockets = ports.map(q => {
+  const sockets = boundary.map(q => {
     const b = tagBox(q.pill!, q.unit);
     return (b.x + b.w / 2 - v.x) / unit;
   });
-  sockets.push(resultY === undefined ? (box.x + box.w / 2 - v.x) / unit : width);
-  return { unit, layout: () => layoutSignature(expressions, direct, inputs, sockets, width, height, resultY), keys: new Set(destinations.map(i => boundary[i].key)) };
+  return { unit, layout: () => layoutSignature(expressions, direct, inputs, sockets, width, height), keys: new Set(destinations.map(i => boundary[i].key)) };
 }
 
 function chart(v: Part, core: Core) {

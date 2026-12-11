@@ -46,7 +46,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 
 ### The board
 
-- Every port carries its type label, except a blueprint's output and a Build's function input. Types become something the player pipes in the Polymorphism topic.
+- Every port carries its type label except the [side ports](../editor/README.md#the-board): the output of a blueprint or a Π zone and the function input of a Build. The result socket inside a zone keeps its label. Types become something the player pipes in the Polymorphism topic.
 - A label states its type exactly: a port labeled α carries values of type α.
 - A type and a value of that type look clearly different, and each thing on the board has a label of its own.
 - A level shows the layers the player works on; a higher layer appears when the level needs it.
@@ -57,7 +57,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 ### Words and text
 
 - Player-facing campaign text states facts about the game: what a block or control does, what the goal is, or what happens on the board. It never gives orders, even for a single move or in a hint, because the player decides what to do and in what order. A whole-campaign test checks for sentences that open with a command verb.
-- Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and pipes; the "board" is where a level's blocks go. A "pipe" carries a value, and a "port" is where a pipe meets a block. A port is labeled with a type and a pipe carries a value of that type, and text keeps the two apart.
+- Each word the game uses has one plain meaning, and the game defines the words it needs. A "block" is what the player places and pipes; the "board" is where a level's blocks go. A "pipe" carries a value, and a "port" is where a pipe meets a block. A port’s label gives a type and a pipe carries a value of that type, and text keeps the two apart.
 - Making a zone, or a single block, a blueprint puts the whole of it on a pipe, and what the pipe carries is called a function. Text says the pipe carries the zone or the function, not "the work".
 - Text says what each blueprint takes and sends out as the board shows it: one that holds another takes its own input and sends out the inner blueprint, a function, while one with two inputs takes both and sends out the result, though both have the same type.
 - The campaign is made of topics, and a topic of levels.

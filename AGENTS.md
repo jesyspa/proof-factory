@@ -2,6 +2,7 @@
 
 - The browser editor lives in `editor/app/` and is served at `/editor/`. Use [README.md](README.md#running-the-editor) to build and serve it locally.
 - Use [editor/README.md](editor/README.md#principles-for-the-look-and-interface) when changing how the board looks or responds to the player.
+- Keep the output of every blueprint and Π zone [on the right with no type label](editor/README.md#the-board). If a change breaks `checkSidePorts` in `editor/campaign.cases.ts`, fix the layout or drawing. Changing this rule requires explicit design approval.
 - Use [README.md](README.md#tests) to run the tests. Before landing, run `./test.sh`. Run the nightly browser smoke test by hand after UI changes, to check that the editor still loads and responds.
 - Keep the fast suite under 5 s of CPU time (user plus system, across all processes) and the CPU time of Chromium's processes, across all browser suites, under about 5 s; the point is to keep browser tests few. Add fast `*.cases.*` files to `proving-with-pipes.test.mjs`; register expensive sweeps with `nightlyTest`. Use the shared browser smoke test for UI wiring. Test properties of the whole campaign, without a browser, rather than of single levels, because levels change often.
 - Tests never assert the verbatim text players see: messages, labels, headings, captions, hints, problem-list entries and Lean notes. Assert behavior (refused, present, counted, error kind). A lookup that finds an element by its name may stay if it asserts nothing about the text.

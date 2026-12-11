@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Core } from '../core/checker.ts';
 import { leanAccepts } from '../core/lean-batch.ts';
-import { parseChapter, parseManifest } from '../campaign/schema.mjs';
-import { readChapter } from '../campaign/read.mjs';
+import { allBeats, parseChapter, parseManifest } from '../campaign/schema.mjs';
+import { readChapter, readManifest } from '../campaign/read.mjs';
 import { runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspaces } from './campaign.ts';
-import { K, outletPill, topSockets } from './app/canvas/geometry.ts';
-import { deferredGame } from './app/game-fixture.ts';
+import { blankPresentation } from './app/board.ts';
+import { MAX_SCALE } from './app/camera.ts';
+import { arrange, context } from './app/canvas/geometry.ts';
 import { readParts } from './app/canvas/parts.ts';
+import { renderScene } from './app/canvas/render.ts';
+import { buildScene } from './app/canvas/scene.ts';
+import type { Scene } from './app/canvas/scene.ts';
+import { PALETTES } from './app/canvas/theme.ts';
+import { deferredGame, shiftFixtures } from './app/game-fixture.ts';
 import { assignLayers } from './app/layers.ts';
-import type { Machine } from './graph.ts';
+import { startMachine } from './app/state.ts';
+import { rootOf } from './graph.ts';
+import type { Machine, Node } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift } from './level.ts';
 import { elaborateWorkspace } from './workspace.ts';
@@ -80,53 +89,86 @@ test('a “same” with no value wired reads as the claim it proves', () => {
   assert.equal(analysis.metas.show(analysis.outlets.get(same)![0].type!), '2 + 2 = 4');
 });
 
+const campaignShifts = () => shiftFixtures(...readManifest().chapters);
+
+// A blueprint or Π gives the whole function or function type at the right.
+// The typed result socket at the bottom is inside the zone and takes a pipe.
+const sideOutput = (n: Node) => n.kind === 'pi' || ('blueprint' in n && !!n.blueprint);
+const hasSidePort = (n: Node) => sideOutput(n) || n.kind === 'build';
+
+function checkSidePorts(scene: Scene, core: Core, name: string) {
+  // Draw only the parts under test. Other blocks' signature diagrams can be expensive.
+  const nodes = scene.nodes.filter(v => hasSidePort(v.node));
+  const scale = nodes.some(v => v.blueprint && v.shape === 'block') ? MAX_SCALE : 1;
+  const svg = renderScene({ ...scene, nodes, wires: [] }, scale, { P: PALETTES.light, selected: null, core });
+  // A tooltip can name the type, but no caption or zoomed-in type wire belongs on the plug.
+  const plugs = new Map([...svg.matchAll(/<g data-(?:outlet|socket)="([^"]+)"[^>]*>(.*?)<\/g>/gs)].map(([, key, body]) => [key, body]));
+  for (const part of nodes) {
+    const where = `${name}: ${part.kind} ${part.id}`;
+    if (sideOutput(part.node)) {
+      const edge = part.sheet ?? part;
+      const outputs = part.plugs.filter(q => q.outlet?.kind === 'out');
+      assert.deepEqual(outputs.map(q => q.side), ['right'], where);
+      const [{ at, pill, text, boxed }] = outputs;
+      assert.ok(!text && !boxed, `${where}: the outside plug must have no type tag`);
+      assert.ok(pill && Math.abs(pill.x - (edge.x + edge.w)) < 1e-6, `${where}: plug must touch the right edge`);
+      assert.ok(at.x > pill.x && at.y > edge.y && at.y < edge.y + edge.h, `${where}: wire must leave on the right`);
+      assert.doesNotMatch(plugs.get(`${part.id}|out`)!, /<text\b|signature-type-socket/, where);
+      if (part.shape === 'zone') assert.match(plugs.get(`${part.id}|result`)!, /<text\b/, where);
+    }
+    if (part.node.kind === 'build') {
+      assert.deepEqual(part.plugs.filter(q => q.socket?.kind === 'fn').map(q => q.side), ['left'], where);
+      assert.doesNotMatch(plugs.get(`${part.id}|fn`)!, /<text\b|signature-type-socket/, where);
+    }
+  }
+  return nodes;
+}
 
 // Author Solution and Hint use block blueprints when a job offers no new λ
 // zones, so they don't demonstrate a tool the player can't use.
 test('block blueprint references still solve their jobs, including multi-input blocks', () => {
   let multiple = 0;
-  for (const { chapter } of campaignWorkspaces()) {
-    const shift = new Shift(chapter), game = deferredGame([shift]);
-    chapter.levels.forEach(({ id, allows }, i) => {
+  for (const shift of campaignShifts()) {
+    const game = deferredGame([shift]);
+    shift.chapter.levels.forEach(({ id, allows }, i) => {
       if (!allows.blueprint || allows.lambda) return;
       game.open(0, i, true);
       const ref = game.referenceBoard(game.machine);
-      assert.ok(shift.solved(i, shift.check(i, ref)), `${chapter.id}/${id}`);
+      game.load(ref);
+      assert.ok(game.solved, `${shift.chapter.id}/${id}`);
+      checkSidePorts(game.scene.full!, game.result.core, `${shift.chapter.id}/${id}`);
       multiple += ref.nodes.filter(n => n.kind === 'const' && (n.blueprint?.abstract.length ?? 0) > 1).length;
     });
   }
   assert.ok(multiple > 0);
 });
 
-// A function's type stands on neither end of its pipe: the player reads what a
-// blueprint takes and gives on the ports inside it, and types of functions come
-// later.
-test('no blueprint output and no function input of a Build shows a type', () => {
-  let blueprints = 0, builds = 0;
-  for (const { chapter } of campaignWorkspaces()) {
-    const shift = new Shift(chapter);
-    const check = (name: string, machine: Machine, result: ReturnType<Shift['check']>) => {
-      const { analysis } = result.machines.at(-1)!;
-      const parts = readParts(machine, analysis, result.core, [], assignLayers(machine, analysis));
-      for (const part of parts.byId.values()) {
-        if (part.blueprint) { blueprints++; assert.equal(outletPill(part, K.BW, K.BH)?.text, '', `${chapter.id}/${name}`); }
-        const fn = part.sockets.find((q) => q.socket?.kind === 'fn');
-        // The sloped function port stands off the side, outside the typed input row.
-        if (fn) { builds++; assert.ok(!topSockets(part).includes(fn), `${chapter.id}/${name}`); }
-      }
+test('blueprints and Π zones have one bare output on the right, and Build has a bare function input on the left', () => {
+  const seen = new Set<string>();
+  for (const shift of campaignShifts()) {
+    const { chapter } = shift;
+    const check = (name: string, i: number, machine: Machine, result?: ReturnType<Shift['check']>) => {
+      // A Π in the statement needs the same check even when the palette offers neither tool.
+      if (!machine.nodes.some(hasSidePort)) return;
+      const { core, machines } = result ?? shift.check(i, machine);
+      const { analysis } = machines.at(-1)!;
+      const parts = readParts(machine, analysis, core, [], assignLayers(machine, analysis), chapter.layers === false);
+      const ctx = context(parts, blankPresentation(), machine.wires);
+      arrange(ctx, rootOf(machine)!.id);
+      const scene = buildScene(ctx, []); // Routing does not place the side ports.
+      for (const part of checkSidePorts(scene, core, `${chapter.id}/${name}`)) seen.add(part.kind);
     };
-    chapter.levels.forEach((job, i) => {
-      if (!job.allows?.blueprint) return;
-      const machine = shift.machine(i, { solution: true });
-      check(job.id, machine, shift.check(i, machine));
+    chapter.levels.forEach(({ id }, i) => {
+      check(`${id} start`, i, startMachine(shift, i));
+      check(`${id} solution`, i, shift.machine(i, { solution: true }));
     });
-    for (const scene of chapter.scenes ?? []) for (const beat of scene.beats) {
+    for (const scene of chapter.scenes ?? []) for (const beat of allBeats(scene)) {
       if (!beat.board) continue;
-      const { machine, result } = shift.sceneBoard(shift.anchor(scene.before), beat.board);
-      check(`${scene.id}/${beat.id}`, machine, result);
+      const i = shift.anchor(scene.before), { machine, result } = shift.sceneBoard(i, beat.board);
+      check(`${scene.id}/${beat.id}`, i, machine, result);
     }
   }
-  assert.ok(blueprints > 0 && builds > 0, `${blueprints} ${builds}`);
+  for (const kind of ['lambda', 'pi', 'build']) assert.ok(seen.has(kind), kind);
 });
 
 // A flat board's function zones with something left to build open with the room
@@ -136,9 +178,9 @@ test('no blueprint output and no function input of a Build shows a type', () => 
 // are, clear of the pipes from the inputs.
 test('level zones open with room to build in, and blueprints stand left of their Builds', () => {
   let zones = 0, builds = 0;
-  for (const { chapter } of campaignWorkspaces()) {
-    const shift = new Shift(chapter), game = deferredGame([shift]);
-    chapter.levels.forEach((level, i) => {
+  for (const shift of campaignShifts()) {
+    const game = deferredGame([shift]);
+    shift.chapter.levels.forEach((level, i) => {
       const start = shift.machine(i);
       if (!start.nodes.some((n) => n.kind === 'lambda')) return;
       game.open(0, i, true);

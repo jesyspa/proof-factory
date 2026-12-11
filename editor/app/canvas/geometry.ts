@@ -30,7 +30,7 @@ export const K = {
   STEP_ROOM: 4, // between a step's walls and its tags
   PLUG_R: 4, // a plug's dot
   DOT_OUT: 3, // how far a tag's dot stands out from the edge
-  FN_TAG: 22, // width of the sloped function port at a blueprint or Build
+  FN_TAG: 22, // width of the sloped side port at a blueprint, Π or Build
   FN_APPROACH: 24, // straight run into a Build's function plug
   TITLE: 26, // a zone's title band
   TITLE_INSET: 9,
@@ -100,10 +100,9 @@ export function portType(part: PartInfo, o: PlugInfo): PlugInfo | undefined {
 // output's hangs from its edge, flipped, its wire leaving at the bottom. On a
 // block or Match the inputs stand on the top edge and the output hangs from
 // the bottom edge, both outside; a zone's inputs hang inside the top of their
-// layer and its result stands inside the bottom of its floor. A blueprint's
-// function sits outside the right side of its sheet, its end against the edge
-// and its wire at the slanted end, and shows no type. A Build's function has no tag: its plug stands off
-// the left wall.
+// layer and its result stands inside the bottom of its floor. A blueprint or
+// Π gives its output on the right, and a Build takes its function on the left.
+// These side ports have a slanted end and no type label.
 // A tag's `side` is the side its wire crosses.
 export type TagSide = 'top' | 'bottom' | 'right';
 export const isBoxed = (q: PlugInfo, typeSocket = false) => typeSocket || !!q.typeSlot;
@@ -185,17 +184,22 @@ export function fnPlug(part: PartInfo, h: number): Pt | undefined {
   return part.sockets.some(s => s.socket?.kind === 'fn') ? functionAnchor(functionPort(0, h, 'left'), 'left') : undefined;
 }
 
-// The tag of what a part gives, relative to its box: under a block, Match,
-// λ or Π, or beside a blueprint's sheet. It shows its type, except a
-// λ's, which its result inside shows, and a blueprint's, whose function type
-// the selection panel shows. A type block's tag names what it makes only as
-// drawn (`named`): wires and layout keep to the width without the name, so
-// that naming it moves nothing.
-export function outletPill(part: PartInfo, w: number, h: number, named = false): { rect: Rect; text: string; side: TagSide; boxed: boolean } | undefined {
+// The outside plug, relative to the part's box. The typed socket at the
+// bottom inside a zone takes the body, not the whole function or Π type.
+// A type block's tag names what it makes only as drawn (`named`): wires
+// and layout keep to the width without the name, so naming it moves nothing.
+type OutletPill = { rect: Rect } & (
+  | { side: 'right'; text: ''; boxed: false }
+  | { side: 'bottom'; text: string; boxed: boolean }
+);
+export function outletPill(part: PartInfo, w: number, h: number, named = false): OutletPill | undefined {
   const given = part.outlets.find(o => o.outlet?.kind === 'out');
   if (!given) return undefined;
+  if (part.blueprint || part.kind === 'pi') {
+    const wall = part.blueprint ? w + K.SHEET : w;
+    return { text: '', boxed: false, side: 'right', rect: functionPort(wall, h, 'right') };
+  }
   const out = named ? given : { ...given, makes: undefined };
-  if (part.blueprint) return { text: '', boxed: false, side: 'right', rect: functionPort(w + K.SHEET, h, 'right') };
   const text = tagText(out);
   const boxed = isBoxed(out, !!out.typeSlot);
   let pw = plugTagW(out, text, part.shape !== 'zone', !!out.typeSlot);
@@ -260,9 +264,7 @@ function inputTagLayout(sockets: PlugInfo[], edge: { x: number; y: number; w: nu
 export function resultPill(part: PartInfo, floor: Rect, result: PlugInfo): Rect {
   // A short form grows back into room the floor has anyway.
   const w = grownW(resultW(part, result), plugTagW(result, portText(result), false, resultTyped(part)), floor.w - 2 * K.PAD - 40);
-  // A flat Π has a second tag on the outside of its bottom wall.
-  const inset = part.kind === 'pi' && !part.blueprint && !hasLayers(floor) ? 12 : 0;
-  return { x: floor.x + (floor.w - w) / 2 + lean(isBoxed(result, resultTyped(part))), y: floor.y + floor.h - K.PILL - inset, w, h: K.PILL };
+  return { x: floor.x + (floor.w - w) / 2 + lean(isBoxed(result, resultTyped(part))), y: floor.y + floor.h - K.PILL, w, h: K.PILL };
 }
 
 // A block's or Match's own size, from its name and input tags.

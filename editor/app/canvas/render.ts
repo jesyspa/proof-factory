@@ -414,8 +414,8 @@ function drawInset(v: Part, inset: Inset, P: Palette): string {
 function typeTerminal(v: Part, q: Plug, P: Palette, unit: number) {
   const box = tagBox(q.pill!);
   const x = box.x + box.w / 2, y = box.y + box.h / 2;
-  const angle = q.side === 'right' ? 0 : q.side === 'top' ? -90 : 90;
-  const start = q.side === 'right' ? v.x + v.w - x : q.side === 'top' ? y - v.y : v.y + v.h - y;
+  const angle = q.side === 'top' ? -90 : 90;
+  const start = q.side === 'top' ? y - v.y : v.y + v.h - y;
   const arrow = 3.5 * unit;
   return `<g class="signature-type-socket" transform="translate(${n(x)} ${n(y)}) rotate(${angle})" pointer-events="none">` +
     `<path d="M${n(start)} 0H${n(-arrow)}" fill="none" stroke="${P.type}" stroke-width="${wireWidth('type') * unit}"/>` +
@@ -470,13 +470,12 @@ function drawOwnPlug(v: Part, q: Plug, o: DrawOpts, inset?: Inset): string {
   let s = `<rect data-plug-hit="" x="${n(q.at.x - 9)}" y="${n(q.at.y - 9)}" width="18" height="18" fill="transparent"/>`;
   const typed = !!inset?.keys.has(q.key) && !!q.pill;
   if (q.badge) s += drawBadge(q, o, v.result?.level);
-  // Far out, a part inside the board says only what it gives.
   else if (q.pill && (q.side === 'left' || q.side === 'right')) {
     const { x, y, w, h } = q.pill;
     const top = q.side === 'left' ? x + K.SLANT : x + w;
     const bottom = q.side === 'left' ? x : x + w - K.SLANT;
     const wall = q.side === 'left' ? x + w : x;
-    s += `<path data-plug-hit="" d="M${n(wall)} ${n(y)}H${n(top)}L${n(bottom)} ${n(y + h)}H${n(wall)}Z" fill="${P.pillFill}" stroke="${outlineOf(q, P) ?? P.belt}" stroke-width="1.7"/>`;
+    s += `<path data-plug-hit="" d="M${n(wall)} ${n(y)}H${n(top)}L${n(bottom)} ${n(y + h)}H${n(wall)}Z" fill="${P.pillFill}" stroke="${outlineOf(q, P) ?? (kind === 'type' ? P.type : P.belt)}" stroke-width="1.7"/>`;
   } else if (q.pill) s += drawPill(q, o, kind, typed, v.kind !== 'machine' && q.outlet?.kind !== 'out');
   if (typed) s += typeTerminal(v, q, P, inset!.unit);
   // The badge shows a dot only while a wire ends there or one is missing.

@@ -72,16 +72,19 @@ Follow these when changing how the board looks or responds to the player.
 
 ### The board
 
-- Values flow from top to bottom: a block's inputs are on top and its output below. A blueprint's output is on its right, and a build takes its function from the left. A pipe enters its block through a port and runs around other blocks and pipes.
+- Never put the output of a block blueprint, a λ blueprint or a Π zone on the bottom or give it a type label. Draw one bare, sloped plug on the right edge of the sheet or Π zone. It delivers the whole function or function type.
+- Keep the typed socket at the bottom inside the zone. It receives the result of the body. On a block blueprint, keep the zoomed-in diagram of the block’s types off the outside plug for the same reason.
+- Mirror the right plug on the left of a Build for its function input, also without a type label. Function-typed level inputs keep their typed tags.
+- Ordinary blocks take inputs on top and give their output below. A pipe enters its block through a port and runs around other blocks and pipes.
 - On a flat board, a level's function zones and blueprints with something left to build open with the room that building takes, including a blueprint inside an empty one.
 - A clean, regular arrangement is worth a few extra pipe crossings.
 - A blueprint that feeds Builds stands to their left, in a column of its own; several each stand before their own Builds, pair after pair. A fresh board puts the first Build level with its blueprint's output, and each input over the leftmost Build socket it feeds, so that those pipes run straight.
-- Draw ports as industrial openings in a wall seen from a clear angle. Pair a Build’s left function input with the mirrored sloped outline on a blueprint’s right output, without type captions. Function-typed level inputs keep their typed tags. Keep the two rims of a function pipe the same width along the run, including where branches share a trunk.
+- Draw ports as industrial openings in a wall seen from a clear angle. Keep the two rims of a function pipe the same width along the run, including where branches share a trunk.
 - Show a Build’s set number of argument ports before its function is piped, at least one, so the player can pipe arguments first.
 - The player sees several layers at once, within a range they choose. Layers above the range fade, layers below darken, and the board stays in place when the range changes.
-- Zooming out removes detail smoothly: at a middle zoom a block shows its input and output types, and further out only its output.
+- Zooming out removes detail smoothly: at a middle zoom an ordinary block shows its input and output types, and further out only its output.
 - A level opens on a view scaled to the level: a small board fills the screen at a readable size, and a large one may start zoomed out, because players zoom and pan around large boards. When a scene ends on the same size floor as the level, leave room for the incoming controls in the scene and keep the floor in place at the cut. Fit a different floor as if the level opened directly.
-- Keep type information whole: inference fills in only what was unknown, and a block usually shows its output type.
+- Keep type information whole: inference fills in only what was unknown.
 - The board uses few text sizes. Blocks on layer 1 and above are drawn smaller on purpose, and their text shrinks with them.
 
 ### Interaction

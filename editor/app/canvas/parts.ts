@@ -375,7 +375,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
     // A block a zone placed is named as the zone; the statement's own are not.
     const zoned = n.kind === 'const' && !n.locked ? zones.get(shownName(n.name)) : undefined;
     const label = zoned ?? appliedLabel(elab, n) ?? title(n);
-    const zone = isZone(n);
+    const zone = isZone(n), blueprint = 'blueprint' in n && !!n.blueprint;
     const sockets: PlugInfo[] = [], outs: PlugInfo[] = [];
     if (zone) {
       for (const p of n.ports) {
@@ -390,8 +390,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       }
       if (n.kind === 'machine') sockets.push(socketPlug(n, { kind: 'resultType' }, NAMES.resultType));
       sockets.push(socketPlug(n, { kind: 'result' }, NAMES.result));
-      if (n.kind === 'lambda') outs.push({ ...outletPlug(n, { kind: 'out' }, title(n)), bare: true });
-      if (n.kind === 'pi') outs.push(outletPlug(n, { kind: 'out' }, title(n)));
+      if (n.kind === 'lambda' || n.kind === 'pi') outs.push({ ...outletPlug(n, { kind: 'out' }, title(n)), bare: true });
     } else {
       for (const { socket, label } of blockSockets(machine, elab, core, n, own, n.kind === 'const' ? declared.get(shownName(n.name)) ?? [] : [])) sockets.push(socketPlug(n, socket, label));
       // The inputs of → show the types wired into them, as other type blocks' do.
@@ -424,7 +423,8 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
         if (occurs(t.v, t.body) && t.v.hint !== '_' && t.v.hint !== 'unused') q.label = t.v.hint;
         t = t.body;
       }
-      outs[0].typeSlot = true;
+      // The block's result type is not the type of the function on the sheet's edge.
+      if (!blueprint) outs[0].typeSlot = true;
     }
     const labels = zone ? undefined : signatureLabels(elab, core, n, sockets, taken, flat);
     if (labels) {
@@ -446,7 +446,7 @@ export function readParts(machine: Machine, elab: BoardAnalysis, core: Core, pro
       layer: layerOf(layers, n.id), holder: holderOf(n), sockets, outlets: outs,
       ...(n.kind === 'const' && !zoned && blockSymbol(n.name) ? { symbol: blockSymbol(n.name) } : {}),
       ...(n.kind === 'const' && !theorem && blockLabel(n.name) !== shownName(n.name) ? { lean: shownName(n.name) } : {}),
-      blueprint: 'blueprint' in n && !!n.blueprint, locked: 'locked' in n && !!n.locked,
+      blueprint, locked: 'locked' in n && !!n.locked,
       unused: elab.unused.includes(n.id), ...(error ? { error } : {}), ...(signature ? { signature } : {}),
     });
   }
