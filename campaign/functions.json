@@ -304,22 +304,23 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A yellow badge takes several blocks, and its pipes can crowd the board. A zone groups the blocks behind a border without changing what the board makes.",
+          "text": "Both sides make the same yellow badge. The blocks and pipes on the left sit out on the board; on the right, a zone keeps them together behind a border.",
           "board": {
-            "statement": "(s : Shape) : Image",
-            "term": "let ink := Color.yellow; Image.stack (Image.paint ink s) (Image.paint ink (Shape.turn s))",
-            "values": { "s": "Shape.arrow" }
+            "statement": "(s t : Shape) : Image",
+            "term": "Image.stack (let ink := Color.yellow; Image.stack (Image.paint ink s) (Image.paint ink (Shape.turn s))) ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) t)",
+            "values": { "s": "Shape.arrow", "t": "Shape.arrow" },
+            "focus": ["s", "t"]
           }
         },
         {
           "id": "b2",
           "text": "The shape enters at the top of the zone. Inside, it feeds both pictures; the “stack” sends the completed badge through the zone’s bottom port.",
           "board": {
-            "statement": "(s : Shape) : Image",
-            "term": "(fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s",
-            "values": { "s": "Shape.arrow" },
+            "statement": "(s t : Shape) : Image",
+            "term": "Image.stack (let ink := Color.yellow; Image.stack (Image.paint ink s) (Image.paint ink (Shape.turn s))) ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) t)",
+            "values": { "s": "Shape.arrow", "t": "Shape.arrow" },
             "play": "run",
-            "focus": ["x", "Image.stack"]
+            "focus": ["x"]
           }
         }
       ]
@@ -331,20 +332,22 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An arrow station and a triangle station need the same badge recipe. With two separate zones, a change to the badge has to be made in both places.",
+          "text": "An arrow station and a triangle station need the same badge recipe. The two zones in the middle each make their own badge. A change to the recipe there has to be made twice.",
           "board": {
             "statement": "(s t : Shape) : Image",
-            "term": "Image.stack ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s) ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) t)",
-            "values": { "s": "Shape.arrow", "t": "Shape.triangle" }
+            "term": "let recipe := fun z => let ink := Color.yellow; Image.stack (Image.paint ink z) (Image.paint ink (Shape.turn z)); Image.stack (Image.stack ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s) ((fun y => let ink := Color.yellow; Image.stack (Image.paint ink y) (Image.paint ink (Shape.turn y))) t)) (Image.stack (recipe s) (recipe t))",
+            "values": { "s": "Shape.arrow", "t": "Shape.triangle" },
+            "focus": ["x", "y"]
           }
         },
         {
           "id": "b2",
-          "text": "One blueprint sends the same recipe from its side port to both stations. A Build is the block that uses a recipe: it takes the recipe on the side and the shape at the top.",
+          "text": "On the left, one blueprint sends its recipe from its side port to both stations. A Build uses the recipe: it takes the recipe on the side and the shape at the top.",
           "board": {
             "statement": "(s t : Shape) : Image",
-            "term": "let f := fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x)); Image.stack (f s) (f t)",
-            "values": { "s": "Shape.arrow", "t": "Shape.triangle" }
+            "term": "let recipe := fun z => let ink := Color.yellow; Image.stack (Image.paint ink z) (Image.paint ink (Shape.turn z)); Image.stack (Image.stack ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s) ((fun y => let ink := Color.yellow; Image.stack (Image.paint ink y) (Image.paint ink (Shape.turn y))) t)) (Image.stack (recipe s) (recipe t))",
+            "values": { "s": "Shape.arrow", "t": "Shape.triangle" },
+            "focus": ["z"]
           }
         },
         {
