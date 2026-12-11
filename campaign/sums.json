@@ -54,7 +54,7 @@
       "id": "mirror",
       "title": "Swapped sides",
       "kind": "def",
-      "intro": "The Match block in the Blocks panel is drawn corner to corner, with a drag or two clicks. Its lower-right grip resizes it. The next station reads `Color ⊕ Shape`, so the same requests need to travel on opposite sides.",
+      "intro": "The Match in Blocks is drawn corner to corner with a drag or two clicks. Its lower-right grip resizes it, and piping the request into its top port opens the cases. The next station reads `Color ⊕ Shape`, so the requests change sides.",
       "statement": "(x : Shape ⊕ Color) : Color ⊕ Shape",
       "allows": { "constants": ["Sum.inl", "Sum.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match"],
@@ -78,7 +78,7 @@
       "title": "Both true",
       "kind": "def",
       "statement": "(a b : Bool) : Bool",
-      "intro": "The printer checks whether the shape is ready (`a`) and whether the paint is ready (`b`). The board splits on the first check. The “false” and “true” blocks supply fixed answers; the second check supplies a live answer.",
+      "intro": "The printer checks whether the shape is ready (`a`) and whether the paint is ready (`b`). The Match already checks `a`. In the first two examples one check passes and one fails, but they fail at different ports.",
       "showNames": ["a", "b"],
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match a with\n  | Bool.false => _\n  | Bool.true => _",
@@ -107,7 +107,7 @@
       "title": "No shape",
       "kind": "def",
       "statement": "(b : Bool) (s : Shape) : Unit ⊕ Shape",
-      "intro": "The cutter owes a reply to every request. The `true` case already sends the shape on the right; the “unit” block gives the `false` case something to send when no shape is ready.",
+      "intro": "The signal says whether a shape is ready. The `true` case already sends the shape on the right; the “unit” block gives the `false` case something to send when no shape is ready.",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Unit.unit"],
       "start": "match b with\n  | Bool.false => _\n  | Bool.true => Sum.inr s",
@@ -140,7 +140,7 @@
       "title": "Same side?",
       "kind": "def",
       "statement": "(x y : Shape ⊕ Color) : Bool",
-      "intro": "Two paint requests can go in the same tray if they ask for the same kind of change. A blue request and a yellow request belong together, even though the colors differ.",
+      "intro": "Two paint requests can go in the same tray if they ask for the same kind of change. A red request and a yellow request belong together, even though the colors differ.",
       "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match x with\n  | Sum.inl s =>\n    match y with\n    | Sum.inl t => Bool.true\n    | Sum.inr d => Bool.false\n  | Sum.inr c =>\n    match y with\n    | Sum.inl t => Bool.false\n    | Sum.inr d => Bool.true",
       "values": [
@@ -185,7 +185,7 @@
       "short": [
         {
           "id": "s1",
-          "text": "A Match on `Shape ⊕ Color` has two cases, one for each side. Here only the left case runs: its shape port gives the arrow and the station supplies red.",
+          "text": "A Match opens `Shape ⊕ Color` in two boxes, called cases, one for each side. Here only the left case runs: its shape port gives the arrow and the station supplies red.",
           "board": {
             "statement": "(x : Shape ⊕ Color) : Image",
             "term": "match x with\n  | Sum.inl s => Image.paint Color.red s\n  | Sum.inr c => Image.paint c Shape.square",
@@ -251,7 +251,7 @@
       "beats": [
         {
           "id": "b2",
-          "text": "A `Bool` is a signal with two possible values: `false` or `true`. A Match gives each its own case; neither case opens a shape or a color, because the signal carries neither.",
+          "text": "A `Bool` is a signal with two possible values: `false` or `true`. A Match gives each its own case, but there’s nothing inside either signal to pass on.",
           "board": {
             "statement": "(b : Bool) (s : Shape) : Image",
             "term": "match b with\n  | Bool.false => Image.paint Color.blue s\n  | Bool.true => Image.paint Color.red s",
@@ -287,8 +287,13 @@
           "bubble": { "text": "This port requires a shape", "ports": ["output"] }
         },
         {
+          "id": "unit_value",
+          "text": "`Unit` is a type with just one value. The “unit” block supplies it without taking any inputs.",
+          "board": { "statement": ": Unit", "term": "Unit.unit", "play": "run", "values": {} }
+        },
+        {
           "id": "b2",
-          "text": "The “unit” block makes the only value of `Unit`, which arrives here on the input pipe. Sent on the left of `Unit ⊕ Shape`, it means “no shape”.",
+          "text": "Here that unit value arrives at the top. On the left of `Unit ⊕ Shape` it stands for a reply with no shape.",
           "board": {
             "statement": "(u : Unit) : Unit ⊕ Shape",
             "term": "Sum.inl u",

@@ -54,7 +54,7 @@
       "id": "swap",
       "title": "Shape first",
       "kind": "def",
-      "intro": "The Match block in the Blocks panel is drawn corner to corner, with a drag or two clicks. The sorting station files by the first part of the pair, so it needs the shape before the color.",
+      "intro": "The Match in Blocks is drawn corner to corner with a drag or two clicks. Its lower-right grip resizes it, and piping the pair into its top port opens the case. The sorting station files by the first part, so the shape comes before the color.",
       "statement": "(x : Color × Shape) : Shape × Color",
       "allows": { "constants": ["Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["match", "Prod.mk"],
@@ -66,7 +66,7 @@
       "id": "uncurry",
       "title": "Pair input",
       "kind": "def",
-      "intro": "The recipe on the input expects separate parts, but the next station sends them as a pair. The started blueprint can open that pair and pass its parts to a Build that uses the incoming recipe.",
+      "intro": "The incoming recipe takes a color and a shape separately, but the next station sends a pair. The blueprint already has a port for the pair; inside, a Match can open it and a Build can use the incoming recipe.",
       "statement": "(f : Color → Shape → Image) : (Color × Shape) → Image",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun p => _",
@@ -92,7 +92,7 @@
         { "f": "uncurry (fun c s => Image.stack (Image.paint c s) (Image.paint Color.yellow Shape.square))" }
       ],
       "toolValues": ["Color.red", "Shape.arrow"],
-      "outro": "The first example uses Painted pair. The second uses the blueprint from Pair input and gives the same two-piece image as before. This blueprint puts the pair together before the call; the previous one opened it before the call.",
+      "outro": "Here the blueprint puts the pair together before the Build uses the recipe. In Pair input it opened the pair instead. The second example does both and gets the same two-piece image back.",
       "leanNote": "Turning a function on pairs into one that takes its inputs separately is called currying. The reverse is uncurrying."
     },
     {
@@ -147,7 +147,7 @@
       "id": "merge_orders",
       "title": "One print run",
       "kind": "def",
-      "intro": "Two customers agree to print one design: the color from `first` and the shape from `second`. Both customers still need their copies, so both count fields matter.",
+      "intro": "Two customers agree to print one design: the color from `first` and the shape from `second`. They still need all the copies from both orders, so this time the count comes from an addition.",
       "statement": "(first : Order) (second : Order) : Order",
       "showNames": ["first", "second"],
       "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -190,7 +190,7 @@
       "short": [
         {
           "id": "s1",
-          "text": "A pair has just one case in a Match, with an output port for each part. Here the case sends the shape out and leaves the color unused.",
+          "text": "A Match opens a pair in one box called a case, with a port for each part. Here the case sends the shape out and leaves the color unused.",
           "board": {
             "statement": "(x : Color × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => s",
@@ -214,7 +214,7 @@
         },
         {
           "id": "b2",
-          "text": "A pair always has both parts, so this Match has just one case. Whatever the case sends out becomes the Match’s result; here that’s the arrow, with the color left unused.",
+          "text": "There’s just one way to make a pair, so Match has one case with both parts. What the case sends out becomes the Match’s result: here it’s the arrow, with the color left unused.",
           "board": {
             "statement": "(x : Color × Shape) : Shape",
             "term": "match x with\n  | Prod.mk c s => s",
