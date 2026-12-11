@@ -122,6 +122,7 @@
         { "id": "swap_stack", "title": "Top and bottom" }
       ],
       "scenes": [
+        { "id": "two_rules", "before": "add_on_top" },
         { "id": "opening_an_image", "before": "swap_stack", "title": "Opening an image" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1 }

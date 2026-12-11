@@ -63,13 +63,45 @@
   ],
   "scenes": [
     {
+      "id": "two_rules",
+      "before": "add_on_top",
+      "card": true,
+      "beats": [
+        {
+          "id": "definition",
+          "text": "We can define a type by listing all the ways to make its values. How can just two rules describe every `Image`, even a stack of a hundred shapes?"
+        },
+        {
+          "id": "paint",
+          "text": "Each rule gives you a block called a constructor. The first constructor of `Image`, “paint”, takes a color and a shape.",
+          "board": {
+            "statement": ": Image",
+            "term": "Image.stack (Image.paint Color.red Shape.square) (Image.paint Color.blue Shape.triangle)",
+            "focus": ["Image.paint"],
+            "values": {}
+          }
+        },
+        {
+          "id": "stack",
+          "text": "The other constructor, “stack”, makes one image from two images. The result fits into another “stack”, so there’s no limit to how many shapes an image can hold.",
+          "board": {
+            "statement": ": Image",
+            "term": "Image.stack (Image.paint Color.red Shape.square) (Image.paint Color.blue Shape.triangle)",
+            "focus": ["Image.stack", "output"],
+            "play": "run",
+            "values": {}
+          }
+        }
+      ]
+    },
+    {
       "id": "opening_an_image",
       "before": "swap_stack",
       "title": "Opening an image",
       "beats": [
         {
           "id": "paint_case",
-          "text": "The blocks that make images, “paint” and “stack”, are called constructors. A Match has one case for each constructor, with a case input for each value that went into it.",
+          "text": "A Match on an image has one case for each constructor. If “paint” made the image, its case gives you back the color and shape that went in.",
           "board": {
             "statement": "(i : Image) : Image",
             "term": "match i with\n  | Image.paint c s => Image.paint c s\n  | Image.stack top bottom => _",
