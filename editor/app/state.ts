@@ -1,10 +1,9 @@
 // The game: the job being played, its board, and everything computed from
 // it. No DOM here; the interaction code calls these and redraws.
-import { CONTAINER_KINDS, zoneLabels } from '../../campaign/container-implementations.mjs';
-import type { ContainerKind } from '../../campaign/container-implementations.mjs';
+import { zoneLabels } from '../../campaign/container-implementations.mjs';
 import { openShifts } from '../../campaign/needs.mjs';
 import { outlineOf } from '../../campaign/schema.mjs';
-import type { Chapter, ChapterOutline, Starter } from '../../campaign/schema.mjs';
+import type { Chapter, ChapterOutline } from '../../campaign/schema.mjs';
 import { numeral } from '../../core/notation.ts';
 import { spine } from '../../core/terms.ts';
 import type { Term } from '../../core/terms.ts';
@@ -20,8 +19,7 @@ import type { Board, Presentation, Pt, Rect, Size } from './board.ts';
 import { assignLayers, choosesLayer, layerFaults, layerOf, portLayer, shiftLayers, uphillLoops, wireFault } from './layers.ts';
 import { layerRefusal } from './problem-list.ts';
 import type { ChosenLayers, Layers } from './layers.ts';
-import { Shift } from '../level.ts';
-import { placeWired } from '../wired-start.ts';
+import { Shift, startMachine } from '../level.ts';
 import type { WorkspaceResult } from '../workspace.ts';
 import { readParts } from './canvas/parts.ts';
 import { context, dividerRange, factor, leastFrom, resizeTo, settle, tradeArmWidth } from './canvas/geometry.ts';
@@ -37,6 +35,7 @@ import { History } from './history.ts';
 import { SaveStore } from './persistence.ts';
 import type { JobId, Storage } from './persistence.ts';
 
+export { startMachine } from '../level.ts';
 export type { Storage } from './persistence.ts';
 
 export type Placement = Template | { kind: 'build-from'; from: End<Outlet> };
@@ -50,59 +49,6 @@ export type Aim = { box?: Rect; grown?: Rect[]; refusal?: string };
 type PlacementEdit = { id: NodeId; zoneBody?: NodeId } | { error: string };
 type Edit = (m: Machine, p: Presentation) => string | undefined | void;
 type CheckedEdit = { copy: Board; result: WorkspaceResult; layers: Layers };
-
-// The block a campaign's starting-block kind names.
-// A starting map or bind zone takes the family the job's reference solution
-// uses at that place: the k-th starting zone of a kind gets the k-th
-// implementation of that kind in the reference.
-function startTemplate(shift: Shift, i: number, b: Starter, used: Map<ContainerKind, string[]>): Template {
-  switch (b.kind) {
-    case 'const': return { kind: 'const', name: b.name, ...(shift.index.has(b.name) ? { apply: shift.arity(b.name) } : {}) };
-    case 'built': return { kind: 'build' };
-    case 'match': case 'self': return { kind: b.kind };
-    case 'lambda': return { kind: 'lambda', blueprint: b.blueprint };
-    case 'map': case 'bind': {
-      const impls = shift.zones[i][b.kind] ?? [];
-      const name = used.get(b.kind)?.shift();
-      const impl = impls.find((x) => x.name === name) ?? impls[0];
-      return { kind: b.kind, impl };
-    }
-  }
-}
-
-function zonesInReference(shift: Shift, i: number): Map<ContainerKind, string[]> {
-  const used = new Map<ContainerKind, string[]>();
-  const zones = shift.zones[i];
-  const kinds = CONTAINER_KINDS.filter((kind) => zones[kind]?.length);
-  if (!kinds.length) return used;
-  for (const n of shift.machine(i, { solution: true }).nodes) {
-    if (n.kind !== 'const') continue;
-    for (const kind of kinds) if (zones[kind]?.some((x) => x.name === n.name)) used.set(kind, [...(used.get(kind) ?? []), n.name]);
-  }
-  return used;
-}
-
-// Job i's board before anyone has touched it. `layers` takes the layers the job gives its loose starting blocks.
-export function startMachine(shift: Shift, i: number, layers: ChosenLayers = {}): Machine {
-  const m = shift.machine(i);
-  const root = rootOf(m)!;
-  const blocks = shift.level(i).startingBlocks ?? [];
-  const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(shift, i) : new Map<ContainerKind, string[]>();
-  placeWired(m, blocks, (name) => shift.blockName(i, name), layers);
-  for (const b of blocks) {
-    if (b.id !== undefined) continue;
-    const [id] = addBlock(m, startTemplate(shift, i, b, used), root.id);
-    if (b.level) layers[id] = b.level;
-    if (b.kind !== 'lambda') continue;
-    const zone = m.nodes.find(n => n.id === id);
-    if (zone?.kind !== 'lambda') continue;
-    const port = zone.ports[0];
-    if (b.delivers) addWire(m, { node: id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
-    const input = root.ports.find(p => p.name === b.inputType);
-    if (input) addWire(m, { node: root.id, port: { kind: 'port', port: input.id } }, { node: id, port: { kind: 'type', port: port.id } });
-  }
-  return m;
-}
 
 // Whether a value of `type` can go into a socket with no expected type: a
 // type socket takes a type, a Build a function, a Match a value of an

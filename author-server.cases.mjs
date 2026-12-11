@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { cp, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,17 +17,21 @@ import { addJob, addScene, deleteJob, deleteScene, identities, move, renameJob, 
 import { PALETTES } from './editor/app/canvas/theme.ts';
 import { drawBoard } from './editor/app/scenes/draw.ts';
 import { Shift } from './editor/level.ts';
-import { parseChapter } from './campaign/schema.mjs';
+import { outlineOf, parseChapter } from './campaign/schema.mjs';
 
 const source = new URL('campaign/', import.meta.url);
 
-// An author server over a scratch copy of the campaign files.
-async function fixture(t, options) {
-  const root = await mkdtemp(join(tmpdir(), 'pf-author-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+async function copyCampaign(root) {
   await cp(source, join(root, 'campaign'), { recursive: true, filter: (path) => !path.endsWith('.mjs') });
   await cp(new URL('editor/app/author/', import.meta.url), join(root, 'editor/app/author'), { recursive: true });
-  const server = createAuthorServer({ root, playtestDir: join(root, 'playtest'), ...options });
+}
+
+// An author server with its own files and comments.
+async function fixture(t, options, setup = copyCampaign) {
+  const root = await mkdtemp(join(tmpdir(), 'pf-author-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await setup(root);
+  const server = createAuthorServer({ root, commentsDir: join(root, 'comments'), playtestDir: join(root, 'playtest'), ...options });
   const origin = await listenOnLoopback(server, 0);
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const read = (name) => readFile(join(root, 'campaign', name), 'utf8');
@@ -54,6 +58,48 @@ test('the game it serves offers feedback and records it', async (t) => {
   const sent = await fetch(`${origin}/__playtest`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(sent.status, 400);
   await readdir(join(root, 'playtest')); // created for the submission
+});
+
+test('author saves only openable, unsolved wired starts', async (t) => {
+  const chapter = {
+    id: 'apply', title: 'Apply', intro: 'A function takes an input.',
+    levels: [{
+      id: 'use', title: 'Use an input', intro: 'A function takes an input.', kind: 'theorem',
+      statement: '(P : Prop) (h : P → P) (p : P) : P', solution: 'h p',
+      allows: { constants: [], match: false, self: false, blueprint: false, build: true, lambda: false },
+    }],
+  };
+  const { origin, read, put } = await fixture(t, {}, async (root) => {
+    const dir = join(root, 'campaign');
+    await mkdir(join(dir, 'sandbox'), { recursive: true });
+    const write = (file, value) => writeFile(join(dir, file), JSON.stringify(value));
+    const sandbox = { ...chapter, id: 'sandbox' };
+    await Promise.all([
+      write('apply.json', chapter), write('sandbox/sandbox.json', sandbox),
+      write('campaign.json', { title: 'Main', chapters: ['apply.json'], outline: [outlineOf(chapter)] }),
+      write('sandbox/campaign.json', { title: 'Sandbox', chapters: ['sandbox.json'], outline: [outlineOf(sandbox)] }),
+    ]);
+  });
+  const partial = { id: 'step', kind: 'built', x: 0, y: 0, inputs: { fn: '@h' }, delivers: true };
+  const withStart = (block) => ({ ...chapter, levels: [{ ...chapter.levels[0], startingBlocks: [block] }] });
+  const response = await put('apply.json', withStart(partial));
+  assert.equal(response.status, 200, await response.text());
+  const reloaded = await fetch(`${origin}/author/api/file/campaign/apply.json`);
+  assert.equal(reloaded.status, 200);
+  assert.equal(reloaded.headers.get('etag'), response.headers.get('etag'));
+  const saved = await reloaded.text();
+  assert.deepEqual(JSON.parse(saved).levels[0].startingBlocks, [partial]);
+
+  for (const [inputs, code] of [
+    [{ fn: 'missing' }, 'unopenable-start'],
+    [{ fn: '@h', 'arg:0': '@p' }, 'solved-start'],
+  ]) {
+    const refused = await put('apply.json', withStart({ ...partial, inputs }));
+    const result = await refused.json();
+    assert.equal(refused.status, 422, code);
+    assert.deepEqual({ code: result.code, job: result.job, field: result.field }, { code, job: 'use', field: 'startingBlocks' });
+    assert.equal(await read('apply.json'), saved);
+  }
 });
 
 test('the tree orders jobs with their scenes and moves them', async () => {

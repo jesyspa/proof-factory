@@ -3,19 +3,24 @@
 // use come first as hidden boards built from their reference solutions.
 import { behaviorGoal, proofGoal, proofReading } from '../campaign/behavior-goals.mjs';
 import { behaviorCounterexample, behaviorExamples, behaviorOutcome } from '../campaign/behavior.mjs';
+import { CONTAINER_KINDS } from '../campaign/container-implementations.mjs';
+import type { ContainerKind } from '../campaign/container-implementations.mjs';
 import { shownNames } from '../campaign/names.mjs';
 import type { LevelTerms } from '../campaign/elaborate.mjs';
 import { ChapterJobs } from '../campaign/jobs.mjs';
 import { boardPrerequisites } from '../campaign/prerequisites.mjs';
-import type { Level, SceneBoard } from '../campaign/schema.mjs';
+import type { Level, SceneBoard, Starter } from '../campaign/schema.mjs';
 import type { Core, Definition } from '../core/checker.ts';
 import { anyTerm, children } from '../core/terms.ts';
 import type { Term, Var } from '../core/terms.ts';
+import { addBlock, addWire } from './edit.ts';
+import type { Template } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
-import type { Machine, Workspace } from './graph.ts';
+import type { Machine, NodeId, Workspace } from './graph.ts';
 import { exampleInputs, hasTypeInput, toolInputs, valueExamples } from './values.ts';
 import type { Example } from './values.ts';
+import { placeWired } from './wired-start.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
 import type { WorkspaceResult } from './workspace.ts';
 
@@ -25,12 +30,23 @@ export class Shift extends ChapterJobs {
   private targets = new Map<number, ReturnType<Shift['findTarget']>>();
 
   // A shift builds a job only when it is opened; `prepare` builds one ahead.
-  // Tests call `validate`, which also checks that no start already solves its job.
+  // Validation also checks that authored starts open without solving their jobs.
   override validate() {
     super.validate();
-    this.defs.forEach(({ start, name }, i) => {
-      if (start && this.solved(i, this.check(i, this.machine(i))))
-        throw new Error(`${this.chapter.id}/${name}: start already solves the job`);
+    this.chapter.levels.forEach(({ id, start, startingBlocks }, i) => {
+      if (start === undefined && !startingBlocks?.length) return;
+      const at = `${this.chapter.id}/${id}`;
+      const field = startingBlocks?.length ? 'startingBlocks' : 'start';
+      let result: WorkspaceResult;
+      try { result = this.check(i, startMachine(this, i)); }
+      catch (cause) {
+        throw Object.assign(new Error(`${at}: ${cause instanceof Error ? cause.message : cause}`, { cause }),
+          { at: { code: 'unopenable-start', job: id, field } });
+      }
+      if (this.solved(i, result)) {
+        throw Object.assign(new Error(`${at}: start already solves the job`),
+          { at: { code: 'solved-start', job: id, field } });
+      }
     });
     this.chapter.levels.forEach(({ id, statement, values, toolValues }, i) => {
       try { toolInputs(this, i, statement, toolValues ?? []); }
@@ -219,6 +235,58 @@ export class Shift extends ChapterJobs {
     if (!verdict?.definition || !verdict.lean || verdict.errors.length) return false;
     return this.completes(i, result.core, verdict.definition, this.reference(i));
   }
+}
+
+// A starting map or bind zone takes the family the job's reference solution
+// uses at that place: the k-th starting zone of a kind gets the k-th
+// implementation of that kind in the reference.
+function startTemplate(shift: Shift, i: number, b: Starter, used: Map<ContainerKind, string[]>): Template {
+  switch (b.kind) {
+    case 'const': return { kind: 'const', name: b.name, ...(shift.index.has(b.name) ? { apply: shift.arity(b.name) } : {}) };
+    case 'built': return { kind: 'build' };
+    case 'match': case 'self': return { kind: b.kind };
+    case 'lambda': return { kind: 'lambda', blueprint: b.blueprint };
+    case 'map': case 'bind': {
+      const impls = shift.zones[i][b.kind] ?? [];
+      const name = used.get(b.kind)?.shift();
+      const impl = impls.find((x) => x.name === name) ?? impls[0];
+      return { kind: b.kind, impl };
+    }
+  }
+}
+
+function zonesInReference(shift: Shift, i: number): Map<ContainerKind, string[]> {
+  const used = new Map<ContainerKind, string[]>();
+  const zones = shift.zones[i];
+  const kinds = CONTAINER_KINDS.filter((kind) => zones[kind]?.length);
+  if (!kinds.length) return used;
+  for (const n of shift.machine(i, { solution: true }).nodes) {
+    if (n.kind !== 'const') continue;
+    for (const kind of kinds) if (zones[kind]?.some((x) => x.name === n.name)) used.set(kind, [...(used.get(kind) ?? []), n.name]);
+  }
+  return used;
+}
+
+// Job i's fresh board. `layers` receives the choices authored with its starting blocks.
+export function startMachine(shift: Shift, i: number, layers: Record<NodeId, number> = {}): Machine {
+  const m = shift.machine(i);
+  const root = rootOf(m)!;
+  const blocks = shift.level(i).startingBlocks ?? [];
+  const used = blocks.some(({ kind }) => kind === 'map' || kind === 'bind') ? zonesInReference(shift, i) : new Map<ContainerKind, string[]>();
+  placeWired(m, blocks, (name) => shift.blockName(i, name), layers);
+  for (const b of blocks) {
+    if (b.id !== undefined) continue;
+    const [id] = addBlock(m, startTemplate(shift, i, b, used), root.id);
+    if (b.level) layers[id] = b.level;
+    if (b.kind !== 'lambda') continue;
+    const zone = m.nodes.find(n => n.id === id);
+    if (zone?.kind !== 'lambda') continue;
+    const port = zone.ports[0];
+    if (b.delivers) addWire(m, { node: id, port: { kind: 'out' } }, { node: root.id, port: { kind: 'result' } });
+    const input = root.ports.find(p => p.name === b.inputType);
+    if (input) addWire(m, { node: root.id, port: { kind: 'port', port: input.id } }, { node: id, port: { kind: 'type', port: port.id } });
+  }
+  return m;
 }
 
 // What a scene's focus may name: the output, the inputs, and the
