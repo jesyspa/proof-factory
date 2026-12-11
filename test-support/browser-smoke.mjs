@@ -58,7 +58,8 @@ async function play(page, origin) {
   const controlRows = page.locator('.controls tr:has(th[scope="row"]):visible');
   const initialRows = await controlRows.count();
   assert.ok(initialRows > 0);
-  assert.ok(await page.locator('.control-new:visible').count() > 0);
+  // The campaign's opening level marks no control as new: there every control is.
+  assert.equal(await page.locator('.control-new:visible').count(), 0);
   await button('Show all').click();
   assert.ok(await controlRows.count() > initialRows);
   const list = await page.locator('.controls-scroll').evaluate(el => {

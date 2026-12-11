@@ -15,6 +15,8 @@ test('Help covers every control across the campaign and keeps controls within a 
       const rows = rowsAt(outline, c, i, hint);
       const shown = new Set(rows.filter(({ status }) => status !== 'unmet').map(({ row }) => row));
       for (const row of previous) assert.ok(shown.has(row), `${id}/${level.id} dropped ${row[0]}`);
+      // The opening level of a topic that needs no other marks nothing as new: there everything is.
+      if (i === 0 && !outline[c].needs?.length) assert.ok(rows.every(({ status }) => status !== 'new'), `${id}/${level.id} marks a control new`);
       if (i > 0) {
         for (const { row, status } of rows) assert.equal(status === 'new', shown.has(row) && !previous.has(row), `${id}/${level.id}: ${row[0]}`);
       }

@@ -48,7 +48,9 @@ export function helpControls(topics: readonly ChapterOutline[], c: number, i: nu
     if (feature === 'hint' && !hint) return 'unmet';
     if (earlier.has(feature)) return 'met';
     const first = topics[c].controls?.[feature];
-    return first === undefined || first > i ? 'unmet' : first === i ? 'new' : 'met';
+    // Where the campaign begins every control is new, so marking them all would say nothing.
+    const opening = i === 0 && needs.size === 0;
+    return first === undefined || first > i ? 'unmet' : first === i && !opening ? 'new' : 'met';
   };
   return controlGroups.map(([heading, rows]) => ({ heading, rows: rows.map(row => ({ row, status: status(row[0]) })) }));
 }
