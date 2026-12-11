@@ -312,21 +312,22 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "pick_claim", "title": "Q of 3" },
-        { "id": "generalize", "title": "Every Q" },
-        { "id": "forall_trans", "title": "P gives Q" },
-        { "id": "some_number", "title": "Some number" },
-        { "id": "witness", "title": "Somewhere" },
-        { "id": "match_exists_build", "title": "Q from some" },
-        { "id": "match_exists", "title": "Just P" },
-        { "id": "not_exists", "title": "Nowhere" },
-        { "id": "forall_not", "title": "Everywhere not" },
-        { "id": "moved_witness", "title": "Moved witness" }
+        { "id": "pick_claim", "title": "Arrow 3" },
+        { "id": "generalize", "title": "Every shape" },
+        { "id": "forall_trans", "title": "Ready to ship" },
+        { "id": "some_number", "title": "A red arrow" },
+        { "id": "witness", "title": "Which value?" },
+        { "id": "match_exists_build", "title": "Red paint" },
+        { "id": "match_exists", "title": "One painted shape" },
+        { "id": "not_exists", "title": "None passed" },
+        { "id": "forall_not", "title": "Every part failed" },
+        { "id": "moved_witness", "title": "Next arrow" }
       ],
       "scenes": [
         { "id": "claim_from_number", "before": "pick_claim", "title": "A proposition about a number" },
         { "id": "values", "before": "generalize", "title": "Propositions about values" },
-        { "id": "some_value", "before": "some_number", "title": "At least one" }
+        { "id": "some_value", "before": "some_number", "title": "At least one" },
+        { "id": "which_arrow", "before": "match_exists_build", "title": "Which arrow?" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "build": 0, "step-count": 0, "layers": 0, "size-part": 1, "rename-input": 1, "blueprint": 1 }
     },

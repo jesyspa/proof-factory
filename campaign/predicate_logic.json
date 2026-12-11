@@ -1,47 +1,49 @@
 {
   "id": "PredicateLogic",
   "title": "Predicate logic",
-  "intro": "Propositions can be about every value, or about some value.",
+  "intro": "If every arrow is red, then arrow 3 is red. What can you prove if you only know that at least one arrow is red?",
   "needs": ["Polymorphism", "PropositionalLogic"],
   "track": "proofs",
   "levels": [
     {
       "id": "pick_claim",
-      "title": "Q of 3",
-      "intro": "The output wants a proof of `Q 3`. The Build takes its number at `n`, on {canvasLevel:1}, where a Number block can supply it.",
+      "title": "Arrow 3",
+      "intro": "The Build can give you a proof about any arrow. Its orange `n` port on {canvasLevel:1} takes the arrow’s number. The `3` that sets the goal can feed another port too.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "noInfer": ["Build 0"],
       "start": "h _",
       "solution": "h 3",
-      "outro": "The number goes on {canvasLevel:1} because it changes the proposition, and so the type, of what the Build hands back: fed 3, the `∀ n, Q n` gives a proof of `Q 3`."
+      "outro": "With `3` at the Build’s input, `Q n` became `Q 3`. As in `Batch 3`, the number is part of the type of the result.",
+      "leanNote": "A function that takes a value and returns a proposition about it is called a predicate. Here `Q` is a predicate on numbers."
     },
     {
       "id": "generalize",
-      "title": "Every Q",
-      "intro": "The Build’s empty input on {canvasLevel:1} asks which value it works on. Inside a blueprint, that is the value that comes in through its wall.",
+      "title": "Every shape",
+      "intro": "Every shape is painted (`P x`) and dry (`Q x`). The Build can give both proofs, but which shape should it use? The blueprint has to work for whichever shape `x` comes through its wall.",
       "kind": "theorem",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
       "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun x => And.right (h _)",
       "noInfer": ["Build 0"],
-      "solution": "fun x => And.right (h x)"
+      "solution": "fun x => And.right (h x)",
+      "outro": "The board moved `x` to {canvasLevel:1} because `x` is part of the type `P x ∧ Q x`. Inside the blueprint you proved `Q x`, so the function on its right proves `∀ x, Q x`."
     },
     {
       "id": "forall_trans",
-      "title": "P gives Q",
+      "title": "Ready to ship",
       "kind": "theorem",
-      "intro": "Both rules can take whichever value comes through the blueprint wall. They need the same value so the proof from one fits the other.",
+      "intro": "For a part `x`, `P x` means it passed inspection and `Q x` means it can ship. Every part passed, and any part that passed can ship. Which input gives the rule, and which gives the proof it needs?",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (hp : ∀ x, P x) : ∀ x, Q x",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => h x (hp x)",
-      "outro": "Your function takes any value and hands back a proof about it, so it is itself a proof about every value."
+      "outro": "The same `x` went to both Builds, so the proof of `P x` from one fit the rule `P x → Q x` from the other."
     },
     {
       "id": "some_number",
-      "title": "Some number",
-      "intro": "“witness” takes whichever value you give it, as long as the proof is about that same value. It has been given 7 here, and the `∀ n, Q n` proves `Q` of any number.",
+      "title": "A red arrow",
+      "intro": "Any red arrow would do, but the “witness” block already has `7`. The board works out from the goal that the block’s `P` stands for `Q`, so the port labeled `P 7` needs a proof of `Q 7`.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : ∃ n, Q n",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
@@ -51,9 +53,9 @@
     },
     {
       "id": "witness",
-      "title": "Somewhere",
+      "title": "Which value?",
       "kind": "theorem",
-      "intro": "On {canvasLevel:1}, “witness” has an empty port for a value. The proof at its other port tells you which value fits.",
+      "intro": "This time “witness” already has the proof. Its type tells you which value belongs at the empty port on {canvasLevel:1}.",
       "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "Exists.intro _ h",
@@ -63,39 +65,39 @@
     },
     {
       "id": "match_exists_build",
-      "title": "Q from some",
+      "title": "Red paint",
       "kind": "theorem",
-      "intro": "The Match hands on a value you did not choose, and a proof about it. The rule works for every value, so it can work on the one in this case.",
+      "intro": "The rule can prove `Q` from any red arrow. The Match gives you both the arrow `w` and the proof of `P w`, but only inside the case.",
       "statement": "(α : Type) (P : α → Prop) (Q : Prop) (he : ∃ x, P x) (h : ∀ x, P x → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match he with\n  | Exists.intro w k => _",
-      "solution": "match he with\n  | Exists.intro w k => h w k"
+      "solution": "match he with\n  | Exists.intro w k => h w k",
+      "outro": "The proof inside the case depended on `w`. The result `Q` doesn’t mention `w`, so it can leave the Match."
     },
     {
       "id": "match_exists",
-      "title": "Just P",
+      "title": "One painted shape",
       "kind": "theorem",
-      "intro": "The “witness” on the board uses the same value the Match opened. Its proof can come from the first of the two proofs about that value.",
+      "intro": "Earlier, every shape was painted and dry. This time you know that at least one shape is both. The same shape will do for the output, but the proof that goes with it has to change.",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match h with\n  | Exists.intro w k => Exists.intro w (And.left _)",
       "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)"
     },
     {
       "id": "not_exists",
-      "title": "Nowhere",
+      "title": "None passed",
       "kind": "theorem",
-      "intro": "The not at the output wants a blueprint whose input is a proof that there is a value with `P`. The rule on the board can work on whatever value that proof holds.",
+      "intro": "Here `P x` means that part `x` passed inspection, and the rule says every part failed. If someone handed you a proof that some part passed, what would the rule say about that part?",
       "statement": "(α : Type) (P : α → Prop) (h : ∀ x, ¬P x) : ¬∃ x, P x",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun he =>\n  match he with\n  | Exists.intro w hw => h w hw",
-      "outro": "Whichever value an `∃ x, P x` holds, the `∀ x, ¬P x` turns its proof into `False`. So there can be no such value."
+      "outro": "The Match gave you a part that passed, and the rule proved that it didn’t. That’s how the blueprint turned a proof of `∃ x, P x` into `False`."
     },
     {
       "id": "forall_not",
-      "title": "Everywhere not",
+      "title": "Every part failed",
       "kind": "theorem",
-      "intro": "The outer blueprint takes a value, but its result is itself a not, which needs a blueprint of its own. Inside that one you would have both a value and a proof about it.",
+      "intro": "This time you know that no part passed. The blueprint takes a part `x` and needs a proof of `¬P x`. That proof is itself a function: what would follow if `x` passed?",
       "statement": "(α : Type) (P : α → Prop) (h : ¬∃ x, P x) : ∀ x, ¬P x",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["Exists.intro"],
@@ -104,15 +106,15 @@
     },
     {
       "id": "moved_witness",
-      "title": "Moved witness",
+      "title": "Next arrow",
       "kind": "theorem",
-      "intro": "The value for “witness” can be one you make: a Build on {canvasLevel:1} can make it with the `α → α` input.",
+      "intro": "Every blue arrow on the belt is followed by a red one. The Match gives you a blue arrow, but the rule proves something about the next arrow. A Build on {canvasLevel:1} can use `f` to go from one arrow to the next.",
       "statement": "(α : Type) (P Q : α → Prop) (f : α → α) (h : ∀ x, P x → Q (f x)) (he : ∃ x, P x) : ∃ y, Q y",
       "allows": { "constants": ["Exists.intro"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Exists.intro 2"],
       "start": "match he with\n  | Exists.intro w k => _",
       "solution": "match he with\n  | Exists.intro w k => Exists.intro (f w) (h w k)",
-      "outro": "The `∃ x, P x` hands over some value, `α → α` makes a new one from it, and the `∀` input proves `Q` of that new one."
+      "outro": "You proved there was a red arrow without knowing its number. The Match supplied the blue arrow, `f` found the next one, and the rule proved it was red."
     }
   ],
   "scenes": [
@@ -123,17 +125,47 @@
       "beats": [
         {
           "id": "b1",
-          "text": "A proposition can mention a number. The input `Q` takes a number and hands back a proposition about it, so on {canvasLevel:1} a Build feeding it 2 makes `Q 2`, the type of the other input and of the output.",
-          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : Q 2", "term": "h" }
+          "text": "The arrows on a belt are numbered `0`, `1`, `2`, and so on. Here `Q 2` means “arrow 2 is red”, and `Q 3` would mean “arrow 3 is red”.",
+          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : Q 2", "term": "h" },
+          "bubble": { "text": "A proof that arrow 2 is red", "ports": ["h"] }
+        },
+        {
+          "id": "predicate",
+          "text": "`Prop` is the type of propositions. So `Q : Nat → Prop` means that `Q` takes a number and gives a proposition about it.",
+          "bubble": { "text": "From a number to a proposition", "ports": ["Q"] }
+        },
+        {
+          "id": "proof_type",
+          "text": "Both Builds on {canvasLevel:1} make the proposition `Q 2`. That’s the type at both ends of the purple pipe carrying the proof on the {canvasLevel:0}."
         },
         {
           "id": "b2",
-          "text": "Now the other input takes any number `n` and hands back a proof of `Q n`. Its label, `∀ n, Q n`, reads “for every number n, Q n”.",
-          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" }
+          "text": "What if the output asks for a proof that every arrow is red? `∀ n, Q n` reads “for every number n, Q n”.",
+          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : Q 2) : ∀ n, Q n", "term": "fun n => _" },
+          "bubble": { "text": "Every arrow is red", "ports": ["output"] }
+        },
+        {
+          "id": "pi",
+          "text": "On {canvasLevel:1}, the Build sends `Q n` to the bottom of the `Π` (pi) zone. The pipe on its right carries the whole proposition `∀ n, Q n` to the output’s type port."
+        },
+        {
+          "id": "blueprint",
+          "text": "On the {canvasLevel:0}, the orange port inside the blueprint needs a proof of `Q n` for whichever `n` comes in. Then the function on the right will be a proof of `∀ n, Q n`."
+        },
+        {
+          "id": "one_is_not_all",
+          "text": "The proof of `Q 2` won’t fill that gap. What if the blueprint gets `5`?",
+          "bubble": { "text": "Only about arrow 2", "ports": ["h"] }
         },
         {
           "id": "b4",
-          "text": "The 2 fed to `∀ n, Q n` goes in on {canvasLevel:1}, because the type of what comes out, `Q 2`, depends on it."
+          "text": "The other direction works. Given a proof that every arrow is red, a Build can use it at `2` to prove that arrow 2 is red.",
+          "board": { "upper": true, "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 2", "term": "h 2" },
+          "bubble": { "text": "A proof for every number", "ports": ["h"] }
+        },
+        {
+          "id": "two_twos",
+          "text": "One `2` sets the goal. The lower Build takes the other `2` on {canvasLevel:1} because it determines the type of the proof on the {canvasLevel:0}."
         }
       ]
     },
@@ -143,7 +175,7 @@
       "beats": [
         {
           "id": "every_number",
-          "text": "Fed 3 and then 5, the one `∀ n, Q n` input hands back proofs of `Q 3` and `Q 5`, and “both” joins them into `Q 3 ∧ Q 5`.",
+          "text": "The same proof that every arrow is red can feed two Builds. One gives a proof about arrow 3, the other about arrow 5.",
           "board": {
             "upper": true,
             "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3 ∧ Q 5",
@@ -152,34 +184,32 @@
         },
         {
           "id": "b1",
-          "text": "A proposition can be about a value, such as a number, a Bool or a value of any other type."
+          "text": "Together those proofs give `Q 3 ∧ Q 5`. What if we want to prove that every arrow is red or blue, without a separate Build for each number?"
         },
         {
           "id": "b2",
-          "text": "Here `a` is a value of the type `α`, and `P a` is a proposition about it, which the other input proves.",
-          "board": {
-            "upper": true,
-            "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : P a",
-            "term": "h",
-            "focus": ["a", "h", "output"]
-          }
+          "text": "One blueprint can cover all the arrows. Inside, the “left” block needs a proof of “red” to give a proof of “red or blue”.",
+          "board": { "statement": "(Q B : Nat → Prop) (h : ∀ n, Q n) : ∀ n, Q n ∨ B n", "term": "fun n => Or.inl _" },
+          "bubble": { "text": "B n means arrow n is blue", "ports": ["output"] }
         },
         {
           "id": "b3",
-          "text": "An output of type `∀ x, …` wants a function that works whichever value comes in.",
-          "board": {
-            "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
-            "term": { "detached": "_" },
-            "focus": ["output"]
-          }
+          "text": "The proof at the top works for any number, but a Build still needs to know which one. The empty port says `Q n`, so where could the number come from?"
         },
         {
           "id": "b4",
-          "text": "A blueprint makes such a function. The value `x` comes in through its wall, so whatever you make about `x` inside works for any value.",
+          "text": "A proposition can be about a shape just as well as a number. If `x` is a shape, `P x` could mean “shape x is painted”.",
           "board": {
-            "statement": "(α : Type) (P : α → Prop) (f : ∀ x, P x) : ∀ x, P x ∧ P x",
-            "term": "fun x => And.intro (f x) (f x)"
+            "upper": true,
+            "statement": "(α : Type) (P : α → Prop) (x : α) (h : P x) : P x",
+            "term": "h",
+            "focus": ["α", "x", "P", "h", "output"]
           }
+        },
+        {
+          "id": "any_type",
+          "text": "Here `α` can be any type. For `x` of that type, `P x` is the proposition and the purple pipe carries its proof.",
+          "bubble": { "text": "A value and a proof about it", "ports": ["x", "h"] }
         }
       ],
       "title": "Propositions about values"
@@ -191,26 +221,53 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Sometimes you only know that `P` holds for some value, not for every one. `∃ x, P x` reads “there is an x with P x”, and a proof of it holds one value and a proof about that value.",
-          "board": { "statement": "(α : Type) (P : α → Prop) (h : ∃ x, P x) : ∃ x, P x", "term": "h", "focus": ["h"] }
+          "text": "One red arrow doesn’t prove that every arrow is red. It does prove that at least one arrow is red: `∃ n, Q n` reads “there is a number n with Q n”.",
+          "board": { "statement": "(Q : Nat → Prop) (h : Q 2) : ∃ n, Q n", "term": "Exists.intro 2 h", "upper": true },
+          "bubble": { "text": "One red arrow is enough", "ports": ["output"] }
         },
         {
           "id": "b2",
-          "text": "The “witness” block puts a value, which goes in on {canvasLevel:1}, together with a proof about it.",
-          "board": {
-            "statement": "(α : Type) (P : α → Prop) (b : α) (hb : P b) : ∃ x, P x",
-            "term": "Exists.intro b hb",
-            "focus": ["Exists.intro"],
-            "upper": true
-          }
+          "text": "The blueprint on {canvasLevel:1} gives a function that takes `n` and returns `Q n`. The `Exists` block takes that function and makes the proposition `∃ n, Q n`."
         },
         {
+          "id": "proof",
+          "text": "The “witness” block proves it by pairing the number `2` with a proof of `Q 2`. A proof about a different arrow wouldn’t fit.",
+          "bubble": { "text": "A proof about the chosen number", "ports": ["h"] }
+        },
+        {
+          "id": "any_value",
+          "text": "The same block works for any type of value. To prove `∃ x, P x`, it needs a value and a proof that `P` holds for that value."
+        }
+      ]
+    },
+    {
+      "id": "which_arrow",
+      "before": "match_exists_build",
+      "title": "Which arrow?",
+      "beats": [
+        {
           "id": "b3",
-          "text": "A Match opens it again, so inside the case you have a value and a proof about it. The proof is all you know about that value.",
+          "text": "Here `P n` means “arrow n is red”. A Match opens a proof of `∃ n, P n` to give a number `w` and a proof of `P w`.",
           "board": {
-            "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x) : ∃ x, Q x",
+            "statement": "(P : Nat → Prop) (h : ∃ n, P n) : P 2",
             "term": "match h with | Exists.intro w k => _"
-          }
+          },
+          "bubble": { "text": "Was it arrow 2?", "ports": ["output"] }
+        },
+        { "id": "unknown", "text": "A proof of `P w` won’t fit `P 2`. The red arrow might be number 5." },
+        {
+          "id": "paint",
+          "text": "Can we tell whether the factory used red paint? This rule says that for any arrow, if it’s red, the factory used red paint.",
+          "board": {
+            "statement": "(P : Nat → Prop) (Q : Prop) (h : ∃ n, P n) (f : ∀ n, P n → Q) : Q",
+            "term": "match h with | Exists.intro w k => _"
+          },
+          "bubble": { "text": "Q means the factory used red paint", "ports": ["output"] }
+        },
+        {
+          "id": "any_arrow",
+          "text": "The rule works even when we don’t know which arrow was red. It needs a number and a proof about that number, just what the Match gives us.",
+          "bubble": { "text": "The same result for every arrow", "ports": ["f"] }
         }
       ]
     }

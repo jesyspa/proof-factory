@@ -28,6 +28,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - Each level keeps the expectations earlier levels set: it uses the construction the player was just shown and adds one thing to it.
 - Tell the player why: text connects each statement to the task.
 - A zone or blueprint appears where the player can see what it does for them.
+- When `∀` first appears, show the Π zone and the proof blueprint together. Both send a result out the side, so trace what each pipe carries: the proposition one layer up, and a function that proves it below.
 - Example values make the lesson visible: they differ where the difference matters, and they vary from level to level.
 - Levels, examples and claims are set in the game's world of shapes, colors and parts wherever a concrete reading exists, so that the player can read a claim as a statement about something; bare letters such as p and q come once the idea has a concrete case.
 - A level points out each new control or panel at the start of its text when it first appears, and a hint shows while it is still new to the player.
