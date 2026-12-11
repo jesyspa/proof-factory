@@ -61,6 +61,9 @@ async function play(page, origin) {
   assert.ok(await page.locator('.control-new:visible').count() > 0);
   await button('Show all').click();
   assert.ok(await controlRows.count() > initialRows);
+  const listBottom = await page.locator('.controls-scroll').evaluate(el => el.getBoundingClientRect().bottom);
+  const closeBox = await button('Close').boundingBox();
+  assert.ok(closeBox && closeBox.y >= listBottom && closeBox.y + closeBox.height <= page.viewportSize().height);
   await button('Show all').click();
   assert.equal(await controlRows.count(), initialRows);
   await button('Close').click();

@@ -56,10 +56,10 @@ export function helpControls(topics: readonly ChapterOutline[], c: number, i: nu
 export const allControls = () => controlGroups.map(([heading, rows]) => ({ heading, rows: rows.map(row => ({ row, status: 'met' as const })) }));
 
 export function controlsTable(groups: ReturnType<typeof helpControls>) {
-  return `<table class="controls"><thead><tr><th scope="col">Action</th><th scope="col">Mouse</th><th scope="col">Key</th></tr></thead>${
+  return `<div class="controls-scroll" role="region" aria-label="Control list" tabindex="0"><table class="controls"><thead><tr><th scope="col">Action</th><th scope="col">Mouse</th><th scope="col">Key</th></tr></thead>${
     groups.map(({ heading, rows }) => `<tbody${rows.every(({ status }) => status === 'unmet') ? ' data-unmet' : ''}>
       <tr class="controls-group"><th scope="rowgroup" colspan="3">${heading}</th></tr>${
         rows.map(({ row: [, action, mouse, key], status }) => `<tr${status === 'unmet' ? ' data-unmet' : ''}><th scope="row">${action}${
           status === 'new' ? ' <span class="control-new">New</span>' : ''}</th><td>${mouse}</td><td>${key}</td></tr>`).join('')
-      }</tbody>`).join('')}</table>`;
+      }</tbody>`).join('')}</table></div>`;
 }
