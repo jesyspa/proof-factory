@@ -63,7 +63,20 @@
       "intro": "“excluded middle” takes any proposition, even one nobody can settle, so `∀ n, P n` can be its input. The zone marked `Π` makes such a proposition when its inside result is `P n` for the number `n` that arrives there.",
       "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
       "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
-      "start": "Classical.em (∀ (n : Nat), _)",
+      "startingBlocks": [
+        {
+          "id": "em",
+          "kind": "const",
+          "name": "Classical.em",
+          "apply": 1,
+          "inputs": { "arg:0": "forall" },
+          "delivers": true,
+          "x": 0,
+          "y": 0
+        },
+        { "id": "forall", "kind": "pi", "ports": ["n"], "inputs": { "type:0": "nat" }, "x": 0, "y": 0, "level": 1 },
+        { "id": "nat", "kind": "const", "name": "Nat", "in": "forall", "apply": 0, "x": 0, "y": 0, "level": 2 }
+      ],
       "noInfer": ["Classical.em 0", "Build 0"],
       "solution": "Classical.em (∀ (n : Nat), P n)",
       "outro": "The proposition you made goes in on {canvasLevel:1}, because it is part of the type of what comes out. You proved that every number satisfies `P` or not, without knowing which."
