@@ -234,16 +234,18 @@ const readings = {
     exists_counterexample: 'at least one part fails inspection',
   },
   Equality: {
+    substitute: 'b parts fit on the tray',
     flip_rule: 'a equals what f gives for a',
-    congruence: 'f gives the same result for a and b',
+    congruence: 'the two batches need the same number of boxes',
     congr_chain: 'g gives c for a',
     both_arguments: 'f gives the same result for a and c as for b and d',
     through_witness: 'f gives b for a',
   },
   ComputationAndCases: {
-    both_false: 'testing whether true and false are both true gives false',
-    both_same: 'testing two copies of the same Bool gives back that Bool',
-    either_order: 'testing whether both Bools are true gives the same result in either order',
+    first_true: 'the panel gives back the signal from the second light',
+    both_same: 'with both lights on one switch, the panel gives back the switch setting',
+    either_order: 'the panel gives the same result whichever light it checks first',
+    use_the_result: 'the first light is on',
   },
   InductionOnNumbers: {
     add_succ: 'increasing the second number by one increases the sum by one',

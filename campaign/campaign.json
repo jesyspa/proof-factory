@@ -356,9 +356,9 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "reflexive", "title": "Itself" },
+        { "id": "reflexive", "title": "Two counters" },
+        { "id": "substitute", "title": "Room on the tray" },
         { "id": "symmetric", "title": "Reversed equality" },
-        { "id": "substitute", "title": "Transfer P" },
         { "id": "flip_rule", "title": "Reversed rule" },
         { "id": "chain_two", "title": "Chain" },
         { "id": "equation_chain", "title": "Opposite ends" },
@@ -369,9 +369,9 @@
       ],
       "scenes": [
         { "id": "same", "before": "reflexive", "title": "Equal values" },
-        { "id": "opening_equality", "before": "symmetric", "title": "Opening an equality" }
+        { "id": "opening_equality", "before": "substitute", "title": "Opening an equality" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "build": 3, "step-count": 3, "rename-input": 8, "blueprint": 8 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "step-count": 0, "layers": 0, "size-part": 1, "build": 3, "rename-input": 8, "blueprint": 8 }
     },
     {
       "id": "ComputationAndCases",
@@ -385,14 +385,16 @@
       ],
       "track": "proofs",
       "levels": [
-        { "id": "two_plus_two", "title": "2 + 2" },
-        { "id": "both_false", "title": "One false" },
+        { "id": "two_counts", "title": "Two piles" },
+        { "id": "first_true", "title": "One light on" },
         { "id": "both_same", "title": "Same Bool twice" },
         { "id": "either_order", "title": "Either order" },
         { "id": "use_the_result", "title": "From the result" }
       ],
       "scenes": [
-        { "id": "running", "before": "two_plus_two" }
+        { "id": "running", "before": "two_counts" },
+        { "id": "which_input", "before": "first_true", "title": "How much has to run?" },
+        { "id": "same_switch", "before": "both_same", "title": "One switch" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "step-count": 0, "layers": 0, "size-part": 2 }
     },

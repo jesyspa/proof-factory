@@ -1,15 +1,15 @@
 namespace Floors
 
-theorem reflexive (α : Type) (a : α) : a = a :=
-  Eq.refl a
+theorem reflexive : 3 = 3 :=
+  Eq.refl 3
+
+theorem substitute (Fits : Nat → Prop) (a : Nat) (b : Nat) (h : a = b) (ha : Fits a) : Fits b :=
+  match h with
+  | Eq.refl _ => ha
 
 theorem symmetric (α : Type) (a : α) (b : α) (h : a = b) : b = a :=
   match h with
   | Eq.refl _ => Eq.refl a
-
-theorem substitute (α : Type) (P : α → Prop) (a : α) (b : α) (h : a = b) (ha : P a) : P b :=
-  match h with
-  | Eq.refl _ => ha
 
 theorem flip_rule (α : Type) (f : α → α) (h : ∀ x : α, f x = x) (a : α) : a = f a :=
   Eq.symm (h a)
@@ -20,8 +20,8 @@ theorem chain_two (α : Type) (a : α) (b : α) (c : α) (hab : a = b) (hbc : b 
 theorem equation_chain (α : Type) (a : α) (b : α) (c : α) (hab : a = b) (hcb : c = b) : a = c :=
   Eq.trans hab (Eq.symm hcb)
 
-theorem congruence (α : Type) (β : Type) (f : α → β) (a : α) (b : α) (h : a = b) : f a = f b :=
-  congrArg f h
+theorem congruence (boxes : Nat → Nat) (a : Nat) (b : Nat) (h : a = b) : boxes a = boxes b :=
+  congrArg boxes h
 
 theorem congr_chain (α : Type) (g : α → α) (a : α) (b : α) (c : α) (h : a = b) (k : g b = c) : g a = c :=
   Eq.trans (congrArg g h) k

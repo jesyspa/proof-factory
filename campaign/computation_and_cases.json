@@ -1,7 +1,7 @@
 {
   "id": "ComputationAndCases",
   "title": "Computation and cases",
-  "intro": "A counter that starts at 2 and adds 2 ends at the same number as a counter reading 4. Blocks can settle an equality by running; when a block is waiting to find out which Bool it has, a Match can let it run in each case.",
+  "intro": "One counter adds two piles of parts. Another counts the same parts in different piles. When can the board tell that two calculations agree, and when does it need a Match?",
   "needs": ["Functions", "Products", "Sums", "NaturalNumbersAndRecursion", "Equality"],
   "track": "proofs",
   "library": [
@@ -16,31 +16,32 @@
   ],
   "levels": [
     {
-      "id": "two_plus_two",
-      "title": "2 + 2",
+      "id": "two_counts",
+      "title": "Two piles",
       "kind": "theorem",
-      "statement": ": 2 + 2 = 4",
-      "intro": "The proof from “refl” is on the {canvasLevel:0}. The number it takes goes on {canvasLevel:1} because it appears on both sides of the equality. Which number fits both sides once the addition runs?",
+      "statement": ": 2 + 3 = 4 + 1",
+      "intro": "The second counter saw four parts in one pile and one in the other. Neither side of the equality shows the total. Which number could “refl” use for both?",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "noInfer": ["Eq.refl 1"],
       "start": "Eq.refl _",
-      "solution": "Eq.refl 4",
-      "outro": "`2 + 2` runs to 4, so a proof of `4 = 4` is a proof of `2 + 2 = 4`."
+      "solution": "Eq.refl 5",
+      "outro": "Both sums run to `5`. A proof of `5 = 5` fits even though the two calculations look different."
     },
     {
-      "id": "both_false",
-      "title": "One false",
-      "intro": "The “both true” block checks its first input. If it’s false, the block returns false at once. If it’s true, the block passes on its second input unchanged.",
+      "id": "first_true",
+      "title": "One light on",
+      "intro": "The panel checks whether two lights are on. The first is on, but the second light’s signal `b` could be true or false. How far can “both true” run before it needs to know which?",
       "kind": "theorem",
-      "statement": ": both_true Bool.true Bool.false = Bool.false",
+      "statement": "(b : Bool) : both_true Bool.true b = b",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Eq.refl 1"],
-      "solution": "Eq.refl Bool.false"
+      "solution": "Eq.refl b",
+      "outro": "The first input was true, so the block passed on `b` unchanged. The two sides agree without a case split because the calculation itself ends at `b`."
     },
     {
       "id": "both_same",
       "title": "Same Bool twice",
-      "intro": "“both true” has to check its first input before it can run. Matching on `b` gives a concrete Bool in each case, and here it gives that same Bool to both inputs of the block.",
+      "intro": "The proof on the left covers the switch in the off position. On the right, the same switch turns both lights on. What does each side of the equality become?",
       "kind": "theorem",
       "statement": "(b : Bool) : both_true b b = b",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -51,17 +52,17 @@
     {
       "id": "either_order",
       "title": "Either order",
-      "intro": "Each side checks a different Bool first. When a Match reveals the first Bool on one side, the other side can still be waiting for its own first Bool.",
+      "intro": "The lights have separate switches again. Each side of the equality checks a different light first. Knowing the setting of one switch lets one side run, but what about the other?",
       "kind": "theorem",
       "statement": "(a b : Bool) : both_true a b = both_true b a",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match a with\n  | Bool.false =>\n    match b with\n    | Bool.false => Eq.refl _\n    | Bool.true => Eq.refl _\n  | Bool.true =>\n    match b with\n    | Bool.false => Eq.refl _\n    | Bool.true => Eq.refl _",
-      "outro": "A Match inside each case gives four cases, one for each pair of Bools."
+      "outro": "You checked all four settings of the two switches. The order changed which light the panel checked first, but never changed its answer."
     },
     {
       "id": "use_the_result",
       "title": "From the result",
-      "intro": "This time “both true” appears in the type of the proof you’re given. A Match can let it run there too. Which input does the block need to see first?",
+      "intro": "The panel says both lights are on. This time “both true” appears in the report you’re given, so a Match can change the report as well as the goal. What would the report say if the first light were off?",
       "kind": "theorem",
       "statement": "(a b : Bool) (h : both_true a b = Bool.true) : a = Bool.true",
       "allows": { "constants": ["Bool.true", "Bool.false", "both_true", "Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -72,7 +73,7 @@
   "scenes": [
     {
       "id": "running",
-      "before": "two_plus_two",
+      "before": "two_counts",
       "card": true,
       "beats": [
         {
@@ -86,8 +87,55 @@
         },
         {
           "id": "b3",
-          "text": "Once the addition runs, both sides are `5`. The same “refl” block from Equality works here because the checker compares what the two sides give back.",
-          "board": { "statement": ": 2 + 3 = 5", "term": "Eq.refl 5", "upper": true }
+          "text": "Once the addition runs, both sides are `5`. That’s enough for “refl”: the board compares the results, even when it shows the calculations.",
+          "board": { "statement": ": 2 + 3 = 5", "term": "Eq.refl _", "upper": true }
+        }
+      ]
+    },
+    {
+      "id": "which_input",
+      "before": "first_true",
+      "title": "How much has to run?",
+      "beats": [
+        {
+          "id": "off",
+          "text": "Two lights send signals to a panel. The “both true” block checks the first signal. When it’s false, the block already knows the answer, even with no news from the second light.",
+          "board": {
+            "statement": "(b : Bool) : both_true Bool.false b = Bool.false",
+            "term": "Eq.refl Bool.false",
+            "upper": true
+          }
+        },
+        {
+          "id": "on",
+          "text": "When the first signal is true, the block passes the second signal on unchanged. Does that still give us an equality if we don’t know what the second signal is?",
+          "board": { "statement": "(b : Bool) : both_true Bool.true b = b", "term": "_", "upper": true }
+        }
+      ]
+    },
+    {
+      "id": "same_switch",
+      "before": "both_same",
+      "title": "One switch",
+      "beats": [
+        {
+          "id": "stuck",
+          "text": "What if both lights are on the same switch? Now the first signal is unknown too. The block can’t tell whether to return false or pass on the second signal, so “refl” alone can’t settle this.",
+          "board": {
+            "statement": "(b : Bool) : both_true b b = b",
+            "term": "_",
+            "focus": ["b", "output"],
+            "upper": true
+          }
+        },
+        {
+          "id": "split",
+          "text": "A Match on the switch changes every `b` in the equality at once. In the left case both inputs are false, so “both true” can run. What changes in the right case?",
+          "board": {
+            "statement": "(b : Bool) : both_true b b = b",
+            "term": "match b with | Bool.false => Eq.refl _ | Bool.true => _",
+            "upper": true
+          }
         }
       ]
     }

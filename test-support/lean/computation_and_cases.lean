@@ -5,11 +5,11 @@ def both_true (a : Bool) (b : Bool) : Bool :=
   | Bool.false => Bool.false
   | Bool.true => b
 
-theorem two_plus_two : 2 + 2 = 4 :=
-  Eq.refl 4
+theorem two_counts : 2 + 3 = 4 + 1 :=
+  Eq.refl 5
 
-theorem both_false : both_true Bool.true Bool.false = Bool.false :=
-  Eq.refl Bool.false
+theorem first_true (b : Bool) : both_true Bool.true b = b :=
+  Eq.refl b
 
 theorem both_same (b : Bool) : both_true b b = b :=
   match b with

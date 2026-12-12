@@ -7,45 +7,50 @@
   "levels": [
     {
       "id": "reflexive",
-      "title": "Itself",
+      "title": "Two counters",
       "kind": "theorem",
-      "intro": "The scene used the count `3`, but this dock can give a value of any type. Both sides of the output name that one value, so it is all “refl” needs.",
-      "statement": "(α : Type) (a : α) : a = a",
-      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Eq.refl"],
-      "solution": "Eq.refl a"
+      "intro": "The “refl” block has a port for a number on {canvasLevel:1}. Either counter’s reading can go there. The proof that comes out belongs on the {canvasLevel:0}.",
+      "statement": ": 3 = 3",
+      "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
+      "start": "Eq.refl _",
+      "noInfer": ["Eq.refl 1"],
+      "solution": "Eq.refl 3",
+      "outro": "One number was enough. The input to “refl” appears on both sides of the equality it proves."
+    },
+    {
+      "id": "substitute",
+      "title": "Room on the tray",
+      "intro": "The report says that `a` parts fit on the tray. The output asks about `b` parts. Which count does the port inside the Match ask about?",
+      "kind": "theorem",
+      "statement": "(Fits : Nat → Prop) (a b : Nat) (h : a = b) (ha : Fits a) : Fits b",
+      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "match h with\n  | Eq.refl _ => _",
+      "solution": "match h with\n  | Eq.refl _ => ha",
+      "outro": "Inside the case, `Fits b` became `Fits a`. You could use the original report without ever learning what either counter read.",
+      "leanNote": "This is dependent pattern matching: the types in each case change to fit the pattern it handles."
     },
     {
       "id": "symmetric",
       "title": "Reversed equality",
-      "intro": "The input proves `a = b`, but the output needs `b = a`. Inside the Match, `b` has become `a`. What does that leave to prove?",
+      "intro": "Opening a proof of equality works for any two values of the same type. This time the output asks about those same values in reverse order. What will `b = a` look like inside the case?",
       "kind": "theorem",
       "statement": "(α : Type) (a b : α) (h : a = b) : b = a",
       "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match h with\n  | Eq.refl _ => _",
+      "highlights": ["Eq.refl"],
       "solution": "match h with\n  | Eq.refl _ => Eq.refl a",
-      "outro": "Inside the case the output asked for `a = a`, which “refl” proves. So any equality can be turned around."
-    },
-    {
-      "id": "substitute",
-      "title": "Transfer P",
-      "intro": "The proof about `a` cannot go straight to the output: its type says `P a`, not `P b`. A Match on the equality makes those two types agree inside its case.",
-      "kind": "theorem",
-      "statement": "(α : Type) (P : α → Prop) (a b : α) (h : a = b) (ha : P a) : P b",
-      "allows": { "constants": ["Eq.refl"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match h with\n  | Eq.refl _ => ha",
-      "outro": "Whatever is proved about a value holds for anything equal to it. A Match on an equality can change the types of inputs as well as that of the output.",
-      "leanNote": "This is dependent pattern matching: the types in each case change to fit the pattern it handles."
+      "outro": "Inside the case, `b = a` became `a = a`. The same “refl” block that worked for `3` works for `a`, whatever its type."
     },
     {
       "id": "flip_rule",
       "title": "Reversed rule",
-      "intro": "The rule works for every input, but the output is about the particular value `a`. A Build with `a` gives `f a = a`; “symm” reverses it, as the Match did in “Reversed equality”.",
+      "intro": "The rule says `f` leaves every input unchanged, but it puts the result of `f` on the left. The “symm” block reverses an equality, just as you did in “Reversed equality”.",
       "kind": "theorem",
       "statement": "(α : Type) (f : α → α) (h : ∀ x, f x = x) (a : α) : a = f a",
       "allows": { "constants": ["Eq.symm"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "highlights": ["Eq.symm"],
-      "solution": "Eq.symm (h a)"
+      "noInfer": ["Build 0"],
+      "solution": "Eq.symm (h a)",
+      "outro": "The Build gave a proof of `f a = a`. Now that you can turn an equality around in one step, you can fit it into a longer chain."
     },
     {
       "id": "chain_two",
@@ -60,7 +65,7 @@
     {
       "id": "equation_chain",
       "title": "Opposite ends",
-      "intro": "Both proofs arrive at `b`. For the two proofs to form a chain from `a`, the second needs to lead away from `b` instead.",
+      "intro": "There’s still a shared value `b`, but this time both equalities have it on the right. Where would a chain starting at `a` get stuck?",
       "kind": "theorem",
       "statement": "(α : Type) (a b c : α) (hab : a = b) (hcb : c = b) : a = c",
       "allows": { "constants": ["Eq.refl", "Eq.symm", "Eq.trans"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -69,13 +74,14 @@
     {
       "id": "congruence",
       "title": "Equal outputs",
-      "intro": "Equal shapes stay equal after a quarter turn. The “congrArg” block works for any function `f`: from a proof of `a = b` it gives a proof of `f a = f b`. That proof is on the {canvasLevel:0}, so `f` is part of its type on {canvasLevel:1}.",
+      "intro": "Two batches contain the same number of parts. The “congrArg” block already has proof that the counts agree. Its `f` port on {canvasLevel:1} needs the function that turns a part count into a number of boxes.",
       "kind": "theorem",
-      "statement": "(α β : Type) (f : α → β) (a b : α) (h : a = b) : f a = f b",
+      "statement": "(boxes : Nat → Nat) (a b : Nat) (h : a = b) : boxes a = boxes b",
       "allows": { "constants": ["congrArg"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "congrArg _ h",
       "noInfer": ["congrArg 4"],
-      "solution": "congrArg f h"
+      "solution": "congrArg boxes h",
+      "outro": "You didn’t need to know how many parts fit in a box. Any function gives equal results for equal inputs. That’s what “congrArg” proves."
     },
     {
       "id": "congr_chain",
@@ -103,7 +109,7 @@
     {
       "id": "through_witness",
       "title": "Through a witness",
-      "intro": "A Match on the `∃` proof gives a value and two facts about it. One equality links that value to `a`; the other links what `f` gives for it to `b`. For the two equalities to meet, both need to talk about what comes out of `f`.",
+      "intro": "A test record says there was an input equal to `a` for which `f` gave `b`. The record doesn’t name that input. How can its two equalities tell you what `f` gives for `a`?",
       "kind": "theorem",
       "statement": "(α β : Type) (f : α → β) (a : α) (b : β) (h : ∃ x, x = a ∧ f x = b) : f a = b",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Eq.symm", "Eq.trans", "congrArg"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -125,26 +131,26 @@
         },
         {
           "id": "b3",
-          "text": "Here there’s no proof on an input dock, only the request for `3 = 3`. The two sides already name the same number, so there’s nothing to measure or compare.",
+          "text": "What if we have the two readings but no proof? Above the output, the two number blocks feed a block marked `Eq`. That block makes the proposition `3 = 3`.",
           "board": { "statement": ": 3 = 3", "term": { "detached": "_" }, "focus": ["output"], "upper": true }
         },
         {
           "id": "b2",
-          "text": "The “refl” block needs just one value: it proves that the value equals itself. Here it gets `3`, so its proof fits the output.",
-          "board": { "statement": ": 3 = 3", "term": "Eq.refl 3", "focus": ["Eq.refl"], "upper": true }
+          "text": "The “refl” block proves that a value equals itself. That’s why it takes just one number, even though `Eq` above it needs two.",
+          "board": { "statement": ": 3 = 3", "term": "Eq.refl _", "focus": ["Eq.refl"], "upper": true }
         }
       ]
     },
     {
       "id": "opening_equality",
-      "before": "symmetric",
+      "before": "substitute",
       "title": "Opening an equality",
       "beats": [
         {
           "id": "b1",
-          "text": "Here `P n` can mean that a tray holds exactly `n` parts. A proof of `P a` won’t fit the output for `P b` directly: the equality proof at the other dock doesn’t change either label by itself.",
+          "text": "The counters now read `a` and `b`. We have proof that the counts agree, and that `a` parts will fit on a tray. The proof of `Fits a` still won’t go straight to the output for `Fits b`.",
           "board": {
-            "statement": "(P : Nat → Prop) (a b : Nat) (h : a = b) (ha : P a) : P b",
+            "statement": "(Fits : Nat → Prop) (a b : Nat) (h : a = b) (ha : Fits a) : Fits b",
             "term": { "detached": "_" },
             "focus": ["ha", "output"]
           },
@@ -152,11 +158,11 @@
         },
         {
           "id": "b2",
-          "text": "A Match on equality has one case, “refl,” because “refl” is how equality proofs are made from scratch. Inside the case both counts are `a`, so the proof fits the inner port labeled `P a` even though the Match delivers `P b` outside.",
+          "text": "A Match on `a = b` has just one case, “refl”. Since “refl” uses the same value on both sides, inside that case the board can write `a` wherever it used to say `b`.",
           "board": {
-            "statement": "(P : Nat → Prop) (a b : Nat) (h : a = b) (ha : P a) : P b",
-            "term": "match h with | Eq.refl _ => ha",
-            "focus": ["ha", "output"]
+            "statement": "(Fits : Nat → Prop) (a b : Nat) (h : a = b) (ha : Fits a) : Fits b",
+            "term": "match h with | Eq.refl _ => _",
+            "focus": ["h", "output"]
           }
         }
       ]
