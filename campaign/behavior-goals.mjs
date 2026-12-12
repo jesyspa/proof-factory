@@ -88,7 +88,7 @@ const goals = {
     swap_stack: 'The top and bottom images of a stack trade places. A painted shape stays as it is.',
     two_inks: 'The result saves the shape and both inks, with `upper` above `lower`.',
     print_design: 'A plain design prints in the fallback ink and a solid design prints in its own ink. A duo prints the shape twice, in the two inks from top to bottom.',
-    packing_trays: 'The result is the number of trays needed after opening the outer stack and then opening any stack in either of its two parts. A painted shape needs one tray.',
+    packing_trays: 'A stack splits into two parts. Each of those parts splits once more if it is a stack. Every piece left after that needs one tray; a single painted shape needs one tray on its own.',
   },
   NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred'), ...only(numbers, 'two', 'double', 'iterate'),
     add: 'The result is m plus n, counting down the parts on the second tray, n.',

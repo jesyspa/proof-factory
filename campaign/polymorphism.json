@@ -165,7 +165,7 @@
         },
         {
           "id": "missing",
-          "text": "The board usually works out the types from what’s connected. Here the second type pipe is missing, so its port still shows `β` (beta) in place of a type."
+          "text": "The board usually works out the types from what’s connected. On the next board, `β` (beta) marks the type that still needs a pipe."
         }
       ]
     },
@@ -206,7 +206,7 @@
         },
         {
           "id": "alpha",
-          "text": "Instead of making two boards, this one takes the type on an input of its own, `α`. The upper pipes give that same type to both values and the result.",
+          "text": "Instead of making two boards, this one takes the type on an input of its own, `α` (alpha). The upper pipes give that same type to both values and the result.",
           "board": {
             "upper": true,
             "statement": "(α : Type) (b : Bool) (yes no : α) : α",

@@ -66,8 +66,7 @@
         { "i": "Image.paint Color.red Shape.arrow" },
         { "i": "Image.stack (Image.paint Color.blue Shape.triangle) (Image.paint Color.yellow Shape.square)" }
       ],
-      "outro": "The square and triangle move up together and keep their order. A Match opens just the last construction step, not every piece inside it. “Stack” can take a stack as an input, but this board never has to run itself on that input.",
-      "leanNote": "A constructor that takes a value of the type it makes is called recursive."
+      "outro": "The square and triangle move up together and keep their order. A Match opens just the last construction step, not every piece inside it. “Stack” is a recursive constructor: it takes images to make an image. The constructor can nest even though this board never calls itself."
     },
     {
       "id": "two_inks",
@@ -105,7 +104,7 @@
       "id": "packing_trays",
       "title": "Shipping trays",
       "kind": "def",
-      "intro": "The first two images have the same four shapes, but the seams are in different places. The supplied Match opens the outer seam; the tally counts the bundles ready for trays, not the shapes inside them.",
+      "intro": "In the first image, one shape sits above a stack of three. In the second, two shapes sit above two. The supplied Match finds the outer seam; what’s left for the trays depends on where the next seams are.",
       "statement": "(i : Image) : Nat",
       "allows": { "constants": ["Nat.add"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "start": "match i with\n  | Image.paint c s => 1\n  | Image.stack top bottom => Nat.add _ _",
@@ -149,7 +148,7 @@
         },
         {
           "id": "stack",
-          "text": "“Stack” takes two images, whether painted or stacked. The blocks that make values of a type are its constructors; every `Image` was made by either “paint” or “stack”.",
+          "text": "The rules for building values define an inductive type. For `Image` there are two such rules, called constructors: “paint” and “stack”.",
           "board": {
             "statement": "(c : Color) (s : Shape) (i : Image) : Image",
             "term": "Image.stack (Image.paint c s) _",

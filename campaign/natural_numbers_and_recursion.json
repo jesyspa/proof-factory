@@ -60,7 +60,7 @@
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ _)",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))",
       "values": [{ "n": "3" }, { "n": "1" }, { "n": "0" }],
-      "outro": "For 3, Self hands back 4, the doubled count for the first two parts. The two “+1” blocks bring that to 6. The count gets smaller with each call until the 0 case finishes without calling Self.",
+      "outro": "For 3, Self hands back 4, the doubled count for the first two parts. The two “+1” blocks bring that to 6. A board calling itself is recursion. Here each call takes a smaller count until the 0 case finishes without Self.",
       "leanNote": "A function using itself is recursive. Lean checks here that the call takes a structurally smaller count."
     },
     {

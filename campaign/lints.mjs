@@ -18,8 +18,14 @@ import { floorOf, parseSolution, parseStatement, requirements } from './solution
 const features = /** @type {const} */ (['match', 'self', 'blueprint', 'build', 'lambda']);
 const optional = /** @type {const} */ (['numerals', 'map', 'bind', 'pi']);
 
-// Names from Lean and logic books belong in a job's leanNote.
-const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|witness)\b`, 'i');
+// Names from Lean and logic books belong in a job's leanNote unless a
+// teaching beat or debrief defines the topic's own vocabulary for the player.
+const leanVocabulary = new RegExp(String.raw`=>|\b(?:Lean|fun|logic|mathematicians|modus (?:ponens|tollens)|De Morgan|excluded middle|contrapositive|proof by cases|case analysis|induction|inductive|axiom|definitionally|dependent pattern|structural recursion|recursion|recursive|transitive|associativity|identity (?:function|law)|currying|functors?|monads?|predicates?|witness)\b`, 'gi');
+const taughtVocabulary = new Map([
+  ['InductiveTypes/two_rules/stack/text', 'inductive'],
+  ['InductiveTypes/swap_stack/outro', 'recursive'],
+  ['NaturalNumbersAndRecursion/double/outro', 'recursion'],
+]);
 
 // Words the main campaign's text avoids, with the word the game uses instead. A
 // block's name in quotes may hold one, as in “flag as number”.
@@ -106,11 +112,13 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
     if (name) found.push({ ...at, code: 'board-word', term: name, message: `the board calls ${name} “${boardWords.get(name)}”` });
     avoided(at, text);
   };
-  /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text */
-  const plain = (at, text) => {
+  /** @param {Omit<Problem, 'message' | 'code' | 'term'>} at @param {string | undefined} text @param {string} [beatId] */
+  const plain = (at, text, beatId) => {
     named(at, text);
     // A block's name in quotes may hold one, as in “excluded middle”.
-    const word = vocabulary && unquoted(text)?.match(leanVocabulary);
+    const key = [chapter.id, at.job ?? at.scene, beatId, at.field].filter(Boolean).join('/');
+    const taught = taughtVocabulary.get(key);
+    const word = vocabulary && [...(unquoted(text) ?? '').matchAll(leanVocabulary)].find(([word]) => word.toLowerCase() !== taught);
     if (word) found.push({ ...at, code: 'lean-vocabulary', term: word[0], message: `“${word[0]}” belongs in the Lean note` });
   };
   named({ field: 'title' }, chapter.title);
@@ -141,7 +149,7 @@ export function writingProblems(chapter, { vocabulary = true, names = false } = 
   for (const scene of chapter.scenes ?? []) {
     named({ scene: scene.id, field: 'title' }, scene.title);
     [...scene.beats, ...scene.short ?? []].forEach((beat, i) => {
-      plain({ scene: scene.id, beat: i, field: 'text' }, beat.text);
+      plain({ scene: scene.id, beat: i, field: 'text' }, beat.text, beat.id);
       if (beat.bubble) plain({ scene: scene.id, beat: i, field: 'bubble' }, beat.bubble.text);
     });
   }
