@@ -230,7 +230,7 @@
       "leanNote": "Lean calls a number written out like this a numeral.",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "solution": "n + 5",
-      "outro": "Products sends a count with other values. Sums sends one of several kinds of value on the same pipe."
+      "outro": "In Products you can send a count and a shape together. In Sums the same pipe can carry either a count or a shape."
     }
   ],
   "scenes": [

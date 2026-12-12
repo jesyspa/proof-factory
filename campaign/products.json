@@ -171,7 +171,7 @@
         },
         {
           "id": "b2",
-          "text": "The “pair” block sends red and an arrow together as one value. `Color × Shape` is a product type: a pair with a color first and a shape second.",
+          "text": "The “pair” block sends red and an arrow together as one value. Its type is `Color × Shape`. This is a product type: its values are pairs with a color first and a shape second.",
           "board": {
             "statement": ": Color × Shape",
             "term": "Prod.mk Color.red Shape.arrow",
