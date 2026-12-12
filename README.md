@@ -57,6 +57,20 @@ The tests need Node.js 26. Run `./worktree-setup.sh` to install the editor's dep
 - For a targeted rerun, use `./test.sh editor/gameplay.cases.ts` or `BOTS_RUN_SLOW=1 ./test.sh editor/level.cases.ts`. With paths or Node test flags, the script runs only the requested tests without type-checking or browser smoke. Set `BOTS_RUN_SLOW=1` if the tests are nightly.
 - `./test.sh --browser` builds the browser modules and runs only the smoke test. Both browser commands need Playwright and system Chromium, or `CHROMIUM` set to a Chromium binary.
 
+### Campaign exports
+
+The fast suite compares each chapter’s exported reference solutions with a checked-in `.lean` file under `test-support/lean/`. These files are called goldens. Only changes to the exported program need a new golden.
+
+For an intentional change, run `node test-support/lean-goldens.ts --update`. It prints the paths it wrote and does not delete files. Review the diff, remove obsolete goldens if you renamed or deleted a chapter, and check the changed files with Lean before committing them. For example:
+
+```sh
+./test.sh --check-lean test-support/lean/products.lean test-support/lean/sums.lean
+```
+
+This checks that each file matches the current export and that Lean accepts it on its own.
+
+### Timing
+
 The budgets cover both elapsed time and total CPU time (user plus system across child processes). Measure complete runs with `time ./test.sh` and `time BOTS_RUN_SLOW=1 ./test.sh` in Bash. See [AGENTS.md](AGENTS.md) for what belongs in each suite.
 
 See [LICENSE](LICENSE) for licensing.

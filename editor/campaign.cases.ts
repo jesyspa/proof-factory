@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import type { Core } from '../core/checker.ts';
 import { proofReading } from '../campaign/behavior-goals.mjs';
@@ -6,9 +8,9 @@ import { zoneLabels } from '../campaign/container-implementations.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { checkLean } from '../core/run-lean.ts';
 import { parseManifest } from '../campaign/schema.mjs';
-import { readChapter, readChapters, readManifest } from '../campaign/read.mjs';
-import { exportTest, nightlyTest, runSlow } from '../test-support/nightly.ts';
-import { campaignWorkspace } from './campaign.ts';
+import { readChapter, readManifest } from '../campaign/read.mjs';
+import { chapterProgram, goldenDir, goldens } from '../test-support/lean-goldens.ts';
+import { nightlyTest } from '../test-support/nightly.ts';
 import { blankPresentation } from './app/board.ts';
 import { MAX_SCALE } from './app/camera.ts';
 import { arrange, context, findSpot, GRID, hasRoom, layerOfPart, layerRect } from './app/canvas/geometry.ts';
@@ -22,20 +24,22 @@ import { rootOf } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
 import { Shift, startMachine } from './level.ts';
 import { nextJobHint, starterParts } from './job-hint.ts';
-import { elaborateWorkspace } from './workspace.ts';
 
 test('manifest validation identifies the bad entry before fetching chapters', () => {
   assert.throws(() => parseManifest({ title: 'Shifts', intro: 'Start here', chapters: ['../other.json'] }), /campaign\.json\.chapters\[0\].*relative/);
 });
 
-for (const chapter of runSlow || checkLean ? [...readChapters(), ...readChapters('sandbox/')] : []) {
-  exportTest(`${chapter.id}: every reference solution elaborates and exports`, () => {
-    const result = elaborateWorkspace(campaignWorkspace(chapter).workspace);
-    for (const { analysis, verdict } of result.machines) {
-      assert.deepEqual(verdict.errors, [], analysis.name);
-      assert.ok(verdict.definition && verdict.lean, analysis.name);
-    }
-    if (checkLean) leanAccepts(result.lean, { warnings: true });
+test('each campaign chapter has a Lean golden and none are left over', () => {
+  const files = readdirSync(goldenDir, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.lean'));
+  assert.deepEqual(files.sort(), goldens.map(({ name }) => name).sort());
+});
+
+for (const { chapter, name } of goldens) {
+  test(`${chapter}: exported reference solutions match ${name}`, () => {
+    const program = chapterProgram(chapter);
+    assert.equal(program, readFileSync(join(goldenDir, name), 'utf8'),
+      `${name}: review the export change before updating with node test-support/lean-goldens.ts --update`);
+    if (checkLean) leanAccepts(program, { warnings: true });
   });
 }
 

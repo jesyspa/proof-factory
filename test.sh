@@ -32,6 +32,10 @@ if [[ ${1:-} == --browser ]]; then
     exec "${browser[@]}"
 fi
 
+if [[ -n $PIPES_TEST_FLAGS && ${1:-} == *.lean ]]; then
+    exec timeout --verbose --kill-after=1s "$limit" node test-support/lean-goldens.ts --check-lean "$@"
+fi
+
 unit=(timeout --verbose --kill-after=1s "$limit" node --no-opt --test)
 if (( $# )); then
     exec "${unit[@]}" "$@"
