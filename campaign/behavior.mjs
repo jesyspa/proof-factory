@@ -112,8 +112,8 @@ const naturals = {
     open([nat], (f, k) => [app(f, succ(k)), succ(app(f, k))])],
   double: doubling,
   add: addition(false),
-  mul: examples([[zero, three], [three, zero], [one, four], [two, three], [three, two]]),
-  iterate: examples([[inc, zero, three], [inc, one, three], [twice, three, two]]),
+  iterate: examples([[inc, zero, three], [inc, one, three], [twice, three, two],
+    [inc, num(17), three], [fn(nat, () => two), zero, four], [fn(nat, () => two), three, four]]),
 };
 const lists = {
   nums: examples([[]]), two_list: examples([[three, one], [zero, four]]), length, append, plus: addition(true), map: listMap,
@@ -232,10 +232,6 @@ const choices = {
   pred: naturals.pred,
   both_true: examples([[no, no], [no, yes], [yes, no], [yes, yes]]),
   try_pred: examples([[zero], [one], [three]]),
-  try_pred_twice: examples([[zero], [one], [two], [four]]),
-  is_zero: examples([[zero], [one], [three]]),
-  add: addition(false),
-  mul: naturals.mul,
 };
 
 /** The entries of a table for the named jobs. @template T @param {Record<string, T>} table @param {string[]} ids @returns {Record<string, T>} */
@@ -309,9 +305,15 @@ const suiteTable = {
     ])),
     packing_trays: examples(packedImages.map((image) => [image])),
   },
-  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(naturals, 'two', 'double', 'iterate'),
-    half: examples([[zero], [one], [two], [three], [four]]),
-    try_sub: examples([[four, one], [three, three], [one, three], [zero, zero], [zero, one]]) },
+  NaturalNumbersAndRecursion: {
+    ...only(naturals, 'two', 'pred', 'add', 'iterate'),
+    ...only(choices, 'try_pred'),
+    // Induction on numbers uses both reductions of this definition.
+    double: [...doubling, open([nat], (f, k) => [app(f, succ(k)), succ(succ(app(f, k)))])],
+    half: examples([[zero], [one], [two], [three], [four], [num(17)], [num(18)]]),
+    try_sub: examples([[four, one], [three, three], [three, four], [zero, zero], [zero, one],
+      [num(18), num(12)], [num(12), num(18)]]),
+  },
   Polymorphism: polymorphism,
   InductionOnNumbers: naturals,
   ListsAndTrees: {

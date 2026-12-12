@@ -129,23 +129,20 @@
       ],
       "levels": [
         { "id": "two", "title": "Two" },
-        { "id": "is_zero", "title": "Zero?" },
         { "id": "pred", "title": "One back" },
         { "id": "try_pred", "title": "Maybe one back" },
-        { "id": "try_pred_twice", "title": "Maybe two back" },
         { "id": "double", "title": "Double" },
         { "id": "add", "title": "Addition" },
-        { "id": "mul", "title": "Multiplication" },
         { "id": "iterate", "title": "Repeat" },
         { "id": "half", "title": "Half" },
         { "id": "try_sub", "title": "Maybe subtract" }
       ],
       "scenes": [
-        { "id": "counting", "before": "two", "title": "What a number is made of" },
-        { "id": "opening", "before": "is_zero", "title": "Opening a number" },
-        { "id": "self", "before": "double", "title": "A level that runs itself" }
+        { "id": "counting", "before": "two", "title": "How counts are made" },
+        { "id": "opening", "before": "pred", "title": "Opening a number" },
+        { "id": "self", "before": "double", "title": "As many turns as needed" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1, "build": 8, "step-count": 8 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1, "build": 5, "step-count": 5 }
     },
     {
       "id": "Polymorphism",

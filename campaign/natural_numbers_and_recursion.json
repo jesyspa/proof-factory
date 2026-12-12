@@ -1,86 +1,73 @@
 {
   "id": "NaturalNumbersAndRecursion",
   "title": "Natural numbers and recursion",
-  "intro": "Every number is 0 or one more than a smaller number. A Match opens a number into those two cases, and a Self block runs your whole board again on the smaller one.",
+  "intro": "A tray can hold 0 parts, 1 part, 2 parts, and so on. The type `Nat` is for these counts: they never go below 0. What can a board do when it won’t know the count until the parts arrive?",
   "needs": ["InductiveTypes"],
   "layers": false,
+  "types": [
+    {
+      "name": "Shape",
+      "signature": ": Type",
+      "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
+    }
+  ],
   "levels": [
     {
       "id": "two",
       "title": "Two",
       "kind": "def",
-      "intro": "There is no number coming in, but “0” needs no input and each “+1” after it counts one step up.",
+      "intro": "The “+1” on the board adds one to a count, but its input is empty. The Blocks panel has both ways to make a count when there’s no incoming number.",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Nat.zero"],
+      "start": "Nat.succ _",
       "solution": "Nat.succ (Nat.succ Nat.zero)",
       "values": [{}],
-      "outro": "Two “+1” blocks after “0” make 2. Every number is made this way, with as many “+1” blocks as the number says."
-    },
-    {
-      "id": "is_zero",
-      "title": "Zero?",
-      "kind": "def",
-      "statement": "(n : Nat) : Bool",
-      "allows": { "constants": ["Bool.true", "Bool.false"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match n with\n  | Nat.zero => Bool.true\n  | Nat.succ k => Bool.false",
-      "values": [{ "n": "0" }, { "n": "3" }],
-      "intro": "The “+1” case’s input can stay unused."
+      "outro": "The pipes carry 0, then 1, then 2. The same two constructors make every `Nat`: a “0” at the start and one “+1” for each part counted."
     },
     {
       "id": "pred",
       "title": "One back",
       "kind": "def",
-      "intro": "In the “+1” case, the number on the case input is the one before the last step up.",
+      "intro": "This board counts what’s left when a part is taken. The empty tray is already handled; the “+1” case has a port from the last counting step.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => k",
-      "values": [{ "n": "4" }, { "n": "0" }],
-      "outro": "At 0 there is no smaller number, so the “0” case sends out 0 itself."
+      "values": [{ "n": "3" }, { "n": "1" }, { "n": "0" }],
+      "outro": "On 3 the port carries the whole count of 2. A Match opens only the last construction step, just as it did for a stack."
     },
     {
       "id": "try_pred",
       "title": "Maybe one back",
-      "intro": "Counting back and stopping at 0 cannot tell whether 0 came from 1 or from 0. For 0, the left side means there is no number before it, just as in “No shape”.",
+      "intro": "After taking a part, a 0 on the pipe could mean the tray is now empty or that there was never a part to take. The two sides of `Unit ⊕ Nat` can tell those stories apart, as in “No shape”.",
       "kind": "def",
       "statement": "(n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "values": [{ "n": "1" }, { "n": "0" }],
       "solution": "match n with\n  | Nat.zero => Sum.inl Unit.unit\n  | Nat.succ k => Sum.inr k",
-      "outro": "For 1 you get the number 0 on the right, and for 0 you get no number on the left."
-    },
-    {
-      "id": "try_pred_twice",
-      "title": "Maybe two back",
-      "intro": "The “−1 if possible” block comes from the level before. A Match can open the value a block sends out, as well as an input.",
-      "kind": "def",
-      "statement": "(n : Nat) : Unit ⊕ Nat",
-      "allows": { "constants": ["try_pred", "Sum.inl", "Unit.unit"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["try_pred"],
-      "values": [{ "n": "3" }, { "n": "1" }],
-      "solution": "match try_pred n with\n  | Sum.inl u => Sum.inl u\n  | Sum.inr k => try_pred k",
-      "outro": "Once a step finds no number, the next step has nothing to work on, so the left side is handed on as it is."
+      "outro": "For 1 the pipe carries a real 0 on the right. For 0 it carries unit on the left: no count at all."
     },
     {
       "id": "double",
       "title": "Double",
       "kind": "def",
-      "intro": "Doubling 3 is doubling 2 and then adding two. In the “+1” case, Self can double the smaller number.",
+      "intro": "This tray gets two copies of each incoming part. Self in the Blocks panel runs this same board on the count it receives; the two “+1” blocks are waiting for a count to add to.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["self"],
       "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ _)",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))",
-      "values": [{ "n": "3" }, { "n": "0" }],
-      "outro": "For 3, the “+1” case adds two to what Self sends out for 2, and that run adds two to what Self sends out for 1, down to 0. Each “+1” the number had becomes two."
+      "values": [{ "n": "3" }, { "n": "1" }, { "n": "0" }],
+      "outro": "For 3, Self hands back 4 for the two parts it counted; the last part brings that to 6. Each run can finish because it asks for less than the one before it.",
+      "leanNote": "A function using itself is recursive. Lean checks here that the call takes a structurally smaller count."
     },
     {
       "id": "add",
       "title": "Addition",
       "kind": "def",
-      "intro": "Counting `n` down to 0 gives a way to add `n` to `m` without a “+” block. Self takes `m` and then `n`, as your board does.",
+      "intro": "One tray starts with `m` parts and another has `n` parts to tip in. The Match opens `n`, but Self now has a port for each tray; only one count is a tally of parts still to move.",
       "statement": "(m n : Nat) : Nat",
       "allows": { "constants": ["Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
@@ -88,103 +75,123 @@
       "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Nat.succ _",
       "solution": "match n with\n  | Nat.zero => m\n  | Nat.succ k => Nat.succ (add m k)",
       "values": [{ "m": "3", "n": "2" }, { "m": "5", "n": "0" }],
-      "outro": "Each run of Self gets the same `m` and an `n` one smaller. On the way back, a “+1” adds one for every step down.",
+      "outro": "Both examples give 5. With 2 to move, each call keeps the starting count of 3; with none to move, the board stops at once.",
       "leanNote": "This is how Lean defines `Nat.add`: by recursion on the second number."
-    },
-    {
-      "id": "mul",
-      "title": "Multiplication",
-      "kind": "def",
-      "intro": "The result is `m` times `n`, the sum of `n` copies of `m`.",
-      "statement": "(m n : Nat) : Nat",
-      "allows": { "constants": ["Nat.zero", "Nat.add"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["Self 0", "Self 1"],
-      "showNames": ["m", "n"],
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => mul m k + m",
-      "values": [{ "m": "4", "n": "3" }],
-      "outro": "Each step down to 0 adds one more `m`, so `n` steps add up to `m` times `n`."
     },
     {
       "id": "iterate",
       "title": "Repeat",
       "kind": "def",
-      "intro": "The result starts at `x` and changes each time the function runs, for `n` uses in all.",
+      "intro": "The board gets a tool rather than a fixed step like “+1”. With no uses left, the tray already sends out its starting count `x`; with more uses left, a Build can run the incoming tool on a count.",
       "statement": "(f : Nat → Nat) (n x : Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
+      "noInfer": ["Self 0", "Self 1", "Self 2", "Build 0"],
       "showNames": ["n", "x"],
-      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => f (iterate f _ _)",
+      "start": "match n with\n  | Nat.zero => x\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => x\n  | Nat.succ k => f (iterate f k x)",
-      "outro": "With 2 on `n`, the given function runs twice, just as in “Two uses”. Any other number on `n` gives that many uses."
+      "values": [
+        { "f": "fun v => Nat.succ v", "n": "3", "x": "3" },
+        { "f": "fun v => double v", "n": "3", "x": "3" },
+        { "f": "fun v => double v", "n": "0", "x": "3" }
+      ],
+      "outro": "Three uses from 3 give 6 with “+1” and 24 with “double”. The count decides how often to run the tool; the function decides what changes each time."
     },
     {
       "id": "half",
       "title": "Half",
       "kind": "def",
-      "intro": "The result is half the number, rounded down, so 5 gives 2. A second Match can open the number a “+1” case hands on, and Self can take any number found inside the input, such as the one two smaller.",
+      "intro": "Each box needs two parts. An empty tray fills no boxes, and a tray with just one part fills none either, even though it runs a different case of the supplied Match.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
-      "values": [{ "n": "5" }, { "n": "2" }],
-      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => match k with\n    | Nat.zero => Nat.zero\n    | Nat.succ j => Nat.succ (half j)"
+      "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
+      "values": [{ "n": "5" }, { "n": "4" }, { "n": "1" }, { "n": "0" }],
+      "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => match k with\n    | Nat.zero => Nat.zero\n    | Nat.succ j => Nat.succ (half j)",
+      "outro": "Four parts fill two boxes, and a fifth part is left unpacked. Opening the count twice gives Self a count two smaller, so each return accounts for one full box."
     },
     {
       "id": "try_sub",
       "title": "Maybe subtract",
       "kind": "def",
-      "intro": "The result is `m` minus `n`, with the left side standing for a result that would go below 0. As `n` counts down, a Match can open what Self sends out, and “−1 if possible” takes one more step back.",
+      "intro": "A tray holds `m` parts against an order for `n`. Running out with the order filled is different from running out a part too soon. “−1 if possible” in the Blocks panel comes from “Maybe one back” and checks a single withdrawal.",
       "statement": "(m n : Nat) : Unit ⊕ Nat",
       "allows": { "constants": ["try_pred", "Sum.inl", "Sum.inr", "Unit.unit"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0", "Self 1"],
       "showNames": ["m", "n"],
-      "values": [{ "m": "5", "n": "2" }, { "m": "1", "n": "3" }],
+      "highlights": ["try_pred"],
+      "values": [{ "m": "3", "n": "3" }, { "m": "3", "n": "4" }, { "m": "5", "n": "2" }],
       "solution": "match n with\n  | Nat.zero => Sum.inr m\n  | Nat.succ k => match try_sub m k with\n    | Sum.inl u => Sum.inl u\n    | Sum.inr d => try_pred d",
-      "outro": "Once one step finds no number, every later step hands the left side on, so taking away too much ends with no number."
+      "outro": "Three parts fill an order for three and leave a count of 0 on the right. An order for four falls short and gives no count on the left. A repeated operation can carry failure, not just a number, from one step to the next."
     }
   ],
   "scenes": [
     {
       "id": "counting",
       "before": "two",
-      "title": "What a number is made of",
+      "title": "How counts are made",
       "beats": [
         {
           "id": "b0",
-          "text": "A stack can hold another image, and a number made with “+1” holds the number before it. Even though numbers go on without end, a Match on a `Nat` has just two cases: “0” and “+1”.",
-          "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "values": { "n": "3" }, "focus": ["n"] }
+          "text": "A `Nat` can be 0, 1, 2, and so on, never below 0. The “0” block needs no input: it makes the count for an empty tray.",
+          "board": { "statement": ": Nat", "term": "Nat.zero", "values": {}, "focus": ["Nat.zero", "output"] }
         },
         {
           "id": "b1",
-          "text": "The “+1” block makes 3 into 4.",
-          "board": { "statement": "(n : Nat) : Nat", "term": "Nat.succ n", "play": "run", "values": { "n": "3" } }
+          "text": "Just as “stack” takes an existing image to make a bigger one, “+1” takes an existing count to make the next one. Here it takes 0 and gives 1.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "Nat.succ n",
+            "play": "run",
+            "values": { "n": "0" },
+            "focus": ["Nat.succ", "output"]
+          }
         },
         {
           "id": "b2",
-          "text": "The “0” block takes nothing and sends out 0. Every other number is 0 followed by some “+1” blocks.",
-          "board": { "statement": ": Nat", "term": "Nat.zero", "play": "run", "values": {} }
+          "text": "The same kind of block works on 1, giving 2. The port’s type is still `Nat`; the value on the pipe has changed.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "Nat.succ n",
+            "play": "run",
+            "values": { "n": "1" },
+            "focus": ["Nat.succ", "output"]
+          }
         }
       ]
     },
     {
       "id": "opening",
-      "before": "is_zero",
+      "before": "pred",
       "title": "Opening a number",
       "beats": [
         {
           "id": "b1",
-          "text": "A Match on a number has two cases. The “0” case runs for 0, and the “+1” case runs for every other number.",
+          "text": "A Match on a `Nat` has one case for each of its two constructors. The “0” case has nothing to hand on: the “0” block needed no input.",
           "board": {
             "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
-            "focus": ["n"]
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
+            "values": { "n": "0" },
+            "focus": ["n", "Nat.zero"]
           }
         },
         {
           "id": "b2",
-          "text": "The “+1” case hands on the number one smaller, the one the last “+1” was given: for 3 it hands on 2.",
+          "text": "When 1 arrives, the “+1” case has a port carrying 0. That’s not a missing value: it’s the count that went into the last “+1”.",
           "board": {
             "statement": "(n : Nat) : Nat",
-            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
-            "values": { "n": "3" }
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
+            "values": { "n": "1" },
+            "focus": ["n", "k"]
+          }
+        },
+        {
+          "id": "b3",
+          "text": "The same port carries 2 when 3 arrives. There isn’t a separate case for every possible count.",
+          "board": {
+            "statement": "(n : Nat) : Nat",
+            "term": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
+            "values": { "n": "3" },
+            "focus": ["n", "k"]
           }
         }
       ]
@@ -192,71 +199,57 @@
     {
       "id": "self",
       "before": "double",
-      "title": "A level that runs itself",
+      "title": "As many turns as needed",
       "beats": [
         {
           "id": "b1",
-          "text": "The “+1” case hands on a smaller number, and your board could work on that number too. A Self block is your whole board, run again on whatever you feed it.",
+          "text": "An arrow needs as many quarter turns as the count says. One “turn” on its own points the arrow right whether the order is for one turn or three.",
           "board": {
-            "statement": "(n : Nat) (b : Bool) : Bool",
-            "values": { "n": "3", "b": "Bool.true" },
-            "term": "match n with\n  | Nat.zero => b\n  | Nat.succ k => Self _ _"
+            "statement": "(n : Nat) (s : Shape) : Shape",
+            "term": "Shape.turn s",
+            "values": { "n": "3", "s": "Shape.arrow" },
+            "focus": ["n", "Shape.turn", "output"]
           }
         },
         {
           "id": "b2",
-          "text": "Self has a `Nat` port and a `Bool` port, one for each input of your board. With 3, the “+1” case feeds Self 2 and the same Bool, so your board runs again on 2.",
+          "text": "Self runs this same board on the inputs you give it. With 3 at the top, the case port can give Self 2; feeding it the original 3 would just ask for three turns all over again.",
           "board": {
-            "statement": "(n : Nat) (b : Bool) : Bool",
-            "values": { "n": "3", "b": "Bool.true" },
-            "term": "match n with\n  | Nat.zero => b\n  | Nat.succ k => Self k b"
-          }
-        },
-        {
-          "id": "b3",
-          "text": "The run on 2 feeds Self 1, and the run on 1 feeds Self 0.",
-          "board": {
-            "statement": "(n : Nat) (b : Bool) : Bool",
-            "values": { "n": "2", "b": "Bool.true" },
-            "term": "match n with\n  | Nat.zero => b\n  | Nat.succ k => Self k b"
+            "statement": "(n : Nat) (s : Shape) : Shape",
+            "term": "match n with\n  | Nat.zero => s\n  | Nat.succ k => Shape.turn (Self k s)",
+            "values": { "n": "3", "s": "Shape.arrow" },
+            "focus": ["n", "k"]
           }
         },
         {
           "id": "b4",
-          "text": "With 0, the “0” case runs and Self is not used, so the runs stop. Each run gets a smaller number than the one before, so they always reach 0.",
+          "text": "The count goes from 3 to 2 to 1 to 0. With no turns left, the board sends back the original arrow, pointing up, without using Self.",
           "board": {
-            "statement": "(n : Nat) (b : Bool) : Bool",
-            "values": { "n": "0", "b": "Bool.true" },
-            "term": "match n with\n  | Nat.zero => b\n  | Nat.succ k => Self k b"
-          }
-        },
-        {
-          "id": "b5",
-          "text": "The run on 0 sends its Bool, true, to its output.",
-          "board": {
-            "statement": "(n : Nat) (b : Bool) : Bool",
-            "values": { "n": "0", "b": "Bool.true" },
-            "term": "match n with\n  | Nat.zero => b\n  | Nat.succ k => Self k b",
-            "play": "run"
+            "statement": "(n : Nat) (s : Shape) : Shape",
+            "term": "match n with\n  | Nat.zero => s\n  | Nat.succ k => Shape.turn (Self k s)",
+            "values": { "n": "0", "s": "Shape.arrow" },
+            "focus": ["s", "output"]
           }
         },
         {
           "id": "b6",
-          "text": "That true comes out of the Self block in the run on 1, which sends it to its own output.",
+          "text": "In the run on 1, the upward arrow comes out of Self. Only then does “turn” point it to the right.",
           "board": {
-            "statement": "(n : Nat) (b : Bool) : Bool",
-            "values": { "n": "1", "b": "Bool.true" },
-            "term": "match n with\n  | Nat.zero => b\n  | Nat.succ k => Self k b",
+            "statement": "(n : Nat) (s : Shape) : Shape",
+            "term": "match n with\n  | Nat.zero => s\n  | Nat.succ k => Shape.turn (Self k s)",
+            "values": { "n": "1", "s": "Shape.arrow" },
+            "focus": ["Shape.turn", "output"],
             "play": "run"
           }
         },
         {
           "id": "b7",
-          "text": "The runs on 2 and 3 do the same in turn, so your board sends out true for 3.",
+          "text": "For 3, Self hands back the arrow after two turns, pointing down. One extra turn now points it left, unlike the board with just one “turn”.",
           "board": {
-            "statement": "(n : Nat) (b : Bool) : Bool",
-            "values": { "n": "3", "b": "Bool.true" },
-            "term": "match n with\n  | Nat.zero => b\n  | Nat.succ k => Self k b",
+            "statement": "(n : Nat) (s : Shape) : Shape",
+            "term": "match n with\n  | Nat.zero => s\n  | Nat.succ k => Shape.turn (Self k s)",
+            "values": { "n": "3", "s": "Shape.arrow" },
+            "focus": ["Shape.turn", "output"],
             "play": "run"
           }
         }

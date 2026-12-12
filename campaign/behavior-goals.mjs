@@ -6,7 +6,6 @@ const numbers = {
   pred: 'The result is the predecessor of n, or zero if n is zero.',
   double: 'The result is twice the number.',
   add: 'The result is m plus n, with Self working on smaller values of n.',
-  mul: 'The result is m times n.',
   iterate: 'The result is what the function gives after n uses, starting at x.',
 };
 const lists = {
@@ -43,10 +42,6 @@ const choices = {
   pred: 'The result is the number one smaller, or 0 if the input is 0.',
   both_true: 'The result is true exactly when both inputs are true.',
   try_pred: 'The result is the number one smaller, or no number if the input is 0.',
-  try_pred_twice: 'The result is the number two smaller, or no number if there is none.',
-  is_zero: 'The result is true exactly when the number is zero.',
-  add: 'The result is m plus n, found by counting n down to 0.',
-  mul: numbers.mul,
 };
 
 const records = {
@@ -95,8 +90,9 @@ const goals = {
     print_design: 'A plain design prints in the fallback ink and a solid design prints in its own ink. A duo prints the shape twice, in the two inks from top to bottom.',
     packing_trays: 'The result is the number of trays needed after opening the outer stack and then opening any stack in either of its two parts. A painted shape needs one tray.',
   },
-  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(numbers, 'two', 'double', 'iterate'),
-    half: 'The result is half the number, rounded down.',
+  NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred'), ...only(numbers, 'two', 'double', 'iterate'),
+    add: 'The result is m plus n, counting down the parts on the second tray, n.',
+    half: 'The result is the number of full two-part boxes, with a loose part left out.',
     try_sub: 'The result is m minus n, or no number if the difference would be below 0.' },
 
   Polymorphism: {
