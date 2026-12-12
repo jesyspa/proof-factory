@@ -16,7 +16,7 @@
       "id": "two",
       "title": "Two",
       "kind": "def",
-      "intro": "The “+1” on the board adds one to a count, but its input is empty. The Blocks panel has both ways to make a count when there’s no incoming number.",
+      "intro": "One “+1” is already on the board. There’s no incoming count, but the Blocks panel has the two constructors.",
       "statement": ": Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["Nat.zero"],
@@ -29,7 +29,7 @@
       "id": "pred",
       "title": "One back",
       "kind": "def",
-      "intro": "This board counts what’s left when a part is taken. The empty tray is already handled; the “+1” case has a port from the last counting step.",
+      "intro": "The empty tray is already handled. With 1 part in the tray, the “+1” case has a number to pass on, even though that number is 0.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => _",
@@ -52,7 +52,7 @@
       "id": "double",
       "title": "Double",
       "kind": "def",
-      "intro": "This tray gets two copies of each incoming part. Self in the Blocks panel runs this same board on the count it receives; the two “+1” blocks are waiting for a count to add to.",
+      "intro": "The two “+1” blocks account for one part. Self in Blocks runs the same board on a count you supply, just as on the board that turned the arrow.",
       "statement": "(n : Nat) : Nat",
       "allows": { "constants": ["Nat.zero", "Nat.succ"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["self"],
@@ -60,7 +60,7 @@
       "start": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ _)",
       "solution": "match n with\n  | Nat.zero => Nat.zero\n  | Nat.succ k => Nat.succ (Nat.succ (double k))",
       "values": [{ "n": "3" }, { "n": "1" }, { "n": "0" }],
-      "outro": "For 3, Self hands back 4 for the two parts it counted; the last part brings that to 6. Each run can finish because it asks for less than the one before it.",
+      "outro": "For 3, Self hands back 4, the doubled count for the first two parts. The two “+1” blocks bring that to 6. The count gets smaller with each call until the 0 case finishes without calling Self.",
       "leanNote": "A function using itself is recursive. Lean checks here that the call takes a structurally smaller count."
     },
     {
@@ -132,7 +132,7 @@
       "beats": [
         {
           "id": "b0",
-          "text": "A `Nat` can be 0, 1, 2, and so on, never below 0. The “0” block needs no input: it makes the count for an empty tray.",
+          "text": "The “0” block needs no input: it makes the `Nat` for an empty tray.",
           "board": { "statement": ": Nat", "term": "Nat.zero", "values": {}, "focus": ["Nat.zero", "output"] }
         },
         {
@@ -238,13 +238,13 @@
             "statement": "(n : Nat) (s : Shape) : Shape",
             "term": "match n with\n  | Nat.zero => s\n  | Nat.succ k => Shape.turn (Self k s)",
             "values": { "n": "1", "s": "Shape.arrow" },
-            "focus": ["Shape.turn", "output"],
+            "focus": ["k", "Shape.turn", "output"],
             "play": "run"
           }
         },
         {
           "id": "b7",
-          "text": "For 3, Self hands back the arrow after two turns, pointing down. One extra turn now points it left, unlike the board with just one “turn”.",
+          "text": "For 3, Self hands back the downward arrow after two turns. The last turn points it left; with 1, that same block pointed it right.",
           "board": {
             "statement": "(n : Nat) (s : Shape) : Shape",
             "term": "match n with\n  | Nat.zero => s\n  | Nat.succ k => Shape.turn (Self k s)",

@@ -35,10 +35,7 @@ def independent (useRed : Bool) (useArrow : Bool) : Color × Shape :=
 def whole_pair (first : Color × Shape) (second : Color × Shape) (b : Bool) : Color × Shape :=
   switch (Color × Shape) b first second
 
-def route (α : Type) (b : Bool) (x : α) (y : α) : α × α :=
-  Prod.mk (switch α b x y) (switch α b y x)
-
-def batch (n : Nat) (s : Shape) : Batch n :=
+def batch (n : Nat) (s : Shape) (stock : Batch 5) : Batch n :=
   Batch.copies n s
 
 def batch_switch (b : Bool) : Box :=

@@ -50,7 +50,7 @@
     {
       "id": "switch",
       "title": "Switch",
-      "intro": "`yes` and `no` are the two values on offer. Their ports both say `α` (alpha) instead of naming a fixed type. The upper pipes show where that type comes from when Layers is at `0–1`.",
+      "intro": "The same type input feeds both offers, `yes` and `no`. That’s why both ports say `α` (alpha) instead of naming a fixed type. The upper pipes show what else gets that type.",
       "kind": "def",
       "statement": "(α : Type) (b : Bool) (yes no : α) : α",
       "showNames": ["yes", "no"],
@@ -63,7 +63,7 @@
     {
       "id": "independent",
       "title": "Two switches",
-      "intro": "Picking an ink doesn’t settle which shape to print. The board already has an ink selector; the highlighted “switch” in Blocks makes another copy of that tool. The “pair” block works out its types from its pipes; the switches on this board need their type pipes in place.",
+      "intro": "Picking an ink doesn’t settle which shape to print. “switch” in Blocks places a copy of the tool you just built. “Pair” can work out its types from its pipes, but each switch needs a type pipe of its own.",
       "kind": "def",
       "statement": "(useRed useArrow : Bool) : Color × Shape",
       "showNames": ["useRed", "useArrow"],
@@ -100,7 +100,7 @@
     {
       "id": "batch",
       "title": "A batch of shapes",
-      "intro": "There’s a batch of five on the shelf, but this order specifies a count of its own. “copies” already has the requested shape; its empty port takes a number, even though the port sits on layer 1.",
+      "intro": "The stock port carries a batch of five, but the order can ask for three. “Copies” already has the requested shape; its empty port takes a number even though it sits on layer 1.",
       "kind": "def",
       "statement": "(n : Nat) (s : Shape) (stock : Batch 5) : Batch n",
       "hideBlocks": true,
@@ -119,7 +119,7 @@
     {
       "id": "batch_switch",
       "title": "Two sizes",
-      "intro": "One switch picks a shape; the other picks a number. The “box” label is still blank. Layers opens at `0–1`, leaving the step above the number switch inactive.",
+      "intro": "The box label is blank, but the batch already has a number switch. Layers starts at `0–1`; the right arrow can also reach layer 2, above the number switch.",
       "kind": "def",
       "statement": "(b : Bool) : Box",
       "layerIntro": "upper",
@@ -165,7 +165,7 @@
         },
         {
           "id": "missing",
-          "text": "The board usually works out the types from what’s connected. On the next board “pair” needs both type pipes: `β` (beta) marks the second type until its pipe is in place."
+          "text": "The board usually works out the types from what’s connected. Here the second type pipe is missing, so its port still shows `β` (beta) in place of a type."
         }
       ]
     },
@@ -179,7 +179,7 @@
           "text": "A printer has two inks on offer. With `true` at the Bool input, the Match passes red ink.",
           "board": {
             "statement": "(b : Bool) (x y : Color) : Color",
-            "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
+            "term": "match b with\n  | Bool.false => _\n  | Bool.true => x",
             "play": "run",
             "values": { "b": "Bool.true", "x": "Color.red", "y": "Color.blue" }
           }
@@ -189,17 +189,17 @@
           "text": "A cutter offers two shapes. With the same pipes and the same Bool, it passes an arrow instead of red ink.",
           "board": {
             "statement": "(b : Bool) (x y : Shape) : Shape",
-            "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
+            "term": "match b with\n  | Bool.false => _\n  | Bool.true => x",
             "play": "run",
             "values": { "b": "Bool.true", "x": "Shape.arrow", "y": "Shape.square" }
           }
         },
         {
           "id": "other_shape",
-          "text": "Now the Bool is `false`, and a square comes through. The Bool changes which value comes out, not its type.",
+          "text": "When the Bool changes to `false`, the same Match waits at the other case. It still needs a shape there.",
           "board": {
             "statement": "(b : Bool) (x y : Shape) : Shape",
-            "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
+            "term": "match b with\n  | Bool.false => _\n  | Bool.true => x",
             "play": "run",
             "values": { "b": "Bool.false", "x": "Shape.arrow", "y": "Shape.square" }
           }
@@ -228,23 +228,23 @@
         },
         {
           "id": "three_shapes",
-          "text": "But a shipping order for three shapes wants a batch, not a number. The `3` is now part of the output’s type, `Batch 3`.",
+          "text": "An order for three shapes wants a batch, not a number. The `3` is now part of the output’s type, `Batch 3`.",
           "board": {
             "upper": true,
-            "statement": "(s : Shape) : Batch 3",
+            "statement": "(s : Shape) (stock : Batch 5) : Batch 3",
             "term": "Batch.copies 3 s",
-            "values": { "s": "Shape.square" }
+            "values": { "s": "Shape.square", "stock": "Batch.copies 5 Shape.square" }
           }
         },
         {
           "id": "count",
-          "text": "Both `3` blocks are on layer 1: the count sets the type the board expects and the type “copies” delivers. A batch of five squares won’t fit, even though the shape is right.",
+          "text": "The stock has the right shape and the wrong count: `Batch 5` won’t fit a `Batch 3` port. The `3` on layer 1 is what makes “copies” deliver the right type.",
           "board": {
             "upper": true,
-            "statement": "(s : Shape) : Batch 3",
+            "statement": "(s : Shape) (stock : Batch 5) : Batch 3",
             "term": "Batch.copies 3 s",
-            "focus": ["3", "Batch.copies"],
-            "values": { "s": "Shape.square" }
+            "focus": ["stock", "Batch.copies", "output"],
+            "values": { "s": "Shape.square", "stock": "Batch.copies 5 Shape.square" }
           }
         }
       ]
