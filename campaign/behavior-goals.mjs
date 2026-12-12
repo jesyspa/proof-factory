@@ -107,7 +107,7 @@ const goals = {
     batch_switch: 'The box holds three arrows when the Bool is true and five squares when it is false.',
   },
   Functions: {
-    pick_shape: 'The result is the shape.',
+    pick_shape: 'The result is the incoming shape unchanged.',
     turn_shape: 'The result is the shape turned a quarter turn clockwise.',
     turn_twice: 'The result is the shape turned a quarter turn clockwise twice.',
     first_floor: 'The result is the turned shape painted in the color.',
@@ -118,7 +118,7 @@ const goals = {
     two_badges: 'The result is a function that makes a yellow badge: the shape above the same shape turned.',
     apply: 'The result is what the function gives for the shape.',
     twice: 'The result is what the function gives after two uses, starting with the shape.',
-    paint_with: 'The result is a function that stacks two pictures: the shape in the color from top above the turned shape in the color from bottom.',
+    paint_with: 'The function paints the original shape in the `top` color. Below it goes the turned shape in the `bottom` color.',
     paint_any: 'The result is a function that takes a color and a shape, and shows the shape painted in that color above the same shape painted yellow.',
     paint_blueprint: 'The result is the function that paints a shape in a color, taking the color first.',
     pick_color: 'The result is what the function gives for the color alone, with the shape still to be given.',

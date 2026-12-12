@@ -95,12 +95,12 @@
       "id": "swap_red_blue",
       "title": "Ink swap",
       "kind": "def",
-      "intro": "Two ink lines have been crossed: red requests need blue ink and blue requests need red. A Match on `Color` has a third case, so yellow can keep its own ink.",
+      "intro": "A Match on `Color` has three cases, one for each ink.",
       "statement": "(c : Color) : Color",
       "allows": { "constants": ["Color.red", "Color.blue", "Color.yellow"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "match c with\n  | Color.red => Color.blue\n  | Color.blue => Color.red\n  | Color.yellow => Color.yellow",
       "values": [{ "c": "Color.red" }, { "c": "Color.blue" }, { "c": "Color.yellow" }],
-      "outro": "A Match on a color has three cases, one for each of the three colors. It is the incoming type that decides which cases the board shows."
+      "outro": "A Match’s input type decides how many cases it has: two for `Bool`, three for `Color`."
     },
     {
       "id": "nothing",

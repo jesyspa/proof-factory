@@ -41,7 +41,7 @@
       "hideBlocks": true,
       "start": { "detached": "Shape.turn _" },
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "The “turn” block is already on the board, but it has no pipes. Dragging its body moves it, and Delete appears when the block is selected.",
+      "intro": "The “turn” block is on the board but has no pipes yet.",
       "allows": { "constants": ["Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Shape.turn s",
       "outro": "The arrow points up on the way into “turn” and right on the way out. Each pipe carries the shape at that step."
@@ -54,7 +54,7 @@
       "start": "Shape.turn _",
       "highlights": ["Shape.turn"],
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "Blocks holds the parts this level offers. A chosen block lands with one click on the board, or it can be dragged from Blocks. Dragging it to the Hotkeys bar gives it a number key.",
+      "intro": "A block chosen in Blocks lands with a click on the board. It can also be dragged straight from the panel.",
       "outro": "The arrow points up at the start, right after one turn, and down after two. The second block gets the shape the first block changed.",
       "allows": { "constants": ["Shape.turn"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "solution": "Shape.turn (Shape.turn s)"
@@ -107,7 +107,7 @@
       "statement": "(s : Shape) : Image",
       "start": "(fun x => Image.stack (Image.paint Color.yellow x) (Image.paint _ (Shape.turn x))) s",
       "values": [{ "s": "Shape.arrow" }, { "s": "Shape.triangle" }],
-      "intro": "Both pictures sit inside the zone, but only one has its color. The lower-right grip resizes the zone; Edit input appears on the port where the shape comes in and can give it a name.",
+      "intro": "Both pictures sit inside the zone, but only one has its color.",
       "allows": { "constants": ["Color.yellow", "Shape.turn", "Image.paint", "Image.stack"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": true },
       "solution": "(fun x => Image.stack (Image.paint Color.yellow x) (Image.paint Color.yellow (Shape.turn x))) s",
       "outro": "The zone takes a shape and delivers an image, just like a block. Its border keeps the badge’s pipes together."
@@ -123,10 +123,10 @@
       "values": [{}],
       "allows": { "constants": ["Color.yellow", "Image.paint", "Shape.turn", "Image.stack"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "solution": "fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))",
-      "intro": "The other station needs the badge recipe, not a finished badge. The zone’s Make blueprint action leaves the shape to be supplied later and puts the whole recipe on the zone’s side port.",
+      "intro": "The output needs the recipe, not a finished badge. The zone’s Make blueprint action puts the recipe on its side port.",
       "toolValues": ["Shape.arrow"],
       "highlights": ["blueprint"],
-      "outro": "The `Image` port inside the blueprint is where the badge is made. The unlabeled side port carries the function that makes it, ready for a shape later."
+      "outro": "The inner `Image` port is for the finished badge. The bare side port carries the function that makes it."
     },
     {
       "id": "paint_with",
@@ -136,7 +136,7 @@
       "values": [{ "top": "Color.red", "bottom": "Color.blue" }, { "top": "Color.blue", "bottom": "Color.red" }],
       "toolValues": ["Shape.arrow"],
       "highlights": ["lambda"],
-      "intro": "After choosing Blueprint in Blocks, a click places it and a corner-to-corner drag sets its size. Piping its side port to the board’s output sets the type of its shape input. Both colors are available inside; their ports are named `top` and `bottom` to tell them apart.",
+      "intro": "In Blocks, Blueprint is placed with a click or sized with a corner-to-corner drag. Piping its side port to the board’s output gives it a `Shape` input. Both named colors can reach inside.",
       "outro": "The colors are already set when the function leaves the board. The shape can arrive later, when the function is used.",
       "allows": { "constants": ["Image.paint", "Shape.turn", "Image.stack"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "solution": "fun s => Image.stack (Image.paint top s) (Image.paint bottom (Shape.turn s))",
@@ -152,7 +152,7 @@
         { "f": "fun x => Image.paint Color.red x", "s": "Shape.arrow" },
         { "f": "fun x => Image.paint Color.blue (Shape.turn x)", "s": "Shape.arrow" }
       ],
-      "intro": "The Use function action appears on the top port that supplies the function. It places a Build with the side input already piped, leaving the shape input to connect. The Build in Blocks can also be piped by hand.",
+      "intro": "The Use function action on the function port places a Build with its side input already piped. The Build in Blocks can be piped by hand.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f s",
       "highlights": ["built"],
@@ -165,16 +165,16 @@
       "statement": "(f : Shape → Shape) (s : Shape) : Shape",
       "startingBlocks": [
         { "id": "first", "kind": "built", "apply": 1, "x": 0, "y": 0 },
-        { "id": "second", "kind": "built", "apply": 1, "inputs": { "arg:0": "first" }, "x": 0, "y": 0 }
+        { "id": "second", "kind": "built", "apply": 1, "x": 0, "y": 0 }
       ],
       "values": [
         { "f": "fun x => Shape.turn x", "s": "Shape.arrow" },
         { "f": "fun x => Shape.square", "s": "Shape.arrow" }
       ],
-      "intro": "A `Shape → Shape` function sends out a shape, so its result fits another Build using that very function. The two Builds are already linked for the shape to pass between them.",
+      "intro": "Both Builds can use the same `Shape → Shape` function. The shape coming in is an upright arrow in both examples.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f (f s)",
-      "outro": "The board decides how many times the function runs. The function on the pipe decides what happens each time."
+      "outro": "The second Build uses the first Build’s result. With the turn function, the arrow goes from up to right to down; with the other function, it becomes a square."
     },
     {
       "id": "pick_color",
@@ -186,7 +186,7 @@
         { "f": "fun c s => Image.stack (Image.paint c s) (Image.paint c (Shape.turn s))", "c": "Color.blue" }
       ],
       "toolValues": ["Shape.arrow"],
-      "intro": "The Build has a color but no shape. Its − button (Use one fewer input) removes the empty shape port, and + (Use one more input) brings it back. With only the color, the Build sends out a function instead of an image.",
+      "intro": "The Build has a color but no shape. Its − button (Use one fewer input) removes the open port; + brings it back. With one input, the Build sends out a function instead of an image.",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
       "solution": "f c",
       "start": { "detached": "f c _" },
@@ -226,11 +226,11 @@
       "statement": "(n : Nat) : Nat",
       "start": "n + 0",
       "values": [{ "n": "3" }, { "n": "0" }, { "n": "8" }],
-      "intro": "A station counts the badges it has and adds five more. The count is a `Nat`: 0, 1, 2 and so on, never below zero. The “+” block adds its inputs; the − and + on the Number block change the number it supplies.",
+      "intro": "The count is a `Nat`: 0, 1, 2 and so on. The “+” block adds its inputs, while the − and + on the Number block change the number it supplies.",
       "leanNote": "Lean calls a number written out like this a numeral.",
       "allows": { "constants": ["Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "solution": "n + 5",
-      "outro": "The same block adds five no matter what count comes in. Products shows how to send a count with other values; Sums shows how to send one of several kinds of value on the same pipe."
+      "outro": "Products sends a count with other values. Sums sends one of several kinds of value on the same pipe."
     }
   ],
   "scenes": [
@@ -332,27 +332,27 @@
       "beats": [
         {
           "id": "b1",
-          "text": "An arrow station and a triangle station need the same badge recipe. The two zones in the middle each make their own badge. A change to the recipe there has to be made twice.",
+          "text": "The two zones make the same kind of badge, one with an arrow and one with a triangle. Changing the recipe means editing both zones.",
           "board": {
             "statement": "(s t : Shape) : Image",
-            "term": "let recipe := fun z => let ink := Color.yellow; Image.stack (Image.paint ink z) (Image.paint ink (Shape.turn z)); Image.stack (Image.stack ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s) ((fun y => let ink := Color.yellow; Image.stack (Image.paint ink y) (Image.paint ink (Shape.turn y))) t)) (Image.stack (recipe s) (recipe t))",
+            "term": "Image.stack ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s) ((fun y => let ink := Color.yellow; Image.stack (Image.paint ink y) (Image.paint ink (Shape.turn y))) t)",
             "values": { "s": "Shape.arrow", "t": "Shape.triangle" },
             "focus": ["x", "y"]
           }
         },
         {
           "id": "b2",
-          "text": "On the left, one blueprint sends its recipe from its side port to both stations. A Build uses the recipe: it takes the recipe on the side and the shape at the top.",
+          "text": "One blueprint now sends the same recipe to both Builds. Each Build takes the recipe on the side and a shape at the top, giving the same badges as before.",
           "board": {
             "statement": "(s t : Shape) : Image",
-            "term": "let recipe := fun z => let ink := Color.yellow; Image.stack (Image.paint ink z) (Image.paint ink (Shape.turn z)); Image.stack (Image.stack ((fun x => let ink := Color.yellow; Image.stack (Image.paint ink x) (Image.paint ink (Shape.turn x))) s) ((fun y => let ink := Color.yellow; Image.stack (Image.paint ink y) (Image.paint ink (Shape.turn y))) t)) (Image.stack (recipe s) (recipe t))",
+            "term": "let recipe := fun z => let ink := Color.yellow; Image.stack (Image.paint ink z) (Image.paint ink (Shape.turn z)); Image.stack (recipe s) (recipe t)",
             "values": { "s": "Shape.arrow", "t": "Shape.triangle" },
             "focus": ["z"]
           }
         },
         {
           "id": "b3",
-          "text": "The value on the blueprint’s pipe is a function. Its type is `Shape → Image`: it takes a shape and gives back an image, whether the station gives it an arrow or a triangle."
+          "text": "The recipe on the pipe is a function of type `Shape → Image`: it takes a shape and gives back an image."
         }
       ]
     },

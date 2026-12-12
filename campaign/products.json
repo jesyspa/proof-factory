@@ -35,7 +35,7 @@
       "start": "Prod.mk c _",
       "solution": "Prod.mk c s",
       "outro": "The output pipe carries one pair, not two separate values. Both parts are still inside it.",
-      "leanNote": "Lean writes a pair as `(a, b)`, and “pair” is the constant `Prod.mk`. The type of a pair is a product type."
+      "leanNote": "Lean writes a pair as `(a, b)`, and “pair” is the constant `Prod.mk`."
     },
     {
       "id": "paint_pair",
@@ -66,7 +66,7 @@
       "id": "uncurry",
       "title": "Pair input",
       "kind": "def",
-      "intro": "The incoming recipe takes a color and a shape separately, but the next station sends a pair. The blueprint already has a port for the pair; inside, a Match can open it and a Build can use the incoming recipe.",
+      "intro": "The incoming recipe takes a `Color` and a `Shape` separately. The new blueprint takes a `Color × Shape` on one pipe.",
       "statement": "(f : Color → Shape → Image) : (Color × Shape) → Image",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "fun p => _",
@@ -82,7 +82,7 @@
       "id": "curry",
       "title": "Separate inputs",
       "kind": "def",
-      "intro": "The station down the line sends the parts separately, but its recipe expects a pair. The blueprint’s Add input can supply the missing shape; the Build already takes its input from “pair”.",
+      "intro": "This time the incoming recipe expects a pair. The started blueprint can take a second input with Add input.",
       "statement": "(f : Color × Shape → Image) : Color → Shape → Image",
       "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": { "detached": "fun c => f (Prod.mk c _)" },
@@ -92,14 +92,14 @@
         { "f": "uncurry (fun c s => Image.stack (Image.paint c s) (Image.paint Color.yellow Shape.square))" }
       ],
       "toolValues": ["Color.red", "Shape.arrow"],
-      "outro": "Here the blueprint puts the pair together before the Build uses the recipe. In Pair input it opened the pair instead. The second example does both and gets the same two-piece image back.",
+      "outro": "In “Pair input”, the blueprint takes one pair instead of two separate inputs. This blueprint goes the other way. The two boards make the same two example images.",
       "leanNote": "Turning a function on pairs into one that takes its inputs separately is called currying. The reverse is uncurrying."
     },
     {
       "id": "batch_shape",
       "title": "Shape in a batch",
       "kind": "def",
-      "intro": "A customer sends a color, shape and count together, but the cutting station needs only the shape. The outer Match gives the count and an inner pair. Another Match inside that case can open the inner pair.",
+      "intro": "The open case gives a count and a `Color × Shape`. The shape is still inside the pair.",
       "statement": "(x : (Color × Shape) × Nat) : Shape",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match x with\n  | Prod.mk p n => _",
@@ -126,7 +126,7 @@
       "start": "Image.paint (Order.color o) _",
       "solution": "Image.paint (Order.color o) (Order.shape o)",
       "outro": "The orders for three and six red arrows give the same preview. A field reader sends out just its field; the order itself still carries all three.",
-      "leanNote": "Lean calls a type with named fields a structure. Blocks that read fields are projections, and `o.shape` is short for `Order.shape o`."
+      "leanNote": "Blocks that read fields are projections, and `o.shape` is short for `Order.shape o`."
     },
     {
       "id": "recolor_order",
@@ -147,7 +147,7 @@
       "id": "merge_orders",
       "title": "One print run",
       "kind": "def",
-      "intro": "Two customers agree to print one design: the color from `first` and the shape from `second`. They still need all the copies from both orders, so this time the count comes from an addition.",
+      "intro": "There will be one design on this print run, but both customers still need their copies.",
       "statement": "(first : Order) (second : Order) : Order",
       "showNames": ["first", "second"],
       "allows": { "constants": ["Order.mk", "Order.color", "Order.shape", "Order.count", "Nat.add"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -171,7 +171,7 @@
         },
         {
           "id": "b2",
-          "text": "The “pair” block sends red and an arrow together as one value. `Color × Shape` is the type of a pair with a color first and a shape second.",
+          "text": "The “pair” block sends red and an arrow together as one value. `Color × Shape` is a product type: a pair with a color first and a shape second.",
           "board": {
             "statement": ": Color × Shape",
             "term": "Prod.mk Color.red Shape.arrow",
@@ -244,7 +244,7 @@
         },
         {
           "id": "b2",
-          "text": "On the right is the same request as an `Order`, with named parts called fields: color, shape and count. The “color” block reads its field directly; both routes give red.",
+          "text": "On the right, `Order` is a structure with three named fields: color, shape and count. The “color” block reads its field directly; both routes give red.",
           "board": {
             "statement": "(p : (Color × Shape) × Nat) (o : Order) : Color × Color",
             "term": "Prod.mk (match p with | Prod.mk art n => match art with | Prod.mk c s => c) (Order.color o)",
