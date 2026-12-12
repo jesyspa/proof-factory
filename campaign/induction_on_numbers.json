@@ -1,7 +1,7 @@
 {
   "id": "InductionOnNumbers",
   "title": "Induction on numbers",
-  "intro": "Adding zero parts to a tray leaves its count unchanged. Running `+` can check that for a particular count; to prove it without knowing the count, you’ll use Self to get a proof about a smaller number.",
+  "intro": "An empty tray and a full one hold as many parts as the full tray alone. How can we prove that for every possible count without checking the numbers one by one?",
   "needs": ["NaturalNumbersAndRecursion", "ComputationAndCases"],
   "track": "proofs",
   "library": [
@@ -18,7 +18,7 @@
     {
       "id": "add_succ",
       "title": "One more",
-      "intro": "`+1 n` means the number after `n`: `+1 2` is `3`. A “+1” on the second input of `+` lets the sum take a step even when the numbers inside it are unknown.",
+      "intro": "One more part goes onto the second tray. The “+1” on the second input lets `+` take one step. Is that enough to make the two sides agree?",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + Nat.succ n = Nat.succ (m + n)",
       "allows": { "constants": ["Eq.refl"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -28,7 +28,7 @@
     {
       "id": "succ_congr",
       "title": "+1 both sides",
-      "intro": "To put “+1” on both sides of the equality, “congrArg” needs the function itself. Make blueprint turns the selected “+1” block into a function on {canvasLevel:1}. Its type, `Nat → Nat`, is one layer higher on {canvasLevel:2}.",
+      "intro": "Two counters agree before the extra part arrives. The “congrArg” block needs the same function for both readings. Make blueprint turns the “+1” block on {canvasLevel:1} into a function without giving it either reading yet.",
       "kind": "theorem",
       "statement": "(a b : Nat) (h : a = b) : Nat.succ a = Nat.succ b",
       "allows": { "constants": ["Nat.succ", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -36,25 +36,25 @@
       "startingBlocks": [{ "kind": "const", "name": "Nat.succ", "x": 220, "y": 200, "level": 1 }],
       "start": "congrArg _ h",
       "solution": "congrArg (fun x => Nat.succ x) h",
-      "outro": "Your proof is now a block in the Blocks panel. It takes an equality and puts “+1” on both sides; you’ll need that step when `+` has counted down to a smaller sum."
+      "outro": "This proof is now a block of its own. It turns a proof that two counts agree into a proof that they still agree after one more part is added to each."
     },
     {
       "id": "zero_add",
       "title": "Zero plus",
-      "intro": "The block below Self puts “+1” on both sides of an equality. Self can prove that smaller equality, but which number should it use? Its orange port takes the number on {canvasLevel:1}.",
+      "intro": "The waiting block puts “+1” back on both sides. It needs a proof of the same kind as the whole board, but for a smaller tray count. Which number can Self use?",
       "kind": "theorem",
       "statement": "(n : Nat) : 0 + n = n",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 0"],
-      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add _)",
+      "start": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ _",
       "solution": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (zero_add k)",
-      "outro": "“refl” settles the case at 0. The other case turns a proof at `k` into one at `+1 k`, so it works from 0 to 1, from 1 to 2, and all the way up.",
+      "outro": "For a tray of three, Self needs the proof at two, which needs the proof at one, which needs the proof at zero. There “refl” is enough. From that proof, three steps with “+1” give you the proof for three.",
       "leanNote": "This is proof by induction. The proposition Self proves for the smaller number is called the induction hypothesis. The P badge in the Match header shows the motive: the proposition as a function of the number being matched."
     },
     {
       "id": "succ_add",
       "title": "“+1” out",
-      "intro": "Running `+` can move a “+1” off the second number, but not off the first. The Match counts down the second number again, so Self can prove the smaller equality while leaving the first number unchanged.",
+      "intro": "Now the extra part goes onto the first tray. The sum still counts down the second tray, so the Match gives you a smaller `k` there. Which count should stay the same when you use Self?",
       "kind": "theorem",
       "statement": "(m n : Nat) : Nat.succ m + n = Nat.succ (m + n)",
       "allows": { "constants": ["Eq.refl", "succ_congr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
@@ -88,18 +88,18 @@
     {
       "id": "add_comm",
       "title": "Swapped sum",
-      "intro": "After swapping the smaller sum, the first step ends at `+1 (k + m)`, but the case needs `+1 k + m`. You’ve proved an equality between those two expressions before. Which way did it go?",
+      "intro": "At zero, one sum can run and the other needs an earlier proof. In the “+1” case Self has already swapped the smaller sum. How can `+1 (k + m)` become `+1 k + m`?",
       "kind": "theorem",
       "statement": "(m n : Nat) : m + n = n + m",
       "allows": { "constants": ["Eq.refl", "succ_congr", "zero_add", "succ_add", "Eq.symm", "Eq.trans"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
-      "start": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (succ_congr _ _ (add_comm m k)) _",
+      "start": "match n with\n  | Nat.zero => _\n  | Nat.succ k => Eq.trans (succ_congr _ _ (add_comm m k)) _",
       "solution": "match n with\n  | Nat.zero => Eq.symm (zero_add m)\n  | Nat.succ k => Eq.trans (succ_congr _ _ (add_comm m k)) (Eq.symm (succ_add k m))",
-      "outro": "The first step swaps the sum under the “+1”, and the second moves that “+1” back into the sum, onto `k`."
+      "outro": "Both cases used earlier proofs in reverse. At zero you needed `m = 0 + m`. In the other case you needed to move a “+1” back into the sum, onto `k`."
     },
     {
       "id": "add_right_comm",
       "title": "Later numbers swapped",
-      "intro": "The given step groups `b` and `c` together, so “Swapped sum” can exchange them. The equality that comes back is just about that pair. The whole sum still has `a` in front, which suggests a function that adds the same `a` to either side.",
+      "intro": "The first step groups `b` and `c` together. Swapping them gives you an equality about two trays, but the result needs to count all three. Where does `a` belong on each side?",
       "kind": "theorem",
       "statement": "(a b c : Nat) : a + b + c = a + c + b",
       "allows": { "constants": ["Nat.add", "add_assoc", "add_comm", "Eq.symm", "Eq.trans", "congrArg"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": false },
@@ -122,34 +122,64 @@
   ],
   "scenes": [
     {
+      "id": "extra_part",
+      "before": "add_succ",
+      "title": "When to count the extra part",
+      "beats": [
+        {
+          "id": "two_trays",
+          "text": "One tray holds four parts and another holds two. A new part goes onto the second tray. Does it matter whether we count it before or after adding the two counts?",
+          "board": {
+            "statement": "(m n : Nat) : Nat × Nat",
+            "term": "Prod.mk (m + Nat.succ n) (Nat.succ (m + n))",
+            "values": { "m": "4", "n": "2" },
+            "play": "run"
+          }
+        },
+        {
+          "id": "step",
+          "text": "Both totals are seven. The left calculation adds `4` and `3`. The rule for `+` does that by adding `4` and `2` and then counting one more, just like the calculation on the right."
+        },
+        {
+          "id": "general",
+          "text": "Here `+1 n` means the number after `n`. As long as `+` sees that “+1” on its second input, it can take the same step without knowing either count.",
+          "board": { "statement": "(m n : Nat) : m + Nat.succ n = Nat.succ (m + n)", "term": "_", "upper": true }
+        }
+      ]
+    },
+    {
       "id": "self_proof",
       "before": "zero_add",
-      "title": "One case for each kind of number",
+      "title": "An empty tray",
       "beats": [
         {
           "id": "stalled",
-          "text": "In “One more”, `+` could see a “+1” on its second number and take a step. Here it can’t see whether `n` is 0 or has a “+1”, so `0 + n` is stuck.",
+          "text": "The first tray is empty. The total should just be the count `n` on the second tray. But `+` needs to see whether its second input is `0` or has a “+1”, so `0 + n` is stuck.",
           "board": { "statement": "(n : Nat) : 0 + n = n", "term": "_", "upper": true },
           "bubble": { "text": "The equality to prove", "ports": ["output"] }
         },
         {
           "id": "b1",
-          "text": "The `P` badge shows what the Match has to prove about `n`. Each case gets that proposition about its own number: `0 + 0 = 0` on the left and `0 + +1 k = +1 k` on the right.",
+          "text": "The pink `P` badge shows the equality to prove. When `n` is zero, `0 + 0` runs to `0`, so “refl” settles that case. When `n` is one more than `k`, the sum can take one step.",
           "board": {
             "statement": "(n : Nat) : 0 + n = n",
-            "term": "match n with\n  | Nat.zero => _\n  | Nat.succ k => _",
+            "term": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ _",
             "upper": true
           }
         },
         {
           "id": "smaller",
-          "text": "The right case can run `+` once, but that still leaves `0 + k` under a “+1”. In a number function Self returns a result for the smaller number; here the result is a proof, so Self can settle `0 + k = k`.",
+          "text": "That step leaves `+1 (0 + k) = +1 k`. The block you just made can prove this from `0 + k = k`. Does that smaller equality look familiar?",
           "board": {
             "statement": "(n : Nat) : 0 + n = n",
-            "term": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ (Self _)",
+            "term": "match n with\n  | Nat.zero => Eq.refl _\n  | Nat.succ k => succ_congr _ _ _",
             "focus": ["k", "succ_congr"],
             "upper": true
           }
+        },
+        {
+          "id": "why_self",
+          "text": "It’s the board’s own goal for a smaller number. In a program, Self would give us the result for that number. This board makes proofs, so Self gives us a proof instead."
         }
       ]
     },
@@ -160,7 +190,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "There’s no Match on this board: the block from “Swapped sum” already contains the proof for every pair of numbers. The next level can use that block to swap two numbers inside a larger sum.",
+          "text": "“Swapped sum” now works on any pair of tray counts. The block contains the proof, so there’s no need to repeat the Match. What if we want to swap only the last two counts in a sum of three?",
           "board": {
             "statement": "(m n : Nat) : m + n = n + m",
             "term": "add_comm m n",

@@ -418,7 +418,8 @@
         { "id": "double_is_sum", "title": "Double is sum" }
       ],
       "scenes": [
-        { "id": "self_proof", "before": "zero_add", "title": "One case for each kind of number" },
+        { "id": "extra_part", "before": "add_succ", "title": "When to count the extra part" },
+        { "id": "self_proof", "before": "zero_add", "title": "An empty tray" },
         { "id": "closing", "before": "add_right_comm", "title": "Every number" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "blueprint": 1 }
@@ -441,7 +442,8 @@
       ],
       "scenes": [
         { "id": "lists", "before": "length_append", "title": "Lists of any length" },
-        { "id": "stuck", "before": "reverse_append_singleton", "title": "Where reversing sticks" }
+        { "id": "stuck", "before": "reverse_append_singleton", "title": "Where reversing sticks" },
+        { "id": "two_sides", "before": "mirror_mirror", "title": "Two smaller trees" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "blueprint": 0, "layers": 0, "rename-input": 4, "build": 4, "step-count": 4 }
     },
@@ -457,13 +459,14 @@
         { "id": "even_four", "title": "Four is even" },
         { "id": "even_double", "title": "Even doubles" },
         { "id": "even_add", "title": "Even sum" },
-        { "id": "even_half", "title": "Half an even" },
+        { "id": "even_half", "title": "How many pairs?" },
         { "id": "even_or_next", "title": "Even or next" },
         { "id": "even_iff_double", "title": "Even means double" }
       ],
       "scenes": [
         { "id": "even", "before": "even_four", "title": "Proofs that a number is even" },
-        { "id": "which_way", "before": "even_add", "title": "How was it made?" }
+        { "id": "which_way", "before": "even_add", "title": "How was it made?" },
+        { "id": "count_pairs", "before": "even_half", "title": "Counting the steps" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "rename-input": 3, "build": 3, "step-count": 3, "blueprint": 3 }
     },

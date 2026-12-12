@@ -15,7 +15,7 @@
     {
       "id": "even_four",
       "title": "Four is even",
-      "intro": "The output needs a proof, not a number. The “n + 2 is even” block goes from one even count to the next, so a proof about `4` can grow from the proof about `0`.",
+      "intro": "The tray holds four parts. You have a proof for an empty tray and a rule for adding one pair at a time. How many steps will the proof need?",
       "kind": "theorem",
       "statement": ": Even 4",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
@@ -28,9 +28,10 @@
       "id": "even_double",
       "title": "Even doubles",
       "kind": "theorem",
-      "intro": "Four needed two uses of the same block, but here `n` could be any number of pairs. A Match on `n` lets `2 * n` run: zero pairs give zero parts, and one more pair adds two parts. That is exactly the step the “n + 2 is even” block proves.",
+      "intro": "Two pairs gave you four parts, but `n` could be any number of pairs. In the “+1” case, `2 * n` runs to `2 * k + 2`. What could Self tell you about the first `k` pairs?",
       "statement": "(n : Nat) : Even (2 * n)",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Even.zero\n  | Nat.succ k => Even.step _ (even_double k)",
       "outro": "Self proves that `2 * k` is even, and “n + 2 is even” turns that into a proof about the next double."
@@ -39,34 +40,34 @@
       "id": "even_add",
       "title": "Even sum",
       "kind": "theorem",
-      "intro": "The Match on the second proof lets the sum run: adding 0 leaves the first proof in place, while adding two more needs one more “n + 2 is even” block. This time Self needs the smaller proof `h'`, not just the number it is about. The first number and its proof stay the same.",
+      "intro": "Two trays each hold an even number of parts. A Match on a count takes off one part, but a Match on a proof takes off a whole pair. Which proof should you open to let `m + n` run?",
       "statement": "(m n : Nat) (hm : Even m) (hn : Even n) : Even (m + n)",
       "allows": { "constants": ["Even.zero", "Even.step"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Self 3"],
-      "start": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => _",
       "solution": "match hn with\n  | Even.zero => hm\n  | Even.step k h' => Even.step _ (even_add m k hm h')",
-      "outro": "Each pair in the second count adds one “n + 2 is even” step to the first proof.",
+      "outro": "When the second tray was empty, the first proof was enough. Otherwise Self took the smaller proof about the second tray, keeping the first tray and its proof unchanged. One more pair completed the sum.",
       "leanNote": "Running Self on the smaller proof is induction on how `n` was shown even."
     },
     {
       "id": "even_half",
-      "title": "Half an even",
+      "title": "How many pairs?",
       "kind": "theorem",
-      "intro": "Going from six parts to eight takes you from three pairs to four. The inner Match gives you the old number of pairs `k` and a proof that twice `k` was the old count. The blueprint adds two to both sides of that equality, so how many pairs does “witness” need now?",
+      "intro": "Inside the second Match, `k` pairs account for `m` parts. The last step added two more parts. The blueprint adds two to each side of an equality, but how much does the number of pairs change?",
       "statement": "(n : Nat) (h : Even n) : ∃ k, 2 * k = n",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Exists.intro", "Eq.refl", "congrArg"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true, "numerals": true },
       "noInfer": ["Exists.intro 2"],
-      "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) hk)",
+      "start": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' => match even_half m h' with\n    | Exists.intro k hk => Exists.intro _ (congrArg (fun x => x + 2) _)",
       "solution": "match h with\n  | Even.zero => Exists.intro 0 (Eq.refl _)\n  | Even.step m h' =>\n    match even_half m h' with\n    | Exists.intro k hk => Exists.intro (Nat.succ k) (congrArg (fun x => x + 2) hk)",
-      "outro": "Your proof finds the half of any even number by counting the “n + 2 is even” blocks that made it even."
+      "outro": "The proof about `k` said `2 * k = m`. Adding two to both sides gave `2 * k + 2 = m + 2`. The left side is twice the new number of pairs, `+1 k`."
     },
     {
       "id": "even_or_next",
       "title": "Even or next",
       "kind": "theorem",
-      "intro": "Self proves that either `k` or `k + 1` is even. The new pair of numbers is `k + 1` and `k + 2`. One of the two cases gives you a proof you can reuse unchanged.",
+      "intro": "There’s one spare part beside the tray. Will the parts on the tray pair up as they are, or will they need the spare? In the “+1” case, Self answers the same question for one fewer part.",
       "statement": "(n : Nat) : Even n ∨ Even (n + 1)",
       "allows": { "constants": ["Even.zero", "Even.step", "Or.inl", "Or.inr"], "match": true, "self": true, "blueprint": false, "build": false, "lambda": false },
+      "noInfer": ["Self 0"],
       "start": "match n with\n  | Nat.zero => Or.inl Even.zero\n  | Nat.succ k => _",
       "solution": "match n with\n  | Nat.zero => Or.inl Even.zero\n  | Nat.succ k =>\n    match even_or_next k with\n    | Or.inl a => Or.inr (Even.step _ a)\n    | Or.inr b => Or.inl b",
       "outro": "A proof about `k + 1` moves from right to left unchanged. A proof about `k` moves from left to right with one extra pair. The side that’s even switches at every step."
@@ -75,7 +76,7 @@
       "id": "even_iff_double",
       "title": "Even means double",
       "kind": "theorem",
-      "intro": "You’ve counted the pairs in an even number of parts, and you’ve proved that any number of pairs gives an even count. In the second direction, there’s one gap: the proof you can make is about `2 * k`, but the output needs a proof about `n`.",
+      "intro": "You can show a count is even by adding pairs, or by naming the number of pairs and proving they give exactly that count. Going from the second description to the first leaves a gap. Why does a proof about `2 * k` also tell you about `n`?",
       "statement": "(n : Nat) : Even n ↔ ∃ k, 2 * k = n",
       "allows": { "constants": ["Iff.intro", "even_double", "even_half"], "match": true, "self": false, "blueprint": true, "build": false, "lambda": true },
       "highlights": ["even_double", "even_half"],
@@ -113,29 +114,56 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Two parts plus an even count should still make pairs, but `2 + n` can’t run while the shape of `n` is unknown. A Match on the proof of `Even n` tells you how that proof was made, and that tells you something about `n` itself.",
+          "text": "A tray holds two parts, and `n` more are on the way. A Match on `n` would tell us whether there’s at least one part coming. What can we learn by opening the proof of `Even n` instead?",
           "board": {
             "statement": "(n : Nat) (h : Even n) : Even (2 + n)",
-            "term": "match h with | Even.zero => _ | Even.step k h' => _"
+            "term": "match h with | Even.zero => Even.step _ Even.zero | Even.step k h' => Even.step _ (Self k h')",
+            "focus": ["h"]
           }
         },
         {
           "id": "b2",
-          "text": "The left case has `n = 0`, so only the original pair remains. The right case has `n = k + 2` and hands you `h'`, the proof that `k` is even before the last pair was added.",
-          "board": {
-            "statement": "(n : Nat) (h : Even n) : Even (2 + n)",
-            "term": "match h with | Even.zero => _ | Even.step k h' => _",
-            "focus": ["k", "h'"]
-          }
-        },
-        {
-          "id": "smaller_proof",
-          "text": "Self takes `k` and its proof `h'` and proves that `2 + k` is even. The last block puts the missing pair back, giving a proof for the case’s larger count.",
+          "text": "If the last block was “0 is even”, there are no parts to add. Otherwise the last block added a pair, so `n` is `k + 2`. The smaller proof `h'` tells us that `k` is even too.",
           "board": {
             "statement": "(n : Nat) (h : Even n) : Even (2 + n)",
             "term": "match h with | Even.zero => Even.step _ Even.zero | Even.step k h' => Even.step _ (Self k h')",
             "focus": ["k", "h'"]
           }
+        },
+        {
+          "id": "smaller_proof",
+          "text": "Self can work on a smaller proof, just as it worked on a smaller number. Given `k` and `h'`, it proves that `2 + k` is even. The last block puts the pair back.",
+          "board": {
+            "statement": "(n : Nat) (h : Even n) : Even (2 + n)",
+            "term": "match h with | Even.zero => Even.step _ Even.zero | Even.step k h' => Even.step _ (Self k h')",
+            "focus": ["k", "h'", "Even.step"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "count_pairs",
+      "before": "even_half",
+      "title": "Counting the steps",
+      "beats": [
+        {
+          "id": "six",
+          "text": "The tray holds six parts. How many pairs is that? We can read the answer from this proof of `Even 6` without dividing.",
+          "board": { "statement": ": Even 6", "term": "Even.step _ (Even.step _ (Even.step _ Even.zero))" }
+        },
+        {
+          "id": "steps",
+          "text": "Each step after zero adds one pair. There are three steps, so there are three pairs.",
+          "board": {
+            "statement": ": Even 6",
+            "term": "Even.step _ (Even.step _ (Even.step _ Even.zero))",
+            "focus": ["Even.step"]
+          }
+        },
+        {
+          "id": "report",
+          "text": "The “witness” block records the number of pairs, `3`, and a proof that `2 * 3 = 6`. The proof from “refl” fits because `2 * 3` runs to `6`. What would change if one more pair arrived?",
+          "board": { "statement": ": ∃ k, 2 * k = 6", "term": "Exists.intro 3 (Eq.refl 6)", "upper": true }
         }
       ]
     }

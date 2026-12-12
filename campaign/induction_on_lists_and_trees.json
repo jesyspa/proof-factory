@@ -89,11 +89,11 @@
     {
       "id": "length_append",
       "title": "Joined length",
-      "intro": "Why add the lengths in reverse order? The first list controls “join”, but it’s the second number that lets `+` run. This way, taking one value off the first list lets both blocks take a step.",
+      "intro": "The lengths are in reverse order because “join” checks its first list and `+` checks its second number. Both can take a step when the first list loses its front value. What two lists should Self get then?",
       "kind": "theorem",
       "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
       "allows": { "constants": ["Nat.succ", "Nat.add", "Eq.refl", "congrArg", "length", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
-      "start": "match xs with\n  | List.nil => _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α _ ys)",
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => congrArg (fun n => Nat.succ n) _",
       "noInfer": ["Self 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons _ t => congrArg (fun n => Nat.succ n) (length_append α t ys)",
       "outro": "When the first list is empty, both sides run to the length of the second list. Every “cons” adds one on both sides of the equality for the tail."
@@ -103,7 +103,7 @@
       "title": "Joining an empty list",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : append α xs List.nil = xs",
-      "intro": "Self proves the equality for the tail `t`. To put `h` back in front of both lists, “congrArg” needs a function on {canvasLevel:1}. With one input of “cons” connected, Make blueprint leaves the other one free.",
+      "intro": "Self has proved that joining an empty list onto the tail `t` changes nothing. Both sides still need their front value `h` back. With one input of “cons” connected, Make blueprint leaves the other input free.",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (append_nil α t)",
       "noInfer": ["congrArg 4", "List.cons 1"],
@@ -113,21 +113,21 @@
     {
       "id": "reverse_append_singleton",
       "title": "Last comes first",
-      "intro": "To reverse `h :: t`, “reverse” reverses `t` and then joins `[h]` on the end. Self handles the move from last to first for the shorter list, with the same value joined on as before. This time the function for “congrArg” restores `h` at the end, not the front.",
+      "intro": "There are two values to keep track of. The added value `x` moves from last to first, while the old front value `h` moves to the end. Self has handled `x` for the shorter list, but what should happen to `h` on both sides?",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) (x : α) : reverse α (append α xs (List.cons x List.nil)) = List.cons x (reverse α xs)",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "append", "reverse"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg _ (reverse_append_singleton α t x)",
       "noInfer": ["congrArg 4", "append 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => congrArg (fun r => append α r (List.cons h List.nil)) (reverse_append_singleton α t x)",
-      "outro": "Whatever is joined on at the end of a list is at the front once the list is reversed."
+      "outro": "Last time the function for “congrArg” put `h` at the front. Here it joins `[h]` at the end, just where “reverse” puts the old front value."
     },
     {
       "id": "reverse_reverse",
       "title": "Double reversal",
       "kind": "theorem",
       "statement": "(α : Type) (xs : List α) : reverse α (reverse α xs) = xs",
-      "intro": "The first “reverse” leaves `h` at the end, just as it left `7` at the end in the scene. The second step of the proof already handles reversing the tail twice. Which list is in front of `h` when the second “reverse” starts?",
+      "intro": "The first “reverse” leaves `h` at the end, just as it did with `7`. The second step of the proof already handles reversing the tail twice. What list is in front of `h` when the second “reverse” starts?",
       "allows": { "constants": ["List.nil", "List.cons", "Eq.refl", "congrArg", "Eq.symm", "Eq.trans", "append", "reverse", "reverse_append_singleton"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "noInfer": ["reverse_append_singleton 1", "reverse_append_singleton 2"],
       "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ (congrArg (fun r => List.cons h r) (reverse_reverse α t))",
@@ -139,24 +139,24 @@
       "id": "mirror_mirror",
       "title": "Double mirror",
       "kind": "theorem",
-      "intro": "After two swaps, each subtree is back on its original side, but each has also been mirrored twice. The two blueprints change one side at a time and keep the node’s value fixed. Which subtree does each blueprint leave alone?",
+      "intro": "The two blueprints change one side of the branch at a time, just as you changed one image at a time in “Both arguments”. Each “congrArg” needs a proof from Self. Which side does each blueprint leave alone?",
       "statement": "(α : Type) (t : Tree α) : mirror α (mirror α t) = t",
       "allows": { "constants": ["Tree.leaf", "Tree.node", "mirror", "Eq.refl", "congrArg", "Eq.trans"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
       "noInfer": ["Self 1"],
       "start": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r => Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) _) (congrArg (fun b => Tree.node l x b) _)",
       "solution": "match t with\n  | Tree.leaf => Eq.refl _\n  | Tree.node l x r =>\n    Eq.trans (congrArg (fun a => Tree.node a x (mirror α (mirror α r))) (mirror_mirror α l))\n      (congrArg (fun b => Tree.node l x b) (mirror_mirror α r))",
-      "outro": "Each subtree gets its own proof from Self, and each “congrArg” block uses one of them inside the branch.",
+      "outro": "Two smaller trees meant two uses of Self. The first step restored the left tree while the right one was still mirrored twice. The second restored the right tree while the left one stayed put.",
       "leanNote": "This is induction on trees, with one induction hypothesis for every subtree."
     },
     {
       "id": "length_reverse",
       "title": "Reversed length",
       "kind": "theorem",
-      "intro": "Reversing `h :: t` puts `[h]` after the reversed tail. By “Joined length”, the count is `1` plus the length of that reversed tail. The `1` is on the wrong side for `+` to run.",
+      "intro": "The front value moves to the back as a list of length one. In “Joined length” the length of the second list came first in the sum. Will `+` be able to use that `1` straight away?",
       "statement": "(α : Type) (xs : List α) : length α (reverse α xs) = length α xs",
       "allows": { "constants": ["List.nil", "List.cons", "Nat.succ", "Nat.add", "Eq.refl", "Eq.trans", "length", "append", "reverse", "length_append", "succ_congr", "add_comm"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": false },
       "highlights": ["length_append"],
-      "start": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t => Eq.trans _ _",
+      "noInfer": ["Self 1"],
       "solution": "match xs with\n  | List.nil => Eq.refl _\n  | List.cons h t =>\n    Eq.trans (length_append α (reverse α t) (List.cons h List.nil))\n      (Eq.trans (add_comm _ _) (succ_congr _ _ (length_reverse α t)))",
       "outro": "“Swapped sum” puts `1` second, so the sum becomes “+1” applied to the length of the reversed tail. Self proves that the tail kept its length, and “+1” counts the part that moved from first to last."
     }
@@ -169,7 +169,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "“join” puts `[1, 2]` and `[3]` together, and “length” counts three values in the result. We could also count the two lists separately and add their lengths.",
+          "text": "The lists `[1, 2]` and `[3]` give three values when joined. We can count them separately too. The second list has one value, the first has two, and `1 + 2` gives three again.",
           "board": {
             "statement": "(α : Type) (xs ys : List α) : Nat",
             "term": "length α (append α xs ys)",
@@ -179,7 +179,7 @@
         },
         {
           "id": "b2",
-          "text": "The output now asks for an equality for arbitrary lists, not a count for one example. “join” cannot tell whether its first list is empty or starts with a value, so running cannot settle that equality.",
+          "text": "Does that work for any two lists? The output compares the length after joining with the sum of the lengths. Without seeing the front of the first list, “join” can’t take even one step.",
           "board": {
             "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
             "term": { "detached": "_" },
@@ -188,10 +188,10 @@
         },
         {
           "id": "b3",
-          "text": "A Match supplies the two shapes “join” looks for: the empty list or a front value `h` with a tail `t`. As with the “+1” case for numbers, Self can give a proof for the smaller part, here `t`, while the second list stays the same.",
+          "text": "A Match on the first list gives us the two cases “join” needs. On the right, we can set aside the first value `h` and count it later. The blueprinted “+1” will put it back in both counts.",
           "board": {
             "statement": "(α : Type) (xs ys : List α) : length α (append α xs ys) = length α ys + length α xs",
-            "term": "match xs with | List.nil => _ | List.cons h t => _",
+            "term": "match xs with | List.nil => _ | List.cons h t => congrArg (fun n => Nat.succ n) _",
             "upper": true
           }
         }
@@ -217,7 +217,35 @@
         },
         {
           "id": "b3",
-          "text": "This is why the next proof is about moving one value from last to first. Once that result is a block, it can bring `7` to the front here without knowing the shape of `t`."
+          "text": "What would help here is a rule for reversing any list that ends in `[7]`. If the rule works for any last value, we’ll be able to use it for the first value of any list."
+        }
+      ]
+    },
+    {
+      "id": "two_sides",
+      "before": "mirror_mirror",
+      "title": "Two smaller trees",
+      "beats": [
+        {
+          "id": "start",
+          "text": "A list has one tail, but a branch has two smaller trees. Here the branch holds `7` between them. What happens to the tree on the left when we mirror this branch twice?",
+          "board": { "statement": "(l r : Tree Nat) : Tree Nat", "term": "Tree.node l 7 r", "focus": ["l"] },
+          "bubble": { "text": "Starts on the left", "ports": ["l"] }
+        },
+        {
+          "id": "once",
+          "text": "The first “mirror” swaps the two trees and mirrors each of them. The `7` stays in the middle.",
+          "board": { "statement": "(l r : Tree Nat) : Tree Nat", "term": "Tree.node (mirror Nat r) 7 (mirror Nat l)" },
+          "bubble": { "text": "Now on the right", "ports": ["l"] }
+        },
+        {
+          "id": "twice",
+          "text": "A second swap puts each tree back on its original side. But the tree on the left has been mirrored twice, and so has the one on the right. How many smaller proofs will it take to put this branch back together?",
+          "board": {
+            "statement": "(l r : Tree Nat) : Tree Nat",
+            "term": "Tree.node (mirror Nat (mirror Nat l)) 7 (mirror Nat (mirror Nat r))"
+          },
+          "bubble": { "text": "Back on the left", "ports": ["l"] }
         }
       ]
     }
