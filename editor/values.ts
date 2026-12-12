@@ -23,11 +23,14 @@ export function exampleInputs(shift: Shift, i: number, statement: string, exampl
   }));
 }
 
-// A job with a type input has no clear example: its values show none.
+// Whether a job needs a type before any value can run at that type.
 export const takesType = (t: Term): boolean => t.tag === 'sort' || (t.tag === 'pi' && takesType(t.body));
 export function hasTypeInput(shift: Shift, i: number, statement: string): boolean {
   return shift.boardTerms(i, statement, '_').docks.some((d) => takesType(d.type));
 }
+
+export const hidesExamples = (shift: Shift, i: number, statement: string): boolean =>
+  !shift.level(i).exampleLabels && !shift.level(i).showTypeExamples && hasTypeInput(shift, i, statement);
 
 // What a solved job feeds the function it outputs.
 export const toolInputs = (shift: Shift, i: number, statement: string, expressions: string[]): Term[] =>
@@ -63,24 +66,27 @@ export function inputsLabel(shift: Shift, i: number, statement: string, inputs: 
     .map(([name, term]) => `${shown.has(name) ? `${name} = ` : ''}${show(term, hooks)}`).join(', ');
 }
 
+export const pickedExampleLabel = (shift: Shift, i: number, statement: string, row: Example, k: number, core: Core): string =>
+  shift.level(i).exampleLabels?.[k] ?? exampleLabel(shift, i, statement, row, core);
+
 // The positions of the job's examples that read in forms the player has met.
 export function readableRows(shift: Shift, i: number, statement: string, core: Core): number[] {
-  if (hasTypeInput(shift, i, statement)) return [];
+  if (hidesExamples(shift, i, statement)) return [];
   const { values = [] } = shift.level(i);
-  return values.flatMap((row, k) => readable(exampleLabel(shift, i, statement, row, core)) ? [k] : []);
+  return values.flatMap((row, k) => readable(pickedExampleLabel(shift, i, statement, row, k, core)) ? [k] : []);
 }
 
 // The job's examples with what each should give, where that is data.
 export function valueExamples(shift: Shift, i: number, core: Core, name: string) {
   const { statement, values = [] } = shift.level(i);
   const hooks = { ...coreHooks(core), dataNotation: true, boardNames: true };
-  return values.flatMap((row) => {
-    const inputs = exampleInputs(shift, i, statement, row);
+  return readableRows(shift, i, statement, core).flatMap((k) => {
+    const row = values[k], inputs = exampleInputs(shift, i, statement, row);
     const args = shift.boardTerms(i, statement, '_').docks.map((d) => inputs.get(d.name));
     if (args.some((a) => !a)) return [];
     const result = evaluate(core, app(constant(name), ...args as Term[]));
-    const input = exampleLabel(shift, i, statement, row, core), expected = show(result, hooks);
-    return isData(core, result) && readable(input) && readable(expected) ? [{ input, expected, arrow: true }] : [];
+    const input = pickedExampleLabel(shift, i, statement, row, k, core), expected = show(result, hooks);
+    return isData(core, result) && readable(expected) ? [{ input, expected, arrow: true }] : [];
   });
 }
 

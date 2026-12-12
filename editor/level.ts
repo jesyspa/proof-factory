@@ -18,7 +18,7 @@ import type { Template } from './edit.ts';
 import { rootOf } from './graph.ts';
 import { importMachine, machineBlockName } from './import.ts';
 import type { Machine, NodeId, Workspace } from './graph.ts';
-import { exampleInputs, hasTypeInput, toolInputs, valueExamples } from './values.ts';
+import { exampleInputs, hidesExamples, toolInputs, valueExamples } from './values.ts';
 import type { Example } from './values.ts';
 import { placeWired } from './wired-start.ts';
 import { elaborateWorkspace, prepareWorkspace } from './workspace.ts';
@@ -190,7 +190,7 @@ export class Shift extends ChapterJobs {
     }
     const goal = behaviorGoal(this.chapter.id, id);
     const { statement, showNames } = this.level(i);
-    if (hasTypeInput(this, i, statement)) return { goal, examples: [] };
+    if (hidesExamples(this, i, statement)) return { goal, examples: [] };
     const { core, machines } = this.check(i, this.machine(i, { solution: true }));
     const { definition, lean, errors } = machines.at(-1)!.verdict;
     if (!definition || !lean || errors.length) return { goal, examples: [] };

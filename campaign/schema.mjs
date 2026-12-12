@@ -41,7 +41,7 @@ const features = /** @type {const} */ (['match', 'self', 'build', 'lambda', 'pi'
  * @typedef {{
  *   id: string, title: string, intro?: string, outro?: string, leanNote?: string, star?: boolean,
  *   kind: 'theorem' | 'def', statement: string, solution: string, layerIntro?: 'upper' | 'lower',
- *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, values?: Record<string, string>[], toolValues?: string[], highlights?: string[], spelledOut?: boolean, hideBlocks?: boolean, showNames?: string[], nameNote?: boolean,
+ *   allows: Allows, noInfer?: string[], startingBlocks?: StartingBlock[], start?: string | { detached: string }, values?: Record<string, string>[], showTypeExamples?: boolean, exampleLabels?: string[], toolValues?: string[], highlights?: string[], spelledOut?: boolean, hideBlocks?: boolean, showNames?: string[], nameNote?: boolean,
  * }} Level
  */
 const animations = /** @type {const} */ (['deliver', 'run', 'seal']);
@@ -306,13 +306,16 @@ function parseExample(value, at) {
 
 /** @param {unknown} value @param {string} at @returns {Level} */
 function parseLevel(value, at) {
-  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values, toolValues, spelledOut, hideBlocks, showNames, nameNote, layerIntro } = object(value, at);
+  const { id, title, intro, outro, leanNote, star, kind, statement, solution, allows, noInfer, startingBlocks, start, highlights, values, showTypeExamples, exampleLabels, toolValues, spelledOut, hideBlocks, showNames, nameNote, layerIntro } = object(value, at);
   if (typeof id === 'string') at = `${at} (${id})`;
   if (layerIntro !== undefined && layerIntro !== 'upper' && layerIntro !== 'lower') invalid(`${at}.layerIntro`, 'expected upper or lower');
   if (kind !== 'theorem' && kind !== 'def') invalid(`${at}.kind`, 'expected theorem or def');
   if (values !== undefined && kind !== 'def') invalid(`${at}.values`, 'only a def job has examples');
   const examples = values === undefined ? undefined : list(values, `${at}.values`, parseExample);
   if (examples && !examples.length) invalid(`${at}.values`, 'expected at least one example');
+  if (showTypeExamples !== undefined && !examples) invalid(`${at}.showTypeExamples`, 'only a job with examples can show type inputs in them');
+  const labels = exampleLabels === undefined ? undefined : list(exampleLabels, `${at}.exampleLabels`, text);
+  if (labels && (!examples || labels.length !== examples.length)) invalid(`${at}.exampleLabels`, 'expected one label per example');
   if (toolValues !== undefined && !examples) invalid(`${at}.toolValues`, 'only a job with examples feeds its function');
   const a = object(allows, `${at}.allows`);
   for (const k of Object.keys(a)) if (k !== 'constants' && !features.some((f) => f === k)) invalid(`${at}.allows.${k}`, 'unknown palette feature');
@@ -331,6 +334,8 @@ function parseLevel(value, at) {
     ...(startingBlocks === undefined ? {} : { startingBlocks: list(startingBlocks, `${at}.startingBlocks`, (value, path) => parseStartingBlock(value, path, palette)) }),
     ...(highlights === undefined ? {} : { highlights: list(highlights, `${at}.highlights`, (value, path) => parseHighlight(value, path, palette)) }),
     ...(examples === undefined ? {} : { values: examples }),
+    ...(showTypeExamples === undefined ? {} : { showTypeExamples: bool(showTypeExamples, `${at}.showTypeExamples`) }),
+    ...(labels === undefined ? {} : { exampleLabels: labels }),
     ...(toolValues === undefined ? {} : { toolValues: list(toolValues, `${at}.toolValues`, text) }),
     ...(spelledOut === undefined ? {} : { spelledOut: bool(spelledOut, `${at}.spelledOut`) }),
     ...(showNames === undefined ? {} : { showNames: list(showNames, `${at}.showNames`, text) }),

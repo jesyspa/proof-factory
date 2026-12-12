@@ -6,7 +6,7 @@ import { inputNames } from '../campaign/names.mjs';
 import { readChapter } from '../campaign/read.mjs';
 import { parseChapter } from '../campaign/schema.mjs';
 import { Shift } from './level.ts';
-import { exampleInputs, exampleLabel, hasTypeInput, readableRows, toolInputs, valueExamples, wireValues } from './values.ts';
+import { exampleInputs, exampleLabel, hasTypeInput, hidesExamples, readableRows, toolInputs, valueExamples, wireValues } from './values.ts';
 
 const shift = new Shift(readChapter('fixtures/values.json'));
 function carried(statement: string, term: string, example: Record<string, string>) {
@@ -72,10 +72,25 @@ test('a fed function shows what it makes on the output only', () => {
   assert.deepEqual([...values.values()].sort(), ['1, 4 → 8']);
 });
 
-test('a job with a type input has no examples', () => {
+test('a type input needs authored labels to show examples', () => {
   assert.equal(hasTypeInput(shift, 0, '(α : Type) (a : α) : α'), true);
   assert.equal(hasTypeInput(shift, 0, '(F : Type → Type) (a : Nat) : Nat'), true);
   assert.equal(hasTypeInput(shift, 0, '(m : Nat) : Nat'), false);
+});
+
+test('a labeled example can specialize a type input and run a step', () => {
+  const chapter = structuredClone(shift.chapter);
+  chapter.levels = [{ ...chapter.levels[0], id: 'apply', statement: '(α : Type) (v : α) (step : α → Nat) : Nat',
+    start: '_', solution: 'step v', allows: { constants: [], build: true },
+    values: [{ α: 'Nat', v: '3', step: 'fun x => Nat.succ x' }], exampleLabels: ['Nat: 3, then the next number'] }];
+  const later = new Shift(parseChapter(chapter, 'values'));
+  const { statement } = later.level(0);
+  const { core, machines } = later.check(0, later.machine(0, { solution: true }));
+  assert.deepEqual(readableRows(later, 0, statement, core), [0]);
+  const [example] = valueExamples(later, 0, core, machines.at(-1)!.verdict.definition!.name);
+  assert.equal(example.expected, '4');
+  delete chapter.levels[0].exampleLabels;
+  assert.ok(hidesExamples(new Shift(parseChapter(chapter, 'values')), 0, statement));
 });
 
 const campaignChapters = (ids: string[]) => (JSON.parse(readFileSync(new URL('../campaign/campaign.json', import.meta.url), 'utf8')).chapters as string[])
@@ -99,13 +114,28 @@ test('examples use only forms the player has met, and a type input leaves none',
       const examples = shift.target(i).examples;
       shown.set(level.id, examples.length);
       for (const e of examples) assert.ok(readable(e.input) && readable(e.expected), `${level.id}: ${e.input}`);
-      if (hasTypeInput(shift, i, level.statement)) assert.deepEqual(examples, [], level.id);
+      if (hidesExamples(shift, i, level.statement)) assert.deepEqual(examples, [], level.id);
     }
   }
   // Examples that need Lean's match or field syntax drop out; the rest stay.
   assert.equal(shown.get('tick'), 0);
-  assert.equal(shown.get('three_steps'), 1);
+  assert.equal(shown.get('three_steps'), 2);
   assert.ok(shown.get('with_default')! > 0);
+});
+
+test('polymorphic jobs can opt into authored concrete examples', () => {
+  const chapter = structuredClone(shift.chapter);
+  chapter.levels = [{ ...chapter.levels[0], id: 'keep', statement: '(α : Type) (x : α) : α',
+    start: '_', solution: 'x', values: [{ α: 'Nat', x: '2' }, { α: 'Bool', x: 'Bool.true' }] }];
+  for (const showTypeExamples of [false, true]) {
+    chapter.levels[0].showTypeExamples = showTypeExamples;
+    const later = new Shift(parseChapter(chapter, 'values'));
+    const { statement, values } = later.level(0);
+    const result = later.check(0, later.machine(0, { solution: true }));
+    assert.deepEqual(readableRows(later, 0, statement, result.core), showTypeExamples ? [0, 1] : []);
+    assert.equal(later.target(0).examples.length, showTypeExamples ? 2 : 0);
+    for (const row of values!) assert.equal(later.outcome(0, result, row)?.ok, true);
+  }
 });
 
 test('a level whose examples all need Lean syntax offers none to pick', () => {

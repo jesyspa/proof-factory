@@ -4,7 +4,7 @@
 import { behaviorCopy as copy } from '../../../campaign/behavior.mjs';
 import type { Term } from '../../../core/terms.ts';
 import { rootOf } from '../../graph.ts';
-import { exampleInputs, exampleLabel, inputsLabel, readableRows, toolInputs, wireValues } from '../../values.ts';
+import { exampleInputs, exampleLabel, inputsLabel, pickedExampleLabel, readableRows, toolInputs, wireValues } from '../../values.ts';
 import type { Ctx } from '../view.ts';
 import { esc } from '../canvas/render.ts';
 import type { Outcome } from '../canvas/render.ts';
@@ -34,9 +34,10 @@ export function setupExamples({ game, draw, svg }: Ctx, host: HTMLElement, clear
       button.setAttribute('aria-pressed', String(Number(button.dataset.example) === (chosen < 0 ? standing : chosen)));
   };
   const button = (k: number, label: string) => `<button type="button" data-example="${k}" title="${esc(label)}">${inlinePictures(label)}</button>`;
-  const labelOf = (k: number) => {
+  const labelOf = (k: number, authored: boolean) => {
     const { statement, values = [] } = game.shift.level(game.i);
-    return exampleLabel(game.shift, game.i, statement, values[k], game.result.core);
+    return authored ? pickedExampleLabel(game.shift, game.i, statement, values[k], k, game.result.core)
+      : exampleLabel(game.shift, game.i, statement, values[k], game.result.core);
   };
   const list = () => {
     standing = -1; own = '';
@@ -45,11 +46,11 @@ export function setupExamples({ game, draw, svg }: Ctx, host: HTMLElement, clear
       const { args, input } = failing;
       const label = args && args.length >= docks.length
         ? inputsLabel(game.shift, game.i, statement, new Map(docks.map((d, k) => [d.name, args[k]])), game.result.core) : input;
-      standing = usable.find((k) => labelOf(k) === label) ?? -1;
+      standing = usable.find((k) => labelOf(k, false) === label) ?? -1;
       if (standing < 0 && docks.length) own = label;
     }
     host.innerHTML = '<span class="examples-label">Example input on pipes</span>'
-      + usable.map((k) => button(k, labelOf(k))).join('') + (own && button(-1, own));
+      + usable.map((k) => button(k, labelOf(k, true))).join('') + (own && button(-1, own));
   };
   // The wrong result, in words where its picture looks like the expected one.
   const wrong = ({ expected, actual }: { expected: string; actual: string }, onWire: boolean): Outcome => {
