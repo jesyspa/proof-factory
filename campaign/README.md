@@ -22,12 +22,14 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 ### Teaching
 
 - Motivate each idea: the level that introduces it sets a task in which the idea is what the player needs.
-- Show a concrete case first, then let the player complete a half-built one, then let them build their own.
+- Let the player finish the concrete example on a half-built board before generalizing it. If the scene does all the work with a red arrow and the level opens on `p` and `q`, the player never gets to reason about the arrow.
+- Introduce a block when the player needs it. Check the move left to the player, not just the solution: a supplied block, a Match or inference can do the very thing the scene meant to teach. If a scene introduces two tools together, give the player a use for each.
 - Start gently. An early level's board is partly built and partly connected, so the player fills in what is missing. An idea that is hard to grasp waits until the player is at ease with what it builds on, and gets extra care.
 - A level relies only on what the player has met: every idea, type, word, control and move it uses is introduced earlier or in that level.
 - Each level keeps the expectations earlier levels set: it uses the construction the player was just shown and adds one thing to it.
 - Tell the player why: text connects each statement to the task.
 - A zone or blueprint appears where the player can see what it does for them.
+- When `→` first joins propositions, show that a proof of the implication is a function from one proof to the other. Read a mixed formula in groups: in `A → B ∧ C`, the whole `B ∧ C` is the result.
 - When `∀` first appears, show the Π zone and the proof blueprint together. Both send a result out the side, so trace what each pipe carries: the proposition one layer up, and a function that proves it below.
 - Example values make the lesson visible: they differ where the difference matters, and they vary from level to level.
 - Levels, examples and claims are set in the game's world of shapes, colors and parts wherever a concrete reading exists, so that the player can read a claim as a statement about something; bare letters such as p and q come once the idea has a concrete case.
@@ -39,7 +41,7 @@ Add or change a principle only when the operator agrees with it, and fix a probl
 - A scene introduces an idea that needs more than a pointer, and shows things as they look in the game.
 - A scene shows the problem before the solution: first what goes wrong without the idea, then the idea fixing it.
 - The game states each rule of the board as a rule where the player first meets it, such as that a value can feed any number of inputs and a pipe carries one value at a time.
-- Consecutive slides keep the board's scale and position, so only what changes moves, and each step shows its result.
+- Consecutive slides keep the board's scale and position, so only what changes moves, and each step shows its result. Check the parts inside the board too: an empty blueprint can shrink when filled. To explain a finished proof, keep one board and point out its parts in turn.
 - A scene that compares constructions, such as two blueprints and the Builds that use them, shows them all on one board for every beat, so that nothing moves while the captions take them in turn.
 - A scene points at what its caption talks about with the spotlight and with bubbles, and draws no frame around a port or block.
 - The beat that shows the solution keeps in view the inside of what it explains, rather than folding a zone into a closed box.
