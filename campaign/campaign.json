@@ -110,13 +110,16 @@
       ],
       "levels": [
         { "id": "add_on_top", "title": "One more shape" },
-        { "id": "swap_stack", "title": "Top and bottom" }
+        { "id": "swap_stack", "title": "Top and bottom" },
+        { "id": "two_inks", "title": "Two inks" },
+        { "id": "print_design", "title": "Print station" },
+        { "id": "packing_trays", "title": "Shipping trays" }
       ],
       "scenes": [
         { "id": "two_rules", "before": "add_on_top" },
         { "id": "opening_an_image", "before": "swap_stack", "title": "Opening an image" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 1, "step-count": 4 }
     },
     {
       "id": "NaturalNumbersAndRecursion",

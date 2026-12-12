@@ -46,6 +46,7 @@ const words: ReadonlyMap<string, [word: string, symbol?: string]> = new Map<stri
   ['Nat.succ', ['+1']],
   ['Shape.triangle', ['triangle']], ['Shape.square', ['square']], ['Shape.arrow', ['arrow']], ['Shape.turn', ['turn']],
   ['Color.red', ['red']], ['Color.blue', ['blue']], ['Color.yellow', ['yellow']], ['Image.paint', ['paint']], ['Image.stack', ['stack']],
+  ['Design.plain', ['plain']], ['Design.solid', ['solid']], ['Design.duo', ['duo']],
   ['Prod.mk', ['pair', '×']], ['Prod.fst', ['first', '×']], ['Prod.snd', ['second', '×']],
   ['Sum.inl', ['left', '⊕']], ['Sum.inr', ['right', '⊕']],
   ['Option.some', ['some']], ['Option.none', ['none']],

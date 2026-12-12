@@ -193,6 +193,9 @@ const paint = (c, s) => call('Image.paint', c, s);
 const stack = (top, bottom) => call('Image.stack', top, bottom);
 const redArrow = paint(red, arrow), blueTriangle = paint(blue, triangle), yellowSquare = paint(yellow, square);
 const twoImages = stack(blueTriangle, yellowSquare);
+const packedImages = [redArrow, twoImages, stack(redArrow, twoImages), stack(twoImages, redArrow),
+  stack(redArrow, stack(blueTriangle, twoImages)), stack(stack(redArrow, blueTriangle), twoImages)];
+const designInputs = [[blue, red, arrow], [yellow, blue, triangle], [red, yellow, turn(arrow)]];
 /** @param {Term} c */
 const paintWith = (c) => fn(shapeType, (s) => paint(c, s));
 /** @param {Term} c */
@@ -299,6 +302,12 @@ const suiteTable = {
     add_on_top: examples([[yellow, arrow, twoImages], [blue, square, redArrow]]),
     swap_stack: examples([[redArrow], [paint(blue, turn(square))], [twoImages],
       [stack(redArrow, twoImages)], [stack(twoImages, redArrow)]]),
+    two_inks: examples(designInputs),
+    print_design: examples(designInputs.flatMap(([ink, lower, shape]) => [
+      [call('Design.plain', shape), lower], [call('Design.solid', ink, shape), lower],
+      [call('Design.duo', ink, lower, shape), yellow],
+    ])),
+    packing_trays: examples(packedImages.map((image) => [image])),
   },
   NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(naturals, 'two', 'double', 'iterate'),
     half: examples([[zero], [one], [two], [three], [four]]),

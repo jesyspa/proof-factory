@@ -91,6 +91,9 @@ const goals = {
   InductiveTypes: {
     add_on_top: 'The result has the shape painted in the given color above the given image.',
     swap_stack: 'The top and bottom images of a stack trade places. A painted shape stays as it is.',
+    two_inks: 'The result saves the shape and both inks, with `upper` above `lower`.',
+    print_design: 'A plain design prints in the fallback ink and a solid design prints in its own ink. A duo prints the shape twice, in the two inks from top to bottom.',
+    packing_trays: 'The result is the number of trays needed after opening the outer stack and then opening any stack in either of its two parts. A painted shape needs one tray.',
   },
   NaturalNumbersAndRecursion: { ...only(choices, 'pred', 'try_pred', 'try_pred_twice', 'is_zero', 'add', 'mul'), ...only(numbers, 'two', 'double', 'iterate'),
     half: 'The result is half the number, rounded down.',
