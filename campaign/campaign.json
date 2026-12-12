@@ -306,10 +306,10 @@
       "track": "proofs",
       "levels": [
         { "id": "pick_claim", "title": "Arrow 3" },
-        { "id": "generalize", "title": "Every shape" },
+        { "id": "generalize", "title": "Every arrow" },
         { "id": "forall_trans", "title": "Ready to ship" },
         { "id": "some_number", "title": "A red arrow" },
-        { "id": "witness", "title": "Which value?" },
+        { "id": "witness", "title": "Dry paint" },
         { "id": "match_exists_build", "title": "Red paint" },
         { "id": "match_exists", "title": "One painted shape" },
         { "id": "not_exists", "title": "None passed" },
@@ -318,7 +318,8 @@
       ],
       "scenes": [
         { "id": "claim_from_number", "before": "pick_claim", "title": "A proposition about a number" },
-        { "id": "values", "before": "generalize", "title": "Propositions about values" },
+        { "id": "values", "before": "generalize", "title": "All the arrows" },
+        { "id": "every_part", "before": "forall_trans", "title": "Reports about parts" },
         { "id": "some_value", "before": "some_number", "title": "At least one" },
         { "id": "which_arrow", "before": "match_exists_build", "title": "Which arrow?" }
       ],
@@ -334,7 +335,7 @@
       "track": "proofs",
       "levels": [
         { "id": "excluded_middle", "title": "Whether or not" },
-        { "id": "by_contrapositive", "title": "Reversed if" },
+        { "id": "by_contrapositive", "title": "Red after all" },
         { "id": "de_morgan", "title": "One fails" },
         { "id": "not_not_elim", "title": "Without the two nots" },
         { "id": "forall_em", "title": "All or not" },

@@ -8,67 +8,69 @@
     {
       "id": "pick_claim",
       "title": "Arrow 3",
-      "intro": "The Build can give you a proof about any arrow. Its orange `n` port on {canvasLevel:1} takes the arrow’s number. The `3` that sets the goal can feed another port too.",
+      "intro": "The report covers every arrow, but the output needs a proof about just one. The Build’s orange port on {canvasLevel:1} takes the number of the arrow you want to check.",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : Q 3",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "noInfer": ["Build 0"],
       "start": "h _",
       "solution": "h 3",
-      "outro": "With `3` at the Build’s input, `Q n` became `Q 3`. As in `Batch 3`, the number is part of the type of the result.",
+      "outro": "The same number tells the Build which arrow to use and sets the type of the proof the Build gives back: `Q 3`.",
       "leanNote": "A function that takes a value and returns a proposition about it is called a predicate. Here `Q` is a predicate on numbers."
     },
     {
       "id": "generalize",
-      "title": "Every shape",
-      "intro": "Every shape is painted (`P x`) and dry (`Q x`). The Build can give both proofs, but which shape should it use? The blueprint has to work for whichever shape `x` comes through its wall.",
+      "title": "Every arrow",
+      "intro": "A report about arrow 3 would fit only when the blueprint gets `3`. Where can the Build get a number that’s right every time?",
       "kind": "theorem",
-      "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x ∧ Q x) : ∀ x, Q x",
-      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "fun x => And.right (h _)",
+      "statement": "(Q B : Nat → Prop) (h : ∀ n, Q n) : ∀ n, Q n ∨ B n",
+      "allows": { "constants": ["Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true, "numerals": true },
+      "start": "fun n => Or.inl (h _)",
       "noInfer": ["Build 0"],
-      "solution": "fun x => And.right (h x)",
-      "outro": "The board moved `x` to {canvasLevel:1} because `x` is part of the type `P x ∧ Q x`. Inside the blueprint you proved `Q x`, so the function on its right proves `∀ x, Q x`."
+      "solution": "fun n => Or.inl (h n)",
+      "outro": "The number from the wall moved to {canvasLevel:1} because it sets the type `Q n` of the proof. Whoever uses the function can choose the number. That’s what makes this a proof about every arrow."
     },
     {
       "id": "forall_trans",
       "title": "Ready to ship",
       "kind": "theorem",
-      "intro": "For a part `x`, `P x` means it passed inspection and `Q x` means it can ship. Every part passed, and any part that passed can ship. Which input gives the rule, and which gives the proof it needs?",
+      "intro": "Every part passed inspection, and any part that passed can ship. A rule about one part won’t accept a report about another. How can you make sure they agree?",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (hp : ∀ x, P x) : ∀ x, Q x",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun x => h x (hp x)",
-      "outro": "The same `x` went to both Builds, so the proof of `P x` from one fit the rule `P x → Q x` from the other."
+      "outro": "The same `x` went to both Builds, so the proof of `P x` from one fit the rule `P x → Q x` from the other. The blueprint makes the argument work for every part."
     },
     {
       "id": "some_number",
       "title": "A red arrow",
-      "intro": "Any red arrow would do, but the “witness” block already has `7`. The board works out from the goal that the block’s `P` stands for `Q`, so the port labeled `P 7` needs a proof of `Q 7`.",
+      "intro": "The “witness” block calls its condition `P`. Here the goal tells us that `P` is `Q`, so the port marked `P 7` needs a proof of `Q 7`. How can the report about every arrow help?",
       "kind": "theorem",
       "statement": "(Q : Nat → Prop) (h : ∀ n, Q n) : ∃ n, Q n",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "numerals": true },
       "solution": "Exists.intro 7 (h 7)",
       "start": "Exists.intro 7 _",
-      "noInfer": ["Build 0"]
+      "noInfer": ["Build 0"],
+      "outro": "The proof had to be about arrow 7 because that’s the number on “witness”. Once the two agree, the output can just say that some arrow is red."
     },
     {
       "id": "witness",
-      "title": "Which value?",
+      "title": "Dry paint",
       "kind": "theorem",
-      "intro": "This time “witness” already has the proof. Its type tells you which value belongs at the empty port on {canvasLevel:1}.",
-      "statement": "(α : Type) (P : α → Prop) (a : α) (h : P a) : ∃ x, P x",
-      "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "Exists.intro _ h",
+      "intro": "Both shapes are painted (`P`), but only one has a report that the paint is dry (`Q`). The inspector needs both facts about the same shape. Which shape belongs at the empty port on {canvasLevel:1}?",
+      "statement": "(α : Type) (P Q : α → Prop) (a b : α) (ha : P a) (hb : P b) (dry : Q b) : ∃ x, P x ∧ Q x",
+      "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "start": "Exists.intro _ _",
       "noInfer": ["Exists.intro 2"],
-      "solution": "Exists.intro a h",
+      "solution": "Exists.intro b (And.intro hb dry)",
+      "outro": "The proof of `Q b` picked out shape `b`. You also have a proof of `P a`, but nothing says that `a` and `b` are the same shape.",
       "leanNote": "In a proof of `∃ x, P x`, the value you supply is called the witness."
     },
     {
       "id": "match_exists_build",
       "title": "Red paint",
       "kind": "theorem",
-      "intro": "The rule can prove `Q` from any red arrow. The Match gives you both the arrow `w` and the proof of `P w`, but only inside the case.",
-      "statement": "(α : Type) (P : α → Prop) (Q : Prop) (he : ∃ x, P x) (h : ∀ x, P x → Q) : Q",
+      "intro": "The report doesn’t name an arrow. Inside the Match you have its number `w` and a proof that it’s red. The rule about red paint works for any number.",
+      "statement": "(P : Nat → Prop) (Q : Prop) (he : ∃ n, P n) (h : ∀ n, P n → Q) : Q",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match he with\n  | Exists.intro w k => _",
       "solution": "match he with\n  | Exists.intro w k => h w k",
@@ -78,10 +80,12 @@
       "id": "match_exists",
       "title": "One painted shape",
       "kind": "theorem",
-      "intro": "Earlier, every shape was painted and dry. This time you know that at least one shape is both. The same shape will do for the output, but the proof that goes with it has to change.",
+      "intro": "The inspector kept the report from “Dry paint” but lost the original labels. Can you make a new report that says at least one shape is painted, without finding out which one it was?",
       "statement": "(α : Type) (P Q : α → Prop) (h : ∃ x, P x ∧ Q x) : ∃ x, P x",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Exists.intro"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)"
+      "noInfer": ["Exists.intro 2"],
+      "solution": "match h with\n  | Exists.intro w k => Exists.intro w (And.left k)",
+      "outro": "The shape has a name only inside the Match. The new proof can leave because it says some shape is painted without mentioning that name."
     },
     {
       "id": "not_exists",
@@ -97,7 +101,7 @@
       "id": "forall_not",
       "title": "Every part failed",
       "kind": "theorem",
-      "intro": "This time you know that no part passed. The blueprint takes a part `x` and needs a proof of `¬P x`. That proof is itself a function: what would follow if `x` passed?",
+      "intro": "This time you know that no part passed. The blueprint takes a part `x` and needs a proof of `¬P x`. If `x` had passed, what report could you make about the whole batch?",
       "statement": "(α : Type) (P : α → Prop) (h : ¬∃ x, P x) : ∀ x, ¬P x",
       "allows": { "constants": ["Exists.intro"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "highlights": ["Exists.intro"],
@@ -189,16 +193,28 @@
         {
           "id": "b2",
           "text": "One blueprint can cover all the arrows. Inside, the “left” block needs a proof of “red” to give a proof of “red or blue”.",
-          "board": { "statement": "(Q B : Nat → Prop) (h : ∀ n, Q n) : ∀ n, Q n ∨ B n", "term": "fun n => Or.inl _" },
+          "board": {
+            "statement": "(Q B : Nat → Prop) (h : ∀ n, Q n) : ∀ n, Q n ∨ B n",
+            "term": "fun n => Or.inl (h _)",
+            "upper": true
+          },
           "bubble": { "text": "B n means arrow n is blue", "ports": ["output"] }
         },
         {
           "id": "b3",
-          "text": "The proof at the top works for any number, but a Build still needs to know which one. The empty port says `Q n`, so where could the number come from?"
-        },
+          "text": "The report at the top works for every arrow. Inside the blueprint we need a proof about the particular arrow numbered `n`, whatever number that turns out to be."
+        }
+      ],
+      "title": "All the arrows"
+    },
+    {
+      "id": "every_part",
+      "before": "forall_trans",
+      "title": "Reports about parts",
+      "beats": [
         {
           "id": "b4",
-          "text": "A proposition can be about a shape just as well as a number. If `x` is a shape, `P x` could mean “shape x is painted”.",
+          "text": "What if the report is about a part rather than a number? Here `x` is the part itself, and `P x` says it passed inspection.",
           "board": {
             "upper": true,
             "statement": "(α : Type) (P : α → Prop) (x : α) (h : P x) : P x",
@@ -208,11 +224,20 @@
         },
         {
           "id": "any_type",
-          "text": "Here `α` can be any type. For `x` of that type, `P x` is the proposition and the purple pipe carries its proof.",
+          "text": "The type of a part is called `α`. The pipe from `x` carries a part, while the purple pipe labeled `P x` carries a proof about it. The same board works for any type `α`.",
           "bubble": { "text": "A value and a proof about it", "ports": ["x", "h"] }
+        },
+        {
+          "id": "rule",
+          "text": "The shipping department needs a different report: `Q x` says part `x` can ship. A rule for every part turns the inspection report for that part into permission to ship it.",
+          "board": {
+            "statement": "(α : Type) (P Q : α → Prop) (h : ∀ x, P x → Q x) (hp : ∀ x, P x) : ∀ x, Q x",
+            "term": "_",
+            "focus": ["h", "output"]
+          },
+          "bubble": { "text": "For each part, a rule about that part", "ports": ["h"] }
         }
-      ],
-      "title": "Propositions about values"
+      ]
     },
     {
       "id": "some_value",
@@ -247,7 +272,7 @@
       "beats": [
         {
           "id": "b3",
-          "text": "Here `P n` means “arrow n is red”. A Match opens a proof of `∃ n, P n` to give a number `w` and a proof of `P w`.",
+          "text": "Here `P n` means “arrow n is red”. Can we tell whether arrow 2 is red? A Match opens the proof of `∃ n, P n` to give a number `w` and a proof of `P w`.",
           "board": {
             "statement": "(P : Nat → Prop) (h : ∃ n, P n) : P 2",
             "term": "match h with | Exists.intro w k => _"

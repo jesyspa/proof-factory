@@ -8,27 +8,28 @@
     {
       "id": "excluded_middle",
       "title": "Whether or not",
-      "intro": "Neither rule can run without a proof of its condition. The Match already supplies one in each case, and the rule for when `p` holds is already connected.",
+      "intro": "The orange port on “excluded middle” takes a proposition on {canvasLevel:1}. The inspector needs a proof of `Pass` in each case, but the two rules need different evidence.",
       "kind": "theorem",
-      "statement": "(p q : Prop) (hpq : p → q) (hnpq : ¬p → q) : q",
+      "statement": "(Red Pass : Prop) (onRed : Red → Pass) (onOther : ¬Red → Pass) : Pass",
       "allows": { "constants": ["Classical.em", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "start": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => _",
-      "solution": "match Classical.em p with\n  | Or.inl hp => hpq hp\n  | Or.inr hnp => hnpq hnp",
-      "outro": "You never learned whether `p` holds. A rule from each side to `q` was enough.",
+      "noInfer": ["Classical.em 0"],
+      "start": "match Classical.em _ with\n  | Or.inl a => _\n  | Or.inr b => _",
+      "solution": "match Classical.em Red with\n  | Or.inl a => onRed a\n  | Or.inr b => onOther b",
+      "outro": "Both cases ended with a proof of `Pass`. You settled the question of whether the part passed without settling the question of its color.",
       "leanNote": "Lean calls this rule `Classical.em`. It is the law of excluded middle: for any proposition, it or its negation holds."
     },
     {
       "id": "by_contrapositive",
-      "title": "Reversed if",
-      "intro": "The rule takes a proof of `¬q`, not the proof of `p` you have. The empty `Prop` port asks for a proposition whose two cases are useful: one can feed the output directly, and the other can feed the rule.",
+      "title": "Red after all",
+      "intro": "If the arrow isn’t red, the lamp stays off. You can see the light, but you can’t see the arrow. This time one of the two cases has to be impossible.",
       "kind": "theorem",
-      "statement": "(p q : Prop) (h : ¬q → ¬p) (hp : p) : q",
+      "statement": "(Red Lit : Prop) (h : ¬Red → ¬Lit) (on : Lit) : Red",
       "allows": { "constants": ["Or.inl", "Or.inr", "Classical.em"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "noInfer": ["Classical.em 0"],
-      "start": "match Classical.em _ with\n  | Or.inl hq => _\n  | Or.inr hnq => _",
-      "solution": "match Classical.em q with\n  | Or.inl hq => hq\n  | Or.inr hnq => nomatch (h hnq hp)",
-      "outro": "Where `q` fails, the rule turns the `¬q` into a `¬p`, which clashes with your `p`, so that case reaches `False` and can deliver anything.",
-      "leanNote": "This is proof by contrapositive: to get `q` from `p`, you use the rule that `¬q` gives `¬p`."
+      "start": "match Classical.em _ with\n  | Or.inl a => _\n  | Or.inr b => _",
+      "solution": "match Classical.em Red with\n  | Or.inl a => a\n  | Or.inr b => nomatch (h b on)",
+      "outro": "Either the arrow is red or the rule says the lamp is off. In the second case the light gives you a contradiction. A Match on that proof of `False` has no cases left to cover.",
+      "leanNote": "This is proof by contrapositive. To prove that `p` implies `q`, it suffices to show that `¬q` implies `¬p`."
     },
     {
       "id": "de_morgan",
@@ -60,9 +61,10 @@
       "id": "forall_em",
       "title": "All or not",
       "kind": "theorem",
-      "intro": "The “excluded middle” block already takes its proposition from the bare right port of the zone marked `Π`. The empty result inside the zone needs a proposition about the number from its wall, and `P` can supply one for any number.",
-      "statement": "(P : Nat → Prop) : (∀ (n : Nat), P n) ∨ ¬(∀ (n : Nat), P n)",
-      "allows": { "constants": ["Nat", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
+      "intro": "This time the record says which trays have faults: `Faulty n` means there’s a faulty part on tray `n`. The `Π` zone on {canvasLevel:1} needs a proposition that says tray `n` is clear.",
+      "statement": "(Faulty : Nat → Prop) : (∀ (n : Nat), ¬Faulty n) ∨ ¬(∀ (n : Nat), ¬Faulty n)",
+      "allows": { "constants": ["Nat", "Not", "Classical.em", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "pi": true },
+      "highlights": ["Not"],
       "startingBlocks": [
         {
           "id": "em",
@@ -78,8 +80,8 @@
         { "id": "nat", "kind": "const", "name": "Nat", "in": "forall", "apply": 0, "x": 0, "y": 0, "level": 2 }
       ],
       "noInfer": ["Classical.em 0", "Build 0"],
-      "solution": "Classical.em (∀ (n : Nat), P n)",
-      "outro": "The whole `∀` proposition is the value fed to “excluded middle” on {canvasLevel:1}; its type is `Prop` on {canvasLevel:2}. The not in the output applies to the whole “every number” proposition, not to each number separately."
+      "solution": "Classical.em (∀ (n : Nat), ¬Faulty n)",
+      "outro": "The pipe on the right of `Π` carries the whole proposition: every tray is clear. The other possibility says that not every tray is clear. Even one faulty part would be enough for that."
     },
     {
       "id": "no_counterexample",
@@ -112,32 +114,32 @@
       "beats": [
         {
           "id": "b4",
-          "text": "Here `r` says the arrow is red and `s` says the part passes inspection. One rule clears the part if the arrow is red, the other if it isn’t. We don’t know which rule applies.",
+          "text": "The inspector can’t see the arrow on the underside of a part. One rule clears the part if the arrow is red, the other if it isn’t. We don’t know which rule applies.",
           "board": {
             "upper": true,
-            "statement": "(r s : Prop) (hrs : r → s) (hnrs : ¬r → s) : s",
+            "statement": "(Red Pass : Prop) (onRed : Red → Pass) (onOther : ¬Red → Pass) : Pass",
             "term": { "detached": "_" },
-            "focus": ["hrs", "hnrs", "output"]
+            "focus": ["onRed", "onOther", "output"]
           }
         },
         {
           "id": "b2",
-          "text": "The “excluded middle” block supplies a proof that the arrow is red or isn’t red: there’s no third possibility. Fed the proposition `r`, it gives a proof of `r ∨ ¬r`, not a proof of either side on its own.",
+          "text": "The arrow is red or it isn’t. There’s no third possibility. The “excluded middle” block takes a proposition and gives us a proof that either it or its negation holds.",
           "board": {
             "upper": true,
-            "statement": "(r s : Prop) (hrs : r → s) (hnrs : ¬r → s) : s",
-            "term": { "detached": "Classical.em r" },
-            "focus": ["r", "Classical.em"]
+            "statement": "(Red Pass : Prop) (onRed : Red → Pass) (onOther : ¬Red → Pass) : Pass",
+            "term": { "detached": "Classical.em _" },
+            "focus": ["Red", "Classical.em"]
           }
         },
         {
           "id": "b3",
-          "text": "A Match gives you a proof of `r` in one case and a proof of `¬r` in the other. If both cases can prove `s`, it doesn’t matter which one holds.",
+          "text": "The Match opens that “or”. The question marks will change when we choose a proposition. For `Red`, we’d get a proof of `Red` on the left and a proof of `¬Red` on the right.",
           "board": {
             "upper": true,
-            "statement": "(r s : Prop) (hrs : r → s) (hnrs : ¬r → s) : s",
-            "term": "match Classical.em r with\n  | Or.inl a => _\n  | Or.inr b => _",
-            "focus": ["a", "b", "output"]
+            "statement": "(Red Pass : Prop) (onRed : Red → Pass) (onOther : ¬Red → Pass) : Pass",
+            "term": "match Classical.em _ with\n  | Or.inl a => _\n  | Or.inr b => _",
+            "focus": ["Classical.em", "output"]
           }
         }
       ]
@@ -153,17 +155,22 @@
         },
         {
           "id": "b1",
-          "text": "Here `Q n` says tray number `n` contains a faulty part, so `∀ n, ¬Q n` says every tray is free of faulty parts. As in the numbered-arrow example, the `Π` zone sends out the proposition, while a blueprint would send out a proof of it.",
-          "board": { "statement": "(Q : Nat → Prop) : Prop", "term": "∀ (n : Nat), ¬Q n", "focus": ["output"] }
+          "text": "Here `Clear n` means tray `n` is free of faults. A Build makes that proposition for the number from the wall. The pipe on the right of `Π` carries the proposition about all the trays, `∀ n, Clear n`.",
+          "board": { "statement": "(Clear : Nat → Prop) : Prop", "term": "∀ (n : Nat), Clear n", "focus": ["output"] }
         },
         {
           "id": "inside",
-          "text": "The number `n` comes from the wall on {canvasLevel:1}, so the `Nat` block above it gives its type on {canvasLevel:2}. The Build takes that number and makes `Q n`, and the `Not` block turns it into the proposition `¬Q n` that fills the inside result.",
+          "text": "A blueprint proving this would need evidence for every tray. Here we’re only asking the question. A `Π` zone needs a proposition inside, even if we don’t know whether it’s true.",
           "board": {
-            "statement": "(Q : Nat → Prop) : Prop",
-            "term": "∀ (n : Nat), ¬Q n",
-            "focus": ["n", "Nat", "Not"]
+            "statement": "(Clear : Nat → Prop) : Prop",
+            "term": "∀ (n : Nat), Clear n",
+            "focus": ["n", "Clear"]
           }
+        },
+        {
+          "id": "fault",
+          "text": "Some inspectors record faults instead. If `Faulty 3` says tray 3 has a fault, the “Not” block makes `¬Faulty 3`, the proposition that tray 3 is clear.",
+          "board": { "statement": "(Faulty : Nat → Prop) : Prop", "term": "¬Faulty 3", "focus": ["Not"] }
         }
       ]
     }
