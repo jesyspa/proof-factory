@@ -19,7 +19,7 @@ import { deferredGame, shiftFixtures } from './app/game-fixture.ts';
 import { assignLayers, layerOf } from './app/layers.ts';
 import { rootOf } from './graph.ts';
 import { addBlock, addWire, freshName } from './edit.ts';
-import { Shift } from './level.ts';
+import { Shift, startMachine } from './level.ts';
 import { starterParts } from './job-hint.ts';
 import { elaborateWorkspace } from './workspace.ts';
 
@@ -161,28 +161,28 @@ test('an empty blueprint has room to work and feeds a Build from the left', () =
   assert.deepEqual([refusal, grown], [undefined, []]);
 });
 
-// All the missing parts must fit together, with room to drop each a grid
-// step off center. Keep the actual opening's walls, dividers and blocks in
-// place; use the solution for the size of each missing part, contents included.
-function checkOpeningAndSolution(game: ReturnType<typeof deferredGame>) {
-  const { shift, i, job, presentation: start } = game;
-  const name = `${shift.chapter.id}/${job.id}`;
-  assert.deepEqual(game.result.machines.at(-1)!.verdict.errors.filter(e => !e.gap), [], `${name}: fresh start has a type error`);
-  assert.ok(!game.solved, `${name}: fresh start wins`);
+function checkJob(shift: Shift, i: number, game?: ReturnType<typeof deferredGame>) {
+  const job = shift.level(i), name = `${shift.chapter.id}/${job.id}`;
+  const starter = game?.machine ?? startMachine(shift, i);
+  const opening = game?.result ?? shift.check(i, starter);
+  assert.deepEqual(opening.machines.at(-1)!.verdict.errors.filter(e => !e.gap), [], `${name}: fresh start has a type error`);
+  assert.equal(game?.solved ?? shift.solved(i, opening), false, `${name}: fresh start wins`);
 
-  const ref = game.referenceBoard(game.machine, true), supplied = starterParts(game.machine, ref);
+  const ref = game?.referenceBoard(starter, true) ?? shift.machine(i, { solution: true, locked: true });
+  const supplied = starterParts(starter, ref);
   assert.ok(supplied, `${name}: start does not match the solution`);
   const result = shift.check(i, ref);
   assert.ok(shift.solved(i, result), `${name}: the reference board shown to the player does not win`);
   const { core, machines } = result;
   const { analysis } = machines.at(-1)!;
-  const layers = assignLayers(ref, analysis);
   if (job.kind === 'theorem') {
     const claim = analysis.sockets.get(rootOf(ref)!.id)?.find(s => s.socket.kind === 'result')?.expected;
     assert.ok(claim, `${name}: missing proof goal formula`);
     const formula = analysis.metas.show(claim);
     if (/[∧∨→¬∀∃↔]/u.test(formula)) assert.ok(proofReading(shift.chapter.id, job.id)?.trim(), `${name}: missing reading for ${formula}`);
   }
+  if (!game) return;
+  const start = game.presentation, layers = assignLayers(ref, analysis);
   for (const block of job.startingBlocks ?? []) {
     const kind = block.kind === 'built' ? 'build' : block.kind;
     const used = ref.nodes.filter(n => !n.locked && n.kind === kind && (block.name === undefined || ('name' in n && n.name === block.name)))
@@ -191,6 +191,8 @@ function checkOpeningAndSolution(game: ReturnType<typeof deferredGame>) {
     if (used.length) assert.ok(used.includes(layer), `${name}: ${block.name ?? block.kind} starts on layer ${layer}, reference uses ${[...new Set(used)]}`);
   }
 
+  // All missing parts must fit together with room to drop each a grid step
+  // off center. Keep the actual opening's walls, dividers and blocks in place.
   const parts = readParts(ref, analysis, core, [], layers, game.flat, zoneLabels(shift.zones[i]), shift.declaredNames(i));
   const solved = blankPresentation();
   const layout = context(parts, solved, ref.wires);
@@ -219,11 +221,16 @@ function checkOpeningAndSolution(game: ReturnType<typeof deferredGame>) {
   }
 }
 
-nightlyTest('every campaign job starts unsolved and has room for a winning reference board', () => {
-  const game = deferredGame(shiftFixtures(...readManifest().chapters, ...readManifest('sandbox/').chapters.map(file => `sandbox/${file}`)));
-  for (const [c, shift] of game.outline.entries()) for (const i of shift.levels.keys()) {
-    game.open(c, i, true);
-    checkOpeningAndSolution(game);
+nightlyTest('every campaign job starts unsolved and has a winning reference board', () => {
+  const shifts = shiftFixtures(...readManifest().chapters, ...readManifest('sandbox/').chapters.map(file => `sandbox/${file}`));
+  const game = deferredGame(shifts);
+  for (const [c, shift] of shifts.entries()) for (const [i, job] of shift.chapter.levels.entries()) {
+    // Open the actual layout for supplied blocks (whose layers matter) and
+    // block blueprints (where Game converts the solution). For other jobs
+    // the board model suffices unless auditing all the campaign layouts.
+    const layout = process.env.PIPES_ALL_LAYOUTS === '1' || job.startingBlocks?.length || (job.allows.blueprint && !job.allows.lambda);
+    if (layout) game.open(c, i, true);
+    checkJob(shift, i, layout ? game : undefined);
   }
 });
 

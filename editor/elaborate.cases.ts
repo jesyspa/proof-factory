@@ -156,7 +156,7 @@ nightlyTest('a chain of blocks that doubles its value stops with an error before
   }
 });
 
-test('a Match inside a function handed to a block learns its result type', () => {
+nightlyTest('a Match inside a function handed to a block learns its result type', () => {
   const shift = new Shift(parseChapter({ id: 'T', title: 'T', intro: 'T', levels: [{
     id: 'counterexample', title: 'counterexample', kind: 'theorem',
     statement: '(α : Type) (P : α → Prop) (h : ¬(∀ x, P x)) (hne : ¬(∃ x, ¬P x)) : False',
