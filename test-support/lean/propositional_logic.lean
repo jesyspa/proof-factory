@@ -20,6 +20,9 @@ theorem cases (Red : Prop) (Lit : Prop) (Open : Prop) (signal : Red ∨ Lit) (se
   | Or.inl a => sensor a
   | Or.inr b => lamp b
 
+theorem signal_rule (Red : Prop) (Lit : Prop) (Open : Prop) (lamp : Lit) (gate : Red → Open) : Red → Lit ∧ Open :=
+  fun (arrow : Red) => And.intro lamp (gate arrow)
+
 theorem compose (Red : Prop) (Lit : Prop) (Open : Prop) (sensor : Red → Lit) (gate : Lit → Open) : Red → Open :=
   fun (a : Red) => gate (sensor a)
 

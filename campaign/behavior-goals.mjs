@@ -203,6 +203,7 @@ const readings = {
     end_signals: 'the arrow is red and the gate is open',
     both_panels: 'the arrow is red or the lamp is lit, and the lamp is lit or the gate is open',
     cases: 'the gate is open',
+    signal_rule: 'if the arrow is red, then the lamp is lit and the gate is open',
     compose: 'if the arrow is red, then the gate is open',
     from_curried: 'if the arrow is red and the lamp is lit, then the gate is open',
     modus_tollens: 'the arrow is not red',

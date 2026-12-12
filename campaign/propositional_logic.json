@@ -51,20 +51,19 @@
       "highlights": ["And.left", "And.right"],
       "start": "And.intro _ _",
       "solution": "And.intro (And.left front) (And.right back)",
-      "outro": "The scene used “second” and “first” to get two proofs about the lamp. You used the same blocks the other way around to leave the lamp out.",
+      "outro": "The lamp came second in one report and first in the other. Taking the first proof from the arrow report and the second from the gate report left the lamp out.",
       "leanNote": "Lean writes “first” and “second” as `And.left` and `And.right`."
     },
     {
       "id": "both_panels",
       "title": "Two panels",
       "kind": "theorem",
-      "intro": "The two panels list different conditions. The only report you have says the lamp is lit. Is that enough to satisfy both panels?",
+      "intro": "The only report says the lamp is lit. The two panels list the lamp in different places. Can that one report serve them both?",
       "statement": "(Red Lit Open : Prop) (lamp : Lit) : (Red ∨ Lit) ∧ (Lit ∨ Open)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Or.inl", "Or.inr"],
-      "start": "And.intro _ _",
+      "highlights": ["And.intro", "Or.inl", "Or.inr"],
       "solution": "And.intro (Or.inr lamp) (Or.inl lamp)",
-      "outro": "One proof served both panels. The lamp was on the right of `Red ∨ Lit` and on the left of `Lit ∨ Open`. You didn’t need to know the arrow’s color or whether the gate was open.",
+      "outro": "The lamp was on the right of `Red ∨ Lit` and on the left of `Lit ∨ Open`. You didn’t need to know the arrow’s color or whether the gate was open.",
       "leanNote": "Lean calls “left” and “right” `Or.inl` and `Or.inr`."
     },
     {
@@ -80,15 +79,25 @@
       "leanNote": "This is proof by cases."
     },
     {
+      "id": "signal_rule",
+      "title": "If it’s red",
+      "kind": "theorem",
+      "intro": "The lamp is already on. The gate opens for a red arrow. Which proof can come from outside the blueprint, and which one will you only have inside?",
+      "statement": "(Red Lit Open : Prop) (lamp : Lit) (gate : Red → Open) : Red → Lit ∧ Open",
+      "allows": { "constants": ["And.intro", "And.left", "And.right"], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
+      "start": "fun arrow => And.intro _ (gate _)",
+      "solution": "fun arrow => And.intro lamp (gate arrow)",
+      "outro": "You proved an “if” without proving that the arrow is red. Whoever uses the function supplies that proof and gets both reports back."
+    },
+    {
       "id": "compose",
       "title": "Chained ifs",
       "kind": "theorem",
-      "intro": "On this line a red arrow lights the lamp, and the lamp opens the gate. The blueprint gets a proof of `Red` through its wall. The waiting Build needs a proof of `Lit`.",
+      "intro": "On the next line, the gate responds to the lamp, not the arrow. A red arrow lights the lamp. Can you make a rule for the gate that starts with the arrow’s color?",
       "statement": "(Red Lit Open : Prop) (sensor : Red → Lit) (gate : Lit → Open) : Red → Open",
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
-      "start": "fun a => gate _",
       "solution": "fun a => gate (sensor a)",
-      "outro": "You’ve proved a rule without waiting for an arrow to go past. The function on the right can turn any proof of `Red` into a proof of `Open`.",
+      "outro": "Inside the blueprint you needed the lamp to connect the two rules. Outside, the new rule goes straight from `Red` to `Open`.",
       "leanNote": "This is transitivity of implication. The same proof works for any three propositions."
     },
     {
@@ -187,7 +196,6 @@
       "intro": "Both sides of the output need a proof of `p`. The open Match gives you one, but what tells you whether to pair it with a proof of `q` or a proof of `r`?",
       "statement": "(p q r : Prop) (h : p ∧ (q ∨ r)) : (p ∧ q) ∨ (p ∧ r)",
       "allows": { "constants": ["And.intro", "And.left", "And.right", "Or.inl", "Or.inr"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["And.intro"],
       "start": "match h with\n  | And.intro hp hqr => _",
       "solution": "match h with\n  | And.intro hp hqr => match hqr with\n    | Or.inl hq => Or.inl (And.intro hp hq)\n    | Or.inr hr => Or.inr (And.intro hp hr)"
     },
@@ -346,6 +354,16 @@
           "id": "right",
           "text": "If we know only that the lamp is lit, “right” works instead. The proof comes from the other side, but the output is the same.",
           "board": { "statement": "(Red Lit : Prop) (light : Lit) : Red ∨ Lit", "term": "Or.inr light", "play": "run" }
+        },
+        {
+          "id": "two_panels",
+          "text": "A second panel asks for a lit lamp or an open gate. The parentheses keep each panel’s condition together. The `∧` between them says the inspector wants both.",
+          "board": {
+            "statement": "(Red Lit Open : Prop) (lamp : Lit) : (Red ∨ Lit) ∧ (Lit ∨ Open)",
+            "term": "_",
+            "focus": ["output"]
+          },
+          "bubble": { "text": "One “or” for each panel", "ports": ["output"] }
         }
       ]
     },
@@ -356,7 +374,7 @@
       "beats": [
         {
           "id": "b1",
-          "text": "The panel sends us its proof of `Red ∨ Lit`. Which signal did it use? Unlike a proof of “and”, a proof of “or” carries just one of the two proofs.",
+          "text": "Now the first panel sends us a proof of `Red ∨ Lit`. Which signal did it use? Unlike a proof of “and”, a proof of “or” carries just one of the two proofs.",
           "board": {
             "statement": "(Red Lit Open : Prop) (signal : Red ∨ Lit) (sensor : Red → Open) (lamp : Lit → Open) : Open",
             "term": "match signal with | Or.inl a => _ | Or.inr b => _",
@@ -376,38 +394,39 @@
     },
     {
       "id": "make_if",
-      "before": "compose",
+      "before": "signal_rule",
       "title": "Proving an if",
       "beats": [
         {
           "id": "b1",
-          "text": "We know the lamp is lit. Nobody has told us the color of the arrow. Can we still prove that if the arrow is red, then both signals are present?",
+          "text": "The lamp is on, and a red arrow would open the gate. The inspector wants a guarantee: if the arrow is red, the lamp is on and the gate is open. Do we have to wait for a red arrow?",
           "board": {
-            "statement": "(Red Lit : Prop) (lamp : Lit) : Red → Red ∧ Lit",
-            "term": "fun arrow => And.intro arrow lamp",
-            "focus": ["lamp", "output"]
+            "statement": "(Red Lit Open : Prop) (lamp : Lit) (gate : Red → Open) : Red → Lit ∧ Open",
+            "term": "fun arrow => And.intro _ (gate _)",
+            "focus": ["lamp", "gate", "output"]
           }
         },
         {
           "id": "group",
-          "text": "The output `Red → Red ∧ Lit` groups as `Red → (Red ∧ Lit)`. The whole “and” is the result. We don’t need a proof of `Red` until someone uses the rule.",
-          "bubble": { "text": "If Red, then both Red and Lit", "ports": ["output"] }
+          "text": "The output `Red → Lit ∧ Open` groups as `Red → (Lit ∧ Open)`. The whole “and” is the result. If we’re given a proof of `Red`, we owe both reports.",
+          "bubble": { "text": "If Red, then both Lit and Open", "ports": ["output"] }
         },
         {
           "id": "function",
-          "text": "In “Red arrow” a Build used a rule as a function. To prove a rule, we make a function. Its blueprint has a port on the wall for the proof of `Red` that someone will supply later.",
+          "text": "A proof of an “if” is a function from one proof to another. In “Red arrow” we used one in a Build. Here we make one, so the proof of `Red` comes through the blueprint wall.",
           "board": {
-            "statement": "(Red Lit : Prop) (lamp : Lit) : Red → Red ∧ Lit",
-            "term": "fun arrow => And.intro arrow lamp",
+            "statement": "(Red Lit Open : Prop) (lamp : Lit) (gate : Red → Open) : Red → Lit ∧ Open",
+            "term": "fun arrow => And.intro _ (gate _)",
             "focus": ["arrow"]
           }
         },
         {
           "id": "b2",
-          "text": "Inside, “both” combines that proof with the proof of `Lit` from outside. The side port sends out the whole function, a proof of `Red → (Red ∧ Lit)`.",
+          "text": "Inside, the bottom port takes a proof of `Lit ∧ Open` from “both”. The port on the right sends out the whole function, a proof of `Red → (Lit ∧ Open)`.",
           "board": {
-            "statement": "(Red Lit : Prop) (lamp : Lit) : Red → Red ∧ Lit",
-            "term": "fun arrow => And.intro arrow lamp"
+            "statement": "(Red Lit Open : Prop) (lamp : Lit) (gate : Red → Open) : Red → Lit ∧ Open",
+            "term": "fun arrow => And.intro _ (gate _)",
+            "focus": ["And.intro", "output"]
           }
         }
       ]
