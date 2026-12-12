@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { paletteUseProblems } from '../campaign/lints.mjs';
 import { readManifest } from '../campaign/read.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
-import { nightlyTest } from '../test-support/nightly.ts';
+import { checkLean } from '../core/run-lean.ts';
+import { exportTest, nightlyTest } from '../test-support/nightly.ts';
 import { shiftFixtures } from './app/game-fixture.ts';
 import { sceneLayout } from './app/scenes/draw.ts';
 import { campaignWorkspace } from './campaign.ts';
@@ -34,7 +35,7 @@ nightlyTest('campaign scenes and examples are valid and reference solutions use 
 
 // The campaign export sweep covers the playable shifts; the fixtures include
 // board constructions that do not occur there.
-nightlyTest('board and container fixtures use their palettes and export to Lean', () => {
+exportTest('board and container fixtures use their palettes and export to Lean', () => {
   for (const shift of shiftFixtures('fixtures/zones.json', 'fixtures/boards.json')) {
     const { chapter } = shift;
     assert.deepEqual(paletteUseProblems(chapter, shift.zones), [], chapter.id);
@@ -44,6 +45,6 @@ nightlyTest('board and container fixtures use their palettes and export to Lean'
       assert.deepEqual(verdict.errors, [], `${chapter.id}/${analysis.name}`);
       assert.ok(verdict.lean, `${chapter.id}/${analysis.name}: missing export`);
     }
-    leanAccepts(result.lean, { warnings: true });
+    if (checkLean) leanAccepts(result.lean, { warnings: true });
   }
 });

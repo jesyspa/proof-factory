@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { parseNoInfer } from '../campaign/no-infer.mjs';
 import type { DeclaredType, Level } from '../campaign/schema.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
-import { runLean } from '../core/run-lean.ts';
+import { checkLean, runLean } from '../core/run-lean.ts';
 import { app, constant, lam, variable } from '../core/terms.ts';
-import { nightlyTest as test } from '../test-support/nightly.ts';
+import { exportTest as test, leanTest } from '../test-support/nightly.ts';
 import { addBlock, addWire, fresh, removeNode, removeWire, syncArms } from './edit.ts';
 import { rootOf } from './graph.ts';
 import type { ConstNode, End, Machine, Outlet, Socket, Workspace } from './graph.ts';
@@ -32,7 +32,7 @@ function exportsToLean(a: WorkspaceResult) {
     assert.deepEqual(verdict.errors, [], analysis.name);
     assert.ok(verdict.definition && verdict.lean, analysis.name);
   }
-  leanAccepts(a.lean, { warnings: true });
+  if (checkLean) leanAccepts(a.lean, { warnings: true });
 }
 
 function wire(m: Machine, from: End<Outlet>, node: string, port: Socket) {
@@ -143,7 +143,7 @@ test('fixed Nat addition elaborates with an alias operand, even in a draft', () 
   assert.equal(draft.rejectedLean, undefined);
   assert.ok(draft.draftLean);
   assert.match(draft.draftLean, /sorry/);
-  leanAccepts(draft.draftLean, { warnings: true });
+  if (checkLean) leanAccepts(draft.draftLean, { warnings: true });
 });
 
 test('a numeral retains its Nat type when returned at an alias type', () => {
@@ -456,7 +456,7 @@ test('a value from outside a Match arm is printed with the arm’s refinement', 
   assert.match(a.lean, /Eq\.refl _ => Eq\.refl a/);
 });
 
-test('Lean rejects the mismatched proof in the exported candidate', () => {
+leanTest('Lean rejects the mismatched proof in the exported candidate', () => {
   const a = machines([
     level('add', '(m n : Nat) : Nat', 'match n with | Nat.zero => m | Nat.succ k => Nat.succ (add m k)'),
     level('addZero', '(n : Nat) : add 0 n = n', `match n with

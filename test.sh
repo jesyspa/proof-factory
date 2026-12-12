@@ -10,13 +10,21 @@ python3 -I "$_scratch_lib/substrate/testkit/private_scratch.py" verify
 unset _scratch_lib
 cd "$SCRIPT_DIR"
 
+# Node's test runner interprets extra arguments as paths. Forward the opt-in
+# to test workers, never inheriting it from a caller's environment.
+export PIPES_TEST_FLAGS=
+if [[ ${1:-} == --check-lean ]]; then
+    export PIPES_TEST_FLAGS=$1
+    shift
+fi
+
 # The timeouts only stop hung runs; the time budget is in AGENTS.md.
 limit=18s
-[[ ${BOTS_RUN_SLOW:-} != 1 ]] || limit=120s
+[[ ${BOTS_RUN_SLOW:-} != 1 && -z $PIPES_TEST_FLAGS ]] || limit=120s
 # --browser runs only the browser smoke, on a fresh build.
 browser=(timeout --kill-after=1s 60s node test-support/browser-smoke.mjs)
 if [[ ${1:-} == --browser ]]; then
-    if [[ $# != 1 ]]; then
+    if [[ $# != 1 || -n $PIPES_TEST_FLAGS ]]; then
         echo 'Usage: ./test.sh --browser' >&2
         exit 2
     fi

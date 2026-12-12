@@ -18,7 +18,7 @@ Write erasable TypeScript only (no enums, namespaces or parameter properties): N
 | `campaign.ts` | The campaign chapters as workspaces. The authoring format and its parsers are `campaign/schema.mjs`, and the Node reader is `campaign/read.mjs`. |
 | `wired-start.ts` | Starting blocks with their piping: reading them onto a board and writing a board as them. |
 | `start-term.ts` | A board as a level authors it (`start`, `startingBlocks`), and the names board comments give elements. |
-| `fuzz.ts` | Random edits to the campaign solutions; checks that Lean accepts what the elaborator accepts and rejects what it rejects. Run `node fuzz.ts [runs] [edits] [seed]` by hand. A rejection counts only when a fault is in a block the definition uses, is not an unpiped input whose value inference found, and is not in a piped motive or index, which the Lean printer leaves out. |
+| `fuzz.ts` | Random edits to the campaign solutions; checks that Lean accepts what the elaborator accepts and rejects what it rejects. Run `node fuzz.ts --check-lean [runs] [edits] [seed]` by hand. A rejection counts only when a fault is in a block the definition uses, is not an unpiped input whose value inference found, and is not in a piped motive or index, which the Lean printer leaves out. |
 
 ## The editor (`app/`)
 

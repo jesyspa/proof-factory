@@ -47,11 +47,12 @@ Put a reverse proxy in front that allows request bodies up to 4 MiB. The systemd
 
 ## Tests
 
-The tests need Node.js 26. The nightly suite also needs Lean `leanprover/lean4:v4.33.0` through elan. Run `./worktree-setup.sh` to install the editor's dependencies.
+The tests need Node.js 26. Run `./worktree-setup.sh` to install the editor's dependencies. Only `--check-lean` needs Lean `leanprover/lean4:v4.33.0` through elan.
 
 - `./test.sh` runs TypeScript's incremental checker and the fast suite, including the server, gameplay and the game's own proof checker. Budget: 5 seconds.
-- `BOTS_RUN_SLOW=1 ./test.sh` also checks the campaign and board exports, compares accepted and rejected boards with Lean, and builds and runs the browser smoke test. Budget: 15 seconds, including the browser build and smoke. Promotion runs this command once.
-- To compare random board edits with Lean, run `node editor/fuzz.ts [runs] [edits] [seed]` separately. The nightly suite uses fixed examples so a change in campaign order cannot change which mistakes it checks.
+- `BOTS_RUN_SLOW=1 ./test.sh` also checks the campaign and board exports locally, then builds and runs the browser smoke test. Budget: 15 seconds, including the browser build and smoke. Promotion runs this command once. Neither command starts Lean.
+- `./test.sh --check-lean` adds compiler checks to the fast suite. Use `BOTS_RUN_SLOW=1 ./test.sh --check-lean` to add them to the nightly suite, or put the flag before paths for a targeted run, e.g. `./test.sh --check-lean editor/lean-agreement.cases.ts`.
+- To compare random board edits with Lean, run `node editor/fuzz.ts --check-lean [runs] [edits] [seed]` separately.
 - For a campaign edit, run `PIPES_ALL_LAYOUTS=1 BOTS_RUN_SLOW=1 ./test.sh campaign/campaign.cases.mjs editor/campaign.cases.ts editor/level.cases.ts`. This checks all chapters without launching the browser. It also checks room for the solution on every board. Nightly checks every start and solution, but only measures room on boards with supplied blocks or block-only blueprints.
 - For a targeted rerun, use `./test.sh editor/gameplay.cases.ts` or `BOTS_RUN_SLOW=1 ./test.sh editor/level.cases.ts`. With paths or Node test flags, the script runs only the requested tests without type-checking or browser smoke. Set `BOTS_RUN_SLOW=1` if the tests are nightly.
 - `./test.sh --browser` builds the browser modules and runs only the smoke test. Both browser commands need Playwright and system Chromium, or `CHROMIUM` set to a Chromium binary.

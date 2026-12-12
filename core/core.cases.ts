@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nightlyTest } from '../test-support/nightly.ts';
+import { leanTest } from '../test-support/nightly.ts';
 import { CheckError } from './checker.ts';
 import { printDefinition, printInductive } from './lean.ts';
 import { leanCore } from './prelude.ts';
@@ -72,7 +72,7 @@ function addZero(base = refl(nat, zero)) {
   ]));
 }
 
-nightlyTest('alpha equality compares independent Match terms with arm-local renaming', () => {
+leanTest('alpha equality compares independent Match terms with arm-local renaming', () => {
   const build = (hint: string, step: (n: Var, k: Var) => Term) => {
     const n = variable(hint), k = variable(hint);
     return lam(n, nat, match(n, [], lam(variable(), nat, nat), [
@@ -142,7 +142,7 @@ test('substitution and Self replacement preserve Match arm binder identity', () 
   assert.ok(!occurs(free, rewritten));
 });
 
-nightlyTest('A–F type-check and compile together in Lean 4.33', () => {
+leanTest('A–F type-check and compile together in Lean 4.33', () => {
   const core = leanCore();
   const examples = [reflexive(), symmetric(), unpack(), swapAnd(), add(), addZero()];
   const source = examples.map((example) => {
@@ -154,7 +154,7 @@ nightlyTest('A–F type-check and compile together in Lean 4.33', () => {
   leanAccepts(source.join('\n'));
 });
 
-nightlyTest('prints the logic constants Lean declares with implicit arguments', () => {
+leanTest('prints the logic constants Lean declares with implicit arguments', () => {
   const core = leanCore();
   const p = variable('p'), q = variable('q'), h = variable('h'), hp = variable('hp'), hn = variable('hn');
   const a = variable('a'), b = variable('b'), e = variable('e');
@@ -222,7 +222,7 @@ test('rejects a proof of the wrong equation after reduction', () => {
     { name: CheckError.name, message: /Arm Nat.zero: type mismatch/ });
 });
 
-nightlyTest('prints higher sorts, non-literal motives, and empty matches', () => {
+leanTest('prints higher sorts, non-literal motives, and empty matches', () => {
   const core = leanCore();
   const h = variable('h'), f = variable('motive'), t = variable('ignore');
   core.addDefinition({ name: 'sortAlias', type: Type1, body: Type });
@@ -232,7 +232,7 @@ nightlyTest('prints higher sorts, non-literal motives, and empty matches', () =>
   leanAccepts(['sortAlias', 'absurdNat'].map((n) => printDefinition(core, n)).join('\n'));
 });
 
-nightlyTest('keeps Greek binder names, which Lean accepts, and replaces λ', () => {
+leanTest('keeps Greek binder names, which Lean accepts, and replaces λ', () => {
   const core = leanCore();
   const a = variable('α'), l = variable('λ'), x = variable('x');
   core.addDefinition(definition('greek', [[a, Type], [l, Type]], arrow(a, a), lam(x, a, x)));
@@ -242,7 +242,7 @@ nightlyTest('keeps Greek binder names, which Lean accepts, and replaces λ', () 
   leanAccepts(source);
 });
 
-nightlyTest('groups a negated quantifier before a following operator and groups negated infix operands', () => {
+leanTest('groups a negated quantifier before a following operator and groups negated infix operands', () => {
   const core = leanCore();
   const P = variable('P'), q = variable('q'), x = variable('x');
   const exists = C('Exists', nat, lam(x, nat, app(P, x)));
@@ -262,7 +262,7 @@ example (P : Nat → Prop) (q : Prop) : groupedQuantifier P q = ((¬¬(∃ x, P 
 example (P : Nat → Prop) (q : Prop) : groupedInfix P q = ¬((∃ x, P x) ∧ q) := rfl`);
 });
 
-nightlyTest('prints necessary implicit arguments and preserves a match motive that captures the scrutinee', () => {
+leanTest('prints necessary implicit arguments and preserves a match motive that captures the scrutinee', () => {
   const core = leanCore();
   const n = variable('Nat'), j = variable('match'), k = variable('Nat');
   const goal = eq(nat, n, n);
@@ -286,7 +286,7 @@ nightlyTest('prints necessary implicit arguments and preserves a match motive th
   }).join('\n'));
 });
 
-nightlyTest('prints a matched variable as its constructor so Lean sees the recursion and refined hypotheses', () => {
+leanTest('prints a matched variable as its constructor so Lean sees the recursion and refined hypotheses', () => {
   const core = leanCore();
   const n = variable('n'), m = variable('m'), k = variable('k'), a = variable('a'), b = variable('b');
   const toNat = lam(variable(), nat, nat);
@@ -311,7 +311,7 @@ nightlyTest('prints a matched variable as its constructor so Lean sees the recur
   leanAccepts(source);
 });
 
-nightlyTest('keeps structural reduction when Lean has too many recursion candidates to infer it', () => {
+leanTest('keeps structural reduction when Lean has too many recursion candidates to infer it', () => {
   const core = leanCore();
   const n = variable('n'), k = variable('k');
   const others = Array.from({ length: 10 }, (_, i) => variable(`n${i}`));
@@ -326,7 +326,7 @@ example (n : Nat) : wide (Nat.succ n)${zeros} = wide n${zeros} := rfl
 `);
 });
 
-nightlyTest('identifies a function with its eta expansion and any two proofs of one proposition', () => {
+leanTest('identifies a function with its eta expansion and any two proofs of one proposition', () => {
   const core = leanCore();
   const f = variable('f'), x = variable('x'), fn = arrow(nat, nat);
   const p = variable('p'), g = variable('g'), h1 = variable('h1'), h2 = variable('h2'), q = variable('q');
@@ -429,7 +429,7 @@ test('a match motive is solved before its discriminants when they cannot occur i
   assert.equal(U.zonk(m2), m2);
 });
 
-nightlyTest('escapes binder names Lean parses as keywords', () => {
+leanTest('escapes binder names Lean parses as keywords', () => {
   const core = leanCore();
   const names = ['at', 'sorry', 'where', 'calc', 'deriving'];
   const params = names.map((n): Binding => [variable(n), nat]);
@@ -437,7 +437,7 @@ nightlyTest('escapes binder names Lean parses as keywords', () => {
   leanAccepts(printDefinition(core, 'keywords'));
 });
 
-nightlyTest('gives an equation between implicit-only terms its type', () => {
+leanTest('gives an equation between implicit-only terms its type', () => {
   const core = leanCore();
   const list = C('List', nat), nil = C('List.nil', nat);
   core.addDefinition(definition('nilEq', [], eq(list, nil, nil), refl(list, nil)));
@@ -454,7 +454,7 @@ test('rejects Self on a field of a second match on an already matched parameter'
   ]))), { name: CheckError.name, message: /Self needs a smaller constructor field/ });
 });
 
-nightlyTest('names binders Lean would warn about: used only where printing drops them, or named like constructors', () => {
+leanTest('names binders Lean would warn about: used only where printing drops them, or named like constructors', () => {
   const core = leanCore();
   const h = variable('h'), y = variable('y'), A = variable('A'), z = variable('zero'), w = variable('w');
   const falsehood = C('False'), truth = C('True'), or = C('Or', truth, truth);
@@ -472,7 +472,7 @@ nightlyTest('names binders Lean would warn about: used only where printing drops
   }).join('\n'));
 });
 
-nightlyTest('annotates the motive when an index variable also occurs in the parameters', () => {
+leanTest('annotates the motive when an index variable also occurs in the parameters', () => {
   // Lean would abstract i from `i = i` as a whole, not only from the index.
   const core = leanCore();
   const i = variable('i'), h = variable('h'), k = variable('k'), e = variable('e');
@@ -481,7 +481,7 @@ nightlyTest('annotates the motive when an index variable also occurs in the para
   leanAccepts(printDefinition(core, 'indexInParameter'));
 });
 
-nightlyTest('avoids the Lean kernel error for an explicit motive on a variable with recursion in its arms', () => {
+leanTest('avoids the Lean kernel error for an explicit motive on a variable with recursion in its arms', () => {
   const core = leanCore();
   const P = variable('P'), w = variable('w'), m = variable('m'), h = variable('h'), y = variable('y'), k = variable('k');
   const r = variable('r'), goal = app(P, m), toGoal = lam(variable(), nat, goal);
@@ -497,7 +497,7 @@ nightlyTest('avoids the Lean kernel error for an explicit motive on a variable w
   leanAccepts(['offChain', 'onChain'].map((d) => printDefinition(core, d)).join('\n'));
 });
 
-nightlyTest('keeps a later match unrefined when a hypothesis an earlier match refined depends on it', () => {
+leanTest('keeps a later match unrefined when a hypothesis an earlier match refined depends on it', () => {
   // Lean refines h : P m to P (Nat.succ y), so the match on y must not refine y in its arms.
   const core = leanCore();
   const P = variable('P'), m = variable('m'), h = variable('h'), y = variable('y'), j = variable('j'), r = variable('r');
@@ -510,7 +510,7 @@ nightlyTest('keeps a later match unrefined when a hypothesis an earlier match re
   leanAccepts(printDefinition(core, 'refinedHypothesis'));
 });
 
-nightlyTest('prints programs on Unit, Bool, Prod, Sum and Option, and classical proofs, as Lean accepts', () => {
+leanTest('prints programs on Unit, Bool, Prod, Sum and Option, and classical proofs, as Lean accepts', () => {
   const core = leanCore();
   const A = variable('α'), B = variable('β'), x = variable('x'), o = variable('o'), d = variable('d');
   const u = variable('u'), b = variable('b'), p = variable('p'), h = variable('h'), hp = variable('hp'), hn = variable('hn');
@@ -549,7 +549,7 @@ nightlyTest('prints programs on Unit, Bool, Prod, Sum and Option, and classical 
   leanAccepts(source);
 });
 
-nightlyTest('declares new inductives, with Lean\'s elimination rule and strict positivity, and prints them as Lean accepts', () => {
+leanTest('declares new inductives, with Lean\'s elimination rule and strict positivity, and prints them as Lean accepts', () => {
   const core = leanCore();
   const declare = (name: string, type: Term, parameters: number, ctors: Record<string, Term>) => core.addInductive({ name, type, parameters, declared: true,
     constructors: Object.entries(ctors).map(([ctor, signature]) => ({ name: `${name}.${ctor}`, type: signature })) });
@@ -588,7 +588,7 @@ nightlyTest('declares new inductives, with Lean\'s elimination rule and strict p
   leanAccepts(`namespace Declared\n\n${source}\nend Declared\n`, { warnings: true });
 });
 
-nightlyTest('declares structures with projections and structure eta, and prints them as Lean accepts', () => {
+leanTest('declares structures with projections and structure eta, and prints them as Lean accepts', () => {
   const core = leanCore();
   const all = (hint: string, domain: Term, body: (v: Var) => Term) => {
     const v = variable(hint);
@@ -639,7 +639,7 @@ nightlyTest('declares structures with projections and structure eta, and prints 
   leanAccepts(`namespace Structures\n\n${source}\nend Structures\n`, { warnings: true });
 });
 
-nightlyTest('numerals unfold to Nat.succ, and arithmetic prints as Lean notation that Lean accepts', () => {
+leanTest('numerals unfold to Nat.succ, and arithmetic prints as Lean notation that Lean accepts', () => {
   const core = leanCore();
   const n = variable('n'), m = variable('m');
   const add = (a: Term, b: Term) => C('Nat.add', a, b), mul = (a: Term, b: Term) => C('Nat.mul', a, b);
@@ -662,7 +662,7 @@ nightlyTest('numerals unfold to Nat.succ, and arithmetic prints as Lean notation
   leanAccepts(source.join('\n'));
 });
 
-nightlyTest('refines hypotheses in an arm by the constructor\'s indices, as Lean generalizes them', () => {
+leanTest('refines hypotheses in an arm by the constructor\'s indices, as Lean generalizes them', () => {
   const core = leanCore();
   const P = variable('P'), a = variable('a'), b = variable('b'), h = variable('h'), hb = variable('hb');
   const k = variable('k'), e = variable('e'), r = variable('r');
@@ -695,7 +695,7 @@ nightlyTest('refines hypotheses in an arm by the constructor\'s indices, as Lean
   leanAccepts(source);
 });
 
-nightlyTest('a match on a variable generalizes hypotheses that depend on it when the motive abstracts it', () => {
+leanTest('a match on a variable generalizes hypotheses that depend on it when the motive abstracts it', () => {
   const core = leanCore();
   const P = variable('P'), n = variable('n'), x = variable('x'), m = variable('m'), k = variable('k');
   core.addDefinition(definition('natHyp', [[P, arrow(nat, Prop)], [n, nat], [x, app(P, n)]], app(P, n),

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { nightlyTest } from '../test-support/nightly.ts';
+import { leanTest } from '../test-support/nightly.ts';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { parseChapter } from '../campaign/schema.mjs';
 import { readChapter } from '../campaign/read.mjs';
@@ -66,7 +66,7 @@ test('a lint rejects a palette that cannot express the solution', () => {
 });
 
 // The Lean export of a shift's reference solutions.
-nightlyTest('Lean accepts the export of a shift’s reference solutions', () => {
+leanTest('Lean accepts the export of a shift’s reference solutions', () => {
   const { workspace } = campaignWorkspace(readChapter(wiringFile));
   const result = elaborateWorkspace(workspace);
   for (const { analysis, verdict } of result.machines) assert.deepEqual(verdict.errors, [], analysis.name);

@@ -2,9 +2,8 @@
 // a source; a hook after the suite's tests runs Lean once on all of them and
 // fails naming each source Lean rejected and where it was queued. Node only.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { after } from 'node:test';
-import { LEAN_TOOLCHAIN } from './run-lean.ts';
+import { runLean } from './run-lean.ts';
 
 const queued: { source: string; warnings: boolean; where: string }[] = [];
 
@@ -25,7 +24,7 @@ after(() => {
     line += part.split('\n').length - 1;
     return part;
   }).join('');
-  const run = spawnSync('lean', [`+${LEAN_TOOLCHAIN}`, '-j1', '--stdin'], { input: text, encoding: 'utf8' });
+  const run = runLean(text);
   assert.ifError(run.error);
   const output = run.stdout + run.stderr;
   const messages = new Map<number, string[]>();

@@ -10,7 +10,8 @@ import type { Machine, Node, Socket } from './graph.ts';
 import { importMachine } from './import.ts';
 import { show } from '../core/show.ts';
 import { addBlock, addWire } from './edit.ts';
-import { nightlyTest } from '../test-support/nightly.ts';
+import { exportTest, nightlyTest } from '../test-support/nightly.ts';
+import { checkLean } from '../core/run-lean.ts';
 import { parseChapter } from '../campaign/schema.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
 import { Shift } from './level.ts';
@@ -156,7 +157,7 @@ nightlyTest('a chain of blocks that doubles its value stops with an error before
   }
 });
 
-nightlyTest('a Match inside a function handed to a block learns its result type', () => {
+exportTest('a Match inside a function handed to a block learns its result type', () => {
   const shift = new Shift(parseChapter({ id: 'T', title: 'T', intro: 'T', levels: [{
     id: 'counterexample', title: 'counterexample', kind: 'theorem',
     statement: '(α : Type) (P : α → Prop) (h : ¬(∀ x, P x)) (hne : ¬(∃ x, ¬P x)) : False',
@@ -165,5 +166,6 @@ nightlyTest('a Match inside a function handed to a block learns its result type'
   }] }, 'T'));
   const { verdict } = shift.check(0, shift.machine(0, { solution: true })).machines.at(-1)!;
   assert.deepEqual(verdict.errors, []);
-  leanAccepts(verdict.lean!);
+  assert.ok(verdict.lean);
+  if (checkLean) leanAccepts(verdict.lean);
 });

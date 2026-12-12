@@ -4,9 +4,10 @@ import type { Core } from '../core/checker.ts';
 import { proofReading } from '../campaign/behavior-goals.mjs';
 import { zoneLabels } from '../campaign/container-implementations.mjs';
 import { leanAccepts } from '../core/lean-batch.ts';
+import { checkLean } from '../core/run-lean.ts';
 import { parseManifest } from '../campaign/schema.mjs';
 import { readChapter, readChapters, readManifest } from '../campaign/read.mjs';
-import { nightlyTest, runSlow } from '../test-support/nightly.ts';
+import { exportTest, nightlyTest, runSlow } from '../test-support/nightly.ts';
 import { campaignWorkspace } from './campaign.ts';
 import { blankPresentation } from './app/board.ts';
 import { MAX_SCALE } from './app/camera.ts';
@@ -27,14 +28,14 @@ test('manifest validation identifies the bad entry before fetching chapters', ()
   assert.throws(() => parseManifest({ title: 'Shifts', intro: 'Start here', chapters: ['../other.json'] }), /campaign\.json\.chapters\[0\].*relative/);
 });
 
-for (const chapter of runSlow ? [...readChapters(), ...readChapters('sandbox/')] : []) {
-  nightlyTest(`${chapter.id}: every reference solution elaborates and Lean accepts it`, () => {
+for (const chapter of runSlow || checkLean ? [...readChapters(), ...readChapters('sandbox/')] : []) {
+  exportTest(`${chapter.id}: every reference solution elaborates and exports`, () => {
     const result = elaborateWorkspace(campaignWorkspace(chapter).workspace);
     for (const { analysis, verdict } of result.machines) {
       assert.deepEqual(verdict.errors, [], analysis.name);
       assert.ok(verdict.definition && verdict.lean, analysis.name);
     }
-    leanAccepts(result.lean, { warnings: true });
+    if (checkLean) leanAccepts(result.lean, { warnings: true });
   });
 }
 

@@ -1,7 +1,7 @@
 // Random edits to the campaign's reference solutions, comparing the
 // elaborator's verdict with Lean's: a board it accepts must export Lean
 // that Lean accepts, and a complete board it rejects must export Lean that
-// Lean rejects. Run with `node editor/fuzz.ts [runs] [edits] [seed]`.
+// Lean rejects. Run with `node editor/fuzz.ts --check-lean [runs] [edits] [seed]`.
 import { runLean } from '../core/run-lean.ts';
 import type { Term } from '../core/terms.ts';
 import { campaignWorkspaces } from './campaign.ts';
@@ -191,7 +191,11 @@ function checkLean(samples: Sample[]): Problem[] {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [runs = 200, edits = 3, seed = 1] = process.argv.slice(2).map(Number);
+  if (process.argv[2] !== '--check-lean') {
+    console.error('Usage: node editor/fuzz.ts --check-lean [runs] [edits] [seed]');
+    process.exit(2);
+  }
+  const [runs = 200, edits = 3, seed = 1] = process.argv.slice(3).map(Number);
   const { problems, counts, distinct } = fuzz({ runs, edits, seed });
   for (const p of problems) console.log(`\n# ${p.where}\n${p.message}`);
   console.log(`\n${JSON.stringify(counts)}, ${distinct} distinct Lean samples, ${problems.length} problems`);
