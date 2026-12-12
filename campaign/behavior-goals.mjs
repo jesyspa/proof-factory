@@ -101,9 +101,8 @@ const goals = {
     switch: 'The result is yes when the Bool is true and no when it is false.',
     independent: 'The color is red when useRed is true, blue otherwise. The shape is an arrow when useArrow is true, a square otherwise.',
     whole_pair: 'The result is the first pair when the Bool is true and the second pair when it is false.',
-    route: 'The result is (x, y) when the Bool is true and (y, x) when it is false.',
     batch: 'The batch holds n copies of the shape.',
-    batch_switch: 'The box holds three arrows when the Bool is true and five squares when it is false.',
+    batch_switch: 'The box is marked 3 and holds three arrows when the Bool is true. When it is false, the box is marked 5 and holds five squares.',
   },
   Functions: {
     pick_shape: 'The result is the incoming shape unchanged.',

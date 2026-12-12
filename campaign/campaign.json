@@ -158,7 +158,6 @@
         { "id": "switch", "title": "Switch" },
         { "id": "independent", "title": "Two switches" },
         { "id": "whole_pair", "title": "One switch" },
-        { "id": "route", "title": "In either order" },
         { "id": "batch", "title": "A batch of shapes" },
         { "id": "batch_switch", "title": "Two sizes" }
       ],
@@ -168,7 +167,7 @@
         { "id": "a_number_above", "before": "batch", "title": "Where does 3 go?" },
         { "id": "box_label", "before": "batch_switch", "title": "The number on the box" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 2, "step-count": 7 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 2, "step-count": 6 }
     },
     {
       "id": "TypeOperators",

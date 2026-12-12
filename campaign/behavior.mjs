@@ -247,8 +247,8 @@ const polymorphism = {
     [pair(colorType, shapeType, red, arrow), pair(colorType, shapeType, blue, square), b],
     [pair(colorType, shapeType, blue, triangle), pair(colorType, shapeType, yellow, turn(arrow)), b],
   ])),
-  route: examples(switchInputs),
-  batch: examples([[three, arrow], [five, square], [one, turn(triangle)]]),
+  batch: examples([[three, arrow], [three, square], [five, arrow], [one, turn(triangle)]]
+    .map(args => [...args, call('Batch.copies', five, square)])),
   batch_switch: examples([[yes], [no]]),
 };
 

@@ -1,7 +1,7 @@
 {
   "id": "Polymorphism",
   "title": "Polymorphism",
-  "intro": "The same “pair” block takes numbers, shapes and even other pairs. Its extra inputs are one layer up. They take the types of the two values.",
+  "intro": "A switch that chooses between two colors could just as well choose between two shapes. What has to change to use the same block for both?",
   "needs": ["Functions", "Products", "Sums"],
   "types": [
     {
@@ -21,7 +21,7 @@
     {
       "id": "pair_types",
       "title": "Two layers",
-      "intro": "When Layers on the left reads `0`, only the bottom layer is active. Dragging the right arrow up to `1` activates the faint step on “pair” too.\n\nWith an empty port selected, a block placed from the Blocks panel goes on that port’s layer, already piped to it.",
+      "intro": "The values already reach “pair,” but one type pipe is missing. Layers starts at `0`; dragging its right arrow up to `1` makes the upper ports usable.\n\nWith an empty port selected, a block placed from the Blocks panel goes on that port’s layer, already piped to it.",
       "kind": "def",
       "statement": "(n : Nat) (b : Bool) : Nat × Bool",
       "layerIntro": "upper",
@@ -30,15 +30,16 @@
       "start": "Prod.mk (α := Nat) n b",
       "solution": "Prod.mk (α := Nat) (β := Bool) n b",
       "values": [{ "n": "3", "b": "Bool.true" }, { "n": "5", "b": "Bool.false" }],
-      "outro": "“pair” takes two values on layer 0 and their types on layer 1, in the same order. For `3` and `true`, those types are `Nat` and `Bool`."
+      "outro": "The pair carries `3` and `true`, not `Nat` and `Bool`. The upper pipes supply the types that the two lower ports accept."
     },
     {
       "id": "pair_values",
       "title": "The values below",
-      "intro": "The left arrow in Layers sets the lowest active layer. With both arrows at `1`, the lower part of “pair” is dark. Dragging the left arrow down to `0` makes the lower ports available again.",
+      "intro": "This “pair” has its types but no values. Both arrows start at `1`, so only the upper layer is active. Dragging the left arrow down to `0` brings the lower ports into reach.",
       "kind": "def",
       "statement": "(s : Shape) (c : Color) : Color × Shape",
       "layerIntro": "lower",
+      "hideBlocks": true,
       "allows": { "constants": ["Prod.mk", "Color", "Shape"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Prod.mk 0", "Prod.mk 1"],
       "start": "Prod.mk (α := Color) (β := Shape) _ _",
@@ -49,26 +50,27 @@
     {
       "id": "switch",
       "title": "Switch",
-      "intro": "Here `α` stands for the type of both `yes` and `no`. With Layers at `0–1` you can follow the pipes from `α` to both inputs and the output. Only the Bool decides which value gets through.",
+      "intro": "`yes` and `no` are the two values on offer. Their ports both say `α` (alpha) instead of naming a fixed type. The upper pipes show where that type comes from when Layers is at `0–1`.",
       "kind": "def",
       "statement": "(α : Type) (b : Bool) (yes no : α) : α",
       "showNames": ["yes", "no"],
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "start": "match b with\n  | Bool.false => _\n  | Bool.true => _",
       "solution": "match b with\n  | Bool.false => no\n  | Bool.true => yes",
-      "outro": "Your “switch” works for any type because it never needs to look inside the two values. A function that works for different types like this is called polymorphic.",
+      "outro": "The Bool chose a value without opening it. The same Match can therefore route colors or shapes, or any two values of the same type. A function that takes a type input so it can work with different types is called polymorphic.",
       "leanNote": "In Lean, `α : Type` says the function takes a type as an input. The two values and the result all have that type."
     },
     {
       "id": "independent",
       "title": "Two switches",
-      "intro": "The “switch” with `Color` on its upper step chooses between red and blue. The other switch needs a type to go with the arrow and the square.\n\nIf a block is on the wrong layer, Raise and Lower move the block itself.",
+      "intro": "Picking an ink doesn’t settle which shape to print. The board already has an ink selector; the highlighted “switch” in Blocks makes another copy of that tool. The “pair” block works out its types from its pipes; the switches on this board need their type pipes in place.",
       "kind": "def",
       "statement": "(useRed useArrow : Bool) : Color × Shape",
       "showNames": ["useRed", "useArrow"],
       "allows": { "constants": ["switch", "Color", "Shape", "Shape.arrow", "Shape.square", "Color.red", "Color.blue", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["switch"],
       "noInfer": ["switch 0"],
-      "start": "Prod.mk (switch Color _ Color.red Color.blue) (switch _ _ Shape.arrow Shape.square)",
+      "start": "Prod.mk (switch Color useRed Color.red Color.blue) _",
       "solution": "Prod.mk (switch Color useRed Color.red Color.blue) (switch Shape useArrow Shape.arrow Shape.square)",
       "values": [
         { "useRed": "Bool.false", "useArrow": "Bool.true" },
@@ -76,64 +78,57 @@
         { "useRed": "Bool.true", "useArrow": "Bool.true" },
         { "useRed": "Bool.false", "useArrow": "Bool.false" }
       ],
-      "outro": "Two switches give the customer four designs. Even a blue arrow is possible: `useRed` can be false while `useArrow` is true."
+      "outro": "A blue arrow is possible: `useRed` can be false while `useArrow` is true. Both selectors use the same switch design, with a different type supplied to each copy."
     },
     {
       "id": "whole_pair",
       "title": "One switch",
-      "intro": "Now the customer can have the red arrow or the blue square, but not a blue arrow. The color and shape have to stay together. The `Prod` block puts two types together just as “pair” puts two values together.",
+      "intro": "This customer orders from two finished designs, not from separate ink and shape menus. `Prod` makes a pair type from two types; “pair” makes a pair value from two values.",
       "kind": "def",
       "statement": "(first second : Color × Shape) (b : Bool) : Color × Shape",
       "showNames": ["first", "second"],
       "allows": { "constants": ["switch", "Prod", "Color", "Shape"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["switch"],
       "noInfer": ["switch 0"],
+      "start": "switch _ b _ _",
       "solution": "switch (Color × Shape) b first second",
       "values": [
         { "b": "Bool.true", "first": "Prod.mk Color.red Shape.arrow", "second": "Prod.mk Color.blue Shape.square" },
         { "b": "Bool.false", "first": "Prod.mk Color.red Shape.arrow", "second": "Prod.mk Color.blue Shape.square" }
       ],
-      "outro": "`Color × Shape` went into the same port that took `Color` on the last board. This time one switch passes a whole pair."
-    },
-    {
-      "id": "route",
-      "title": "In either order",
-      "intro": "Both parts of this pair have the same type. The type comes from the `α` input this time, and its pipe can branch just like a pipe carrying a shape.",
-      "kind": "def",
-      "statement": "(α : Type) (b : Bool) (x y : α) : α × α",
-      "showNames": ["x", "y"],
-      "allows": { "constants": ["switch", "Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "noInfer": ["switch 0"],
-      "solution": "Prod.mk (switch α b x y) (switch α b y x)",
-      "outro": "Both switches take the same Bool and the same type. Reversing the two values on one switch makes it pass the value the other one leaves out."
+      "outro": "A blue arrow can’t come out if neither design is a blue arrow. The same port that took `Color` now takes `Color × Shape`, and the two parts of each design travel together."
     },
     {
       "id": "batch",
       "title": "A batch of shapes",
-      "intro": "The “copies” block takes a number and a shape. The number goes on layer 1 because it’s part of the output type, `Batch n`. The shape goes on layer 0 because the type says nothing about which shape it is.",
+      "intro": "There’s a batch of five on the shelf, but this order specifies a count of its own. “copies” already has the requested shape; its empty port takes a number, even though the port sits on layer 1.",
       "kind": "def",
-      "statement": "(n : Nat) (s : Shape) : Batch n",
+      "statement": "(n : Nat) (s : Shape) (stock : Batch 5) : Batch n",
+      "hideBlocks": true,
       "allows": { "constants": ["Batch.copies"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
       "noInfer": ["Batch.copies 0"],
       "start": "Batch.copies _ s",
       "solution": "Batch.copies n s",
-      "values": [{ "n": "3", "s": "Shape.arrow" }, { "n": "5", "s": "Shape.square" }],
-      "outro": "The number `n` does two things here. It tells “copies” how many shapes to make and tells the output how many to expect.",
+      "values": [
+        { "n": "3", "s": "Shape.arrow", "stock": "Batch.copies 5 Shape.square" },
+        { "n": "3", "s": "Shape.square", "stock": "Batch.copies 5 Shape.square" },
+        { "n": "5", "s": "Shape.arrow", "stock": "Batch.copies 5 Shape.square" }
+      ],
+      "outro": "Three arrows and three squares both have type `Batch 3`. The number changes the type; the shape doesn’t. A type that depends on a value this way is called a dependent type.",
       "leanNote": "`Batch n` is a dependent type: which type it is depends on a value, here the number `n`."
     },
     {
       "id": "batch_switch",
       "title": "Two sizes",
-      "intro": "The switch on layer 0 chooses the shape. The switch on layer 1 chooses the number on the box. Each takes the type of its values one layer up, so one step is still faint.",
+      "intro": "One switch picks a shape; the other picks a number. The “box” label is still blank. Layers opens at `0–1`, leaving the step above the number switch inactive.",
       "kind": "def",
       "statement": "(b : Bool) : Box",
       "layerIntro": "upper",
       "allows": { "constants": ["Box.mk", "Batch.copies", "switch", "Nat", "Shape", "Shape.arrow", "Shape.square"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "numerals": true },
       "noInfer": ["switch 0", "Batch.copies 0", "Box.mk 0"],
-      "start": "let n := switch _ b 3 5; Box.mk n (Batch.copies n (switch _ b _ _))",
+      "start": "let n := switch _ b 3 5; Box.mk _ (Batch.copies n (switch _ b _ _))",
       "solution": "let n := switch Nat b 3 5; Box.mk n (Batch.copies n (switch Shape b Shape.arrow Shape.square))",
       "values": [{ "b": "Bool.true" }, { "b": "Bool.false" }],
-      "outro": "The lower switch takes shapes on layer 0 and `Shape` on layer 1. The higher switch takes numbers on layer 1 and `Nat` on layer 2. The same block works on both layers, and the same rule tells you where its type goes."
+      "outro": "The number pipe feeds both the label and the batch, so they agree whichever order comes in. A box of three and a box of five both have type `Box`. The switches follow the same rule at different heights: shapes on layer 0 take `Shape` on 1, and numbers on layer 1 take `Nat` on 2."
     }
   ],
   "scenes": [
@@ -148,7 +143,7 @@
         },
         {
           "id": "below",
-          "text": "The pipes from the two inputs carry `3` and `true` to “pair”. So far you’ve worked on layer 0, the bottom layer.",
+          "text": "The bottom pipes carry `3` and `true` into “pair.” Their port labels, `Nat` and `Bool`, tell you what kind of value each pipe can carry.",
           "board": {
             "upper": true,
             "statement": "(n : Nat) (b : Bool) : Nat × Bool",
@@ -159,7 +154,7 @@
         },
         {
           "id": "above",
-          "text": "The same block has two more inputs on the step at its upper left. A port takes a value on one layer and the type of that value on the next layer up.",
+          "text": "The `Nat` block feeds the upper step with the type, not the number `3`. A port takes a value on one layer and the type of that value on the next layer up.",
           "board": {
             "upper": true,
             "statement": "(n : Nat) (b : Bool) : Nat × Bool",
@@ -168,10 +163,9 @@
             "focus": ["Prod.mk", "n", "b", "Nat"]
           }
         },
-        { "id": "labels", "text": "The two upper ports are labeled `Type`. The first takes `Nat`, the type of `3`." },
         {
           "id": "missing",
-          "text": "Usually the board can work out both types from the values. On the next board, `β` (beta) stands for the second type until you pipe it in."
+          "text": "The board usually works out the types from what’s connected. On the next board “pair” needs both type pipes: `β` (beta) marks the second type until its pipe is in place."
         }
       ]
     },
@@ -182,7 +176,7 @@
       "beats": [
         {
           "id": "colors",
-          "text": "A customer chooses between two colors. A Match on the Bool passes one color for `true` and the other for `false`.",
+          "text": "A printer has two inks on offer. With `true` at the Bool input, the Match passes red ink.",
           "board": {
             "statement": "(b : Bool) (x y : Color) : Color",
             "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
@@ -192,7 +186,17 @@
         },
         {
           "id": "shapes",
-          "text": "For two shapes the pipes go in exactly the same places. Why make this board twice?",
+          "text": "A cutter offers two shapes. With the same pipes and the same Bool, it passes an arrow instead of red ink.",
+          "board": {
+            "statement": "(b : Bool) (x y : Shape) : Shape",
+            "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
+            "play": "run",
+            "values": { "b": "Bool.true", "x": "Shape.arrow", "y": "Shape.square" }
+          }
+        },
+        {
+          "id": "other_shape",
+          "text": "Now the Bool is `false`, and a square comes through. The Bool changes which value comes out, not its type.",
           "board": {
             "statement": "(b : Bool) (x y : Shape) : Shape",
             "term": "match b with\n  | Bool.false => y\n  | Bool.true => x",
@@ -202,14 +206,13 @@
         },
         {
           "id": "alpha",
-          "text": "Instead of fixing the type in advance, this board takes it on a new input, `α` (alpha). One use can supply `Color` and another can supply `Shape`.",
+          "text": "Instead of making two boards, this one takes the type on an input of its own, `α`. The upper pipes give that same type to both values and the result.",
           "board": {
             "upper": true,
             "statement": "(α : Type) (b : Bool) (yes no : α) : α",
             "term": "match b with\n  | Bool.false => _\n  | Bool.true => _",
             "focus": ["α", "yes", "no", "output"]
-          },
-          "bubble": { "text": "One type for both values and the result", "ports": ["α"] }
+          }
         }
       ]
     },
@@ -220,12 +223,12 @@
       "beats": [
         {
           "id": "three",
-          "text": "Here the output is `3`. The number goes in on layer 0, and its type, `Nat`, goes in on layer 1.",
+          "text": "An order form can send out the number `3` itself. The number is on layer 0; its type, `Nat`, is on layer 1.",
           "board": { "upper": true, "statement": ": Nat", "term": "3", "values": {} }
         },
         {
           "id": "three_shapes",
-          "text": "Now the output is a batch of three identical shapes. Its type is `Batch 3`, so a batch of five won’t fit.",
+          "text": "But a shipping order for three shapes wants a batch, not a number. The `3` is now part of the output’s type, `Batch 3`.",
           "board": {
             "upper": true,
             "statement": "(s : Shape) : Batch 3",
@@ -235,7 +238,7 @@
         },
         {
           "id": "count",
-          "text": "Both `3` blocks are on layer 1. One gives the output its type, `Batch 3`, and the other tells “copies” how many shapes to make.",
+          "text": "Both `3` blocks are on layer 1: the count sets the type the board expects and the type “copies” delivers. A batch of five squares won’t fit, even though the shape is right.",
           "board": {
             "upper": true,
             "statement": "(s : Shape) : Batch 3",
@@ -253,23 +256,24 @@
       "beats": [
         {
           "id": "label",
-          "text": "A box has a number on its label and a batch of shapes inside. A box marked `3` needs a batch of type `Batch 3`.",
+          "text": "A box has a count on its label and a batch inside. This label says `3`, but the available batch has five shapes.",
           "board": {
             "upper": true,
-            "statement": "(n : Nat) (s : Shape) : Box",
-            "term": "Box.mk n (Batch.copies n s)",
-            "values": { "n": "3", "s": "Shape.square" }
+            "statement": "(stock : Batch 5) : Box",
+            "term": "Box.mk 3 _",
+            "focus": ["3", "stock"],
+            "values": { "stock": "Batch.copies 5 Shape.square" }
           }
         },
         {
           "id": "branch",
-          "text": "The number’s pipe branches on layer 1. That way the label and the number of shapes always agree.",
+          "text": "A label of `3` makes the empty port expect `Batch 3`. The outside type is just `Box`: the number has to agree inside, but isn’t part of the box’s type.",
           "board": {
             "upper": true,
-            "statement": "(n : Nat) (s : Shape) : Box",
-            "term": "Box.mk n (Batch.copies n s)",
-            "focus": ["n"],
-            "values": { "n": "5", "s": "Shape.arrow" }
+            "statement": "(stock : Batch 5) : Box",
+            "term": "Box.mk 3 _",
+            "focus": ["Box.mk", "output"],
+            "values": { "stock": "Batch.copies 5 Shape.square" }
           }
         }
       ]
