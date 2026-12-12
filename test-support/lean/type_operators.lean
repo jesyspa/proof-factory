@@ -1,16 +1,20 @@
 namespace Floors
 
+inductive Shape : Type where
+  | triangle : Shape
+  | square : Shape
+  | arrow : Shape
+  | turn (s : Shape) : Shape
+
+def shape_reply (reply : Unit ⊕ Shape) : Option Shape :=
+  match reply with
+  | Sum.inl _ => Option.none
+  | Sum.inr s => Option.some s
+
 def with_default (d : Nat) (o : Option Nat) : Nat :=
   match o with
   | Option.none => d
-  | Option.some a => a
-
-def first_of (a : Option Nat) (b : Option Nat) (d : Nat) : Nat :=
-  match a with
-  | Option.none => match b with
-    | Option.none => d
-    | Option.some y => y
-  | Option.some x => x
+  | Option.some reading => reading
 
 def split_sides (x : Nat ⊕ Bool) : Option Nat × Option Bool :=
   match x with
@@ -22,6 +26,9 @@ def MaybePair : Type :=
 
 def MaybeTwo : Type → Type :=
   fun (α : Type) => Option (α × α)
+
+def ReportTypes : Type :=
+  MaybeTwo Nat × MaybeTwo Bool
 
 def TwoDeep (F : Type → Type) : Type → Type :=
   fun (α : Type) => F (F α)

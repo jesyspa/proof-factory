@@ -25,6 +25,8 @@ const taughtVocabulary = new Map([
   ['InductiveTypes/two_rules/stack/text', 'inductive'],
   ['InductiveTypes/swap_stack/outro', 'recursive'],
   ['NaturalNumbersAndRecursion/double/outro', 'recursion'],
+  ['FunctorsAndMonads/option_map/outro', 'functors'],
+  ['FunctorsAndMonads/closing/b4/text', 'monads'],
 ]);
 
 // Words the main campaign's text avoids, with the word the game uses instead. A

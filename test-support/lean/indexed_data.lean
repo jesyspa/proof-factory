@@ -4,9 +4,6 @@ inductive Vec (α : Type) : Nat → Type where
   | nil : Vec α 0
   | cons (n : Nat) (x : α) (xs : Vec α n) : Vec α (n + 1)
 
-def no_items (α : Type) : Vec α 0 :=
-  Vec.nil
-
 def one_item (α : Type) (x : α) : Vec α 1 :=
   Vec.cons Nat.zero x (Vec.nil (α := α))
 

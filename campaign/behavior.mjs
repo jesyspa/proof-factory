@@ -125,18 +125,18 @@ const vcons = (a, n, x, xs) => call('Vec.cons', a, n, x, xs);
 /** @param {Term} a @param {Term[]} items */
 const vec = (a, ...items) => items.reduceRight((t, x, i) => vcons(a, num(items.length - 1 - i), x, t), call('Vec.nil', a));
 const vecs = {
-  no_items: examples([[nat], [bool]]),
   one_item: examples([[nat, three], [bool, yes]]),
   first_item: examples([[nat, two, vec(nat, one, zero, three)], [bool, zero, vec(bool, yes)]]),
   copies: examples([[nat, three, zero], [nat, three, two], [bool, yes, three]]),
   count: examples([[nat, zero, vec(nat)], [nat, two, vec(nat, three, one)], [bool, three, vec(bool, yes, no, no)]]),
-  join: examples([[nat, zero, zero, vec(nat), vec(nat)], [nat, one, zero, vec(nat, one), vec(nat)],
+  join: [...examples([[nat, zero, zero, vec(nat), vec(nat)], [nat, one, zero, vec(nat, one), vec(nat)],
     [nat, zero, two, vec(nat), vec(nat, one, two)], [nat, two, one, vec(nat, one, two), vec(nat, three)]]),
+    open([call('Vec', nat, two)], (f, tail) => [app(f, nat, zero, two, vec(nat), tail), tail])],
   pair_up: examples([[nat, bool, zero, vec(nat), vec(bool)], [nat, bool, two, vec(nat, one, two), vec(bool, yes, no)]]),
   unpair: examples([[nat, bool, zero, vec(pairType(nat, bool))],
     [nat, bool, two, vec(pairType(nat, bool), pair(nat, bool, one, yes), pair(nat, bool, two, no))]]),
   flatten: examples([[nat, two, zero, vec(call('Vec', nat, two))], [nat, zero, two, vec(call('Vec', nat, zero), vec(nat), vec(nat))],
-    [nat, two, two, vec(call('Vec', nat, two), vec(nat, one, two), vec(nat, three, four))]]),
+    [nat, three, two, vec(call('Vec', nat, three), vec(nat, four, two, one), vec(nat, zero, three, two))]]),
 };
 
 const optionMaps = [
@@ -318,11 +318,13 @@ const suiteTable = {
   InductionOnNumbers: naturals,
   ListsAndTrees: {
     ...lists,
+    // Joined length uses the count of an opened list before its tail is known.
+    length: [...length, open([nat, call('List', nat)], (f, h, t) => [
+      app(f, nat, cons(nat, h, t)), succ(app(f, nat, t)),
+    ])],
     single: examples([[nat, three], [bool, yes]]),
     mirror: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
-    total: examples([[leaf(nat)], [single(nat, two)], [tree]]),
     first_or: examples([[four, nil(nat)], [four, xs], [zero, ys]]),
-    top_or: examples([[one, leaf(nat)], [one, single(nat, two)], [one, tree]]),
     flatten: examples([[nat, leaf(nat)], [nat, single(nat, two)], [nat, tree]]),
     zip: examples([[nat, nat, nil(nat), ys], [nat, nat, xs, nil(nat)], [nat, nat, xs, ys], [nat, nat, ys, xs], [nat, bool, xs, flags]]),
   },
@@ -362,24 +364,27 @@ const suiteTable = {
   Records: records,
 
   TypeOperators: {
-    with_default: examples([[three, none(nat)], [three, some(nat, two)]]),
-    first_of: examples([
-      [none(nat), none(nat), three], [some(nat, two), none(nat), num(9)],
-      [none(nat), some(nat, two), three], [some(nat, one), some(nat, two), three],
+    shape_reply: examples([
+      [left(constant('Unit'), shapeType, constant('Unit.unit'))],
+      ...[square, arrow].map((s) => [right(constant('Unit'), shapeType, s)]),
     ]),
-    split_sides: examples([[left(nat, bool, three)], [right(nat, bool, yes)]]),
+    with_default: examples([[three, none(nat)], [three, some(nat, two)], [four, some(nat, zero)]]),
+    split_sides: examples([[left(nat, bool, three)], [left(nat, bool, zero)], [right(nat, bool, yes)], [right(nat, bool, no)]]),
     // An equation, so that no example spells out the type.
     MaybePair: [open([], (f) => [f, call('Option', pairType(nat, bool))])],
+    ReportTypes: examples([[]]),
   },
   FunctorsAndMonads: {
-    option_map: examples(optionMaps.filter(([a, b]) => a === nat && b === nat).map(([, , f, o]) => [f, o])),
-    and_then: examples(bindOptions),
+    option_map: examples(optionMaps.map(([a, b, f, o]) => [a, b, o, f])),
+    and_then: examples([...bindOptions, [nat, nat, some(nat, three), tryPred],
+      [nat, bool, some(nat, three), fn(nat, (n) => some(bool, app(isZero, n)))]]),
     three_steps: examples([[wrap, two], [tryPred, one], [tryPred, two], [tryPred, three], [tryPred, four]]),
-    add_maybe: examples([[none(nat), some(nat, two)], [some(nat, two), none(nat)], [some(nat, one), some(nat, three)]]),
-    for_each: examples([[nat, nat, nil(nat), expand], [nat, nat, xs, expand], [nat, nat, ys, expand]]),
+    pair_maybe: examples([[none(nat), some(nat, two)], [some(nat, two), none(nat)], [some(nat, one), some(nat, three)],
+      [some(nat, four), some(nat, two)]]),
+    for_each: examples([[nat, nat, nil(nat), expand], [nat, nat, list(nat, two, zero, five), expand], [nat, nat, ys, expand]]),
     all_pairs: examples([[nat, nat, nil(nat), ys], [nat, nat, xs, nil(nat)], [nat, nat, xs, ys], [nat, bool, xs, flags]]),
     tick: [zero, four].flatMap((s) => examples([[]], runAt(nat, s))),
-    two_readings: examples([[zero], [four]]),
+    two_readings: examples([[stateFirst, four], [state(nat, (s) => pair(nat, nat, succ(s), app(twice, s))), three]]),
     pass_count: [zero, three].flatMap((s) => examples([[nat, nat, stateFirst, stateStep]], runAt(nat, s))),
     count_twice: [zero, four].flatMap((s) => examples([[]], runAt(pairType(nat, nat), s))),
     all_or_nothing: examples([[nat, nat, tryPred, nil(nat)], [nat, nat, wrap, xs], [nat, nat, tryPred, ys],

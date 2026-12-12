@@ -177,16 +177,18 @@
         "Polymorphism"
       ],
       "levels": [
+        { "id": "shape_reply", "title": "Shape reply" },
         { "id": "with_default", "title": "Fallback" },
-        { "id": "first_of", "title": "First number" },
-        { "id": "split_sides", "title": "Two options" },
+        { "id": "split_sides", "title": "Two readings" },
         { "id": "MaybePair", "title": "Maybe a pair" },
         { "id": "MaybeTwo", "title": "Maybe two" },
+        { "id": "ReportTypes", "title": "Reuse a report" },
         { "id": "TwoDeep", "title": "Two deep" }
       ],
       "scenes": [
-        { "id": "maybe", "before": "with_default" },
-        { "id": "type_blocks", "before": "MaybePair", "title": "Blocks that make types" }
+        { "id": "maybe", "before": "shape_reply" },
+        { "id": "read_option", "before": "with_default", "title": "Reading or no reading" },
+        { "id": "type_blocks", "before": "MaybePair", "title": "One absence or two" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "rename-input": 4, "blueprint": 4, "build": 5, "step-count": 5 }
     },
@@ -205,16 +207,15 @@
         { "id": "map", "title": "List of results" },
         { "id": "reverse", "title": "Reverse" },
         { "id": "single", "title": "One-value tree" },
-        { "id": "top_or", "title": "Top value" },
         { "id": "mirror", "title": "Mirror" },
-        { "id": "total", "title": "Tree total" },
         { "id": "flatten", "title": "Flatten" },
         { "id": "zip", "title": "Zip" }
       ],
       "scenes": [
         { "id": "opening", "before": "two_list" },
         { "id": "head_tail", "before": "first_or", "title": "Opening a list" },
-        { "id": "trees", "before": "single", "title": "Values that branch" }
+        { "id": "trees", "before": "single", "title": "Values that branch" },
+        { "id": "tree_cases", "before": "mirror", "title": "Opening a tree" }
       ],
       "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "build": 4, "step-count": 4 }
     },
@@ -227,27 +228,28 @@
         "ListsAndTrees"
       ],
       "levels": [
-        { "id": "option_map", "title": "An optional change" },
-        { "id": "and_then", "title": "And then" },
-        { "id": "three_steps", "title": "Three steps" },
-        { "id": "add_maybe", "title": "Sum, if any" },
-        { "id": "for_each", "title": "For each" },
-        { "id": "all_pairs", "title": "Every pair" },
-        { "id": "tick", "title": "Tick" },
-        { "id": "two_readings", "title": "Two readings" },
-        { "id": "pass_count", "title": "State and then" },
-        { "id": "count_twice", "title": "Two ticks" },
+        { "id": "option_map", "title": "Change what’s inside" },
+        { "id": "and_then", "title": "An optional step" },
+        { "id": "three_steps", "title": "Three steps back" },
+        { "id": "pair_maybe", "title": "Pair, if present" },
         { "id": "all_or_nothing", "title": "All or nothing" },
-        { "id": "number_all", "title": "Numbering" }
+        { "id": "for_each", "title": "Join the results" },
+        { "id": "all_pairs", "title": "Every pair" },
+        { "id": "tick", "title": "One tick" },
+        { "id": "two_readings", "title": "Read again" },
+        { "id": "pass_count", "title": "Pass the count" },
+        { "id": "count_twice", "title": "Keep both readings" },
+        { "id": "number_all", "title": "Number the list" }
       ],
       "scenes": [
-        { "id": "opening", "before": "and_then", "title": "A step that can fail" },
-        { "id": "several", "before": "for_each", "title": "Several results" },
-        { "id": "many", "before": "all_pairs", "title": "Once for each value" },
+        { "id": "opening", "before": "and_then", "title": "Two kinds of step" },
+        { "id": "several", "before": "for_each", "title": "Zero or two results" },
+        { "id": "many", "before": "all_pairs", "title": "Groups in order" },
         { "id": "state", "before": "tick", "title": "A count passed along" },
+        { "id": "handoff", "before": "count_twice", "title": "Two handoffs" },
         { "id": "closing", "before": "end", "title": "One step after another" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "build": 0, "step-count": 0, "rename-input": 3, "blueprint": 3 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "size-part": 0, "build": 0, "step-count": 0, "rename-input": 2, "blueprint": 7 }
     },
     {
       "id": "PropositionalLogic",
@@ -478,21 +480,21 @@
         "InductionOnNumbers"
       ],
       "levels": [
-        { "id": "no_items", "title": "Empty row" },
-        { "id": "one_item", "title": "One-value row" },
-        { "id": "first_item", "title": "First value" },
-        { "id": "copies", "title": "Copies" },
-        { "id": "count", "title": "Count" },
-        { "id": "count_is_index", "title": "Count is length" },
-        { "id": "join", "title": "Join" },
-        { "id": "pair_up", "title": "Paired rows" },
-        { "id": "unpair", "title": "Unpair" },
-        { "id": "flatten", "title": "Flatten" }
+        { "id": "one_item", "title": "One-part row" },
+        { "id": "first_item", "title": "First off the tray" },
+        { "id": "copies", "title": "A row to order" },
+        { "id": "count", "title": "Print the length" },
+        { "id": "count_is_index", "title": "Check the counter" },
+        { "id": "join", "title": "Join shipments" },
+        { "id": "pair_up", "title": "A color for each" },
+        { "id": "unpair", "title": "Separate the supplies" },
+        { "id": "flatten", "title": "Unload the trays" }
       ],
       "scenes": [
-        { "id": "vec", "before": "no_items", "title": "Rows with a length" }
+        { "id": "vec", "before": "one_item", "title": "A length on the label" },
+        { "id": "join_lengths", "before": "join", "title": "Which side changes?" }
       ],
-      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 2, "blueprint": 5 }
+      "controls": { "pipe": 0, "hint": 0, "view": 0, "undo": 0, "blocks": 0, "parts": 0, "layers": 0, "size-part": 1, "blueprint": 4 }
     }
   ]
 }

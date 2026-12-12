@@ -161,22 +161,19 @@ test('wiring a proof through a Build solves the job; undo and redo recheck it', 
   assert.equal(game.solved, true);
 });
 
-test('first-present grading rejects defaulting when only the first option is present', () => {
-  // Use the grading key without depending on the live job's starter or layout.
+test('option grading rejects treating a present zero as absence', () => {
   const shift = new Shift(parseChapter({ id: 'TypeOperators', title: 'Options', intro: 'Option grading fixture.', layers: false, levels: [{
-    id: 'first_of', title: 'First present', kind: 'def', statement: '(a b : Option Nat) (d : Nat) : Nat',
-    allows: { constants: [], match: true, self: false, blueprint: false, build: false, lambda: false },
-    start: `match b with
+    id: 'with_default', title: 'Fallback', kind: 'def', statement: '(d : Nat) (o : Option Nat) : Nat',
+    allows: { constants: ['Nat.succ'], match: true, self: false, blueprint: false, build: false, lambda: false },
+    start: `match o with
   | Option.none => _
-  | Option.some y => match a with
-    | Option.none => y
-    | Option.some x => x`,
-    solution: `match a with
-  | Option.none => match b with
-    | Option.none => d
-    | Option.some y => y
-  | Option.some x => x`,
-  }] }, 'first-present fixture'));
+  | Option.some n => match n with
+    | Nat.zero => d
+    | Nat.succ k => Nat.succ k`,
+    solution: `match o with
+  | Option.none => d
+  | Option.some n => n`,
+  }] }, 'fallback fixture'));
   const game = deferredGame([shift]);
   game.open(0, 0);
   const root = rootOf(game.machine)!;

@@ -1,102 +1,162 @@
 {
   "id": "TypeOperators",
   "title": "Type operators",
-  "intro": "`Option` makes a new type from any type `α`: a value of type `Option α` holds one value of type `α`, or nothing.",
+  "intro": "A shape request can come back with a shape or with no shape. This topic starts with those two replies, then makes new types for other kinds of replies.",
   "needs": ["Sums", "Polymorphism"],
   "layers": false,
+  "types": [
+    {
+      "name": "Shape",
+      "signature": ": Type",
+      "constructors": { "triangle": ": Shape", "square": ": Shape", "arrow": ": Shape", "turn": "(s : Shape) : Shape" }
+    }
+  ],
   "levels": [
+    {
+      "id": "shape_reply",
+      "title": "Shape reply",
+      "kind": "def",
+      "intro": "The Match already opens the old sum reply. The “some” block takes a shape, and the “none” block takes no shape input.",
+      "statement": "(reply : Unit ⊕ Shape) : Option Shape",
+      "allows": { "constants": ["Option.some", "Option.none"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Option.some", "Option.none"],
+      "start": "match reply with\n  | Sum.inl u => _\n  | Sum.inr s => _",
+      "solution": "match reply with\n  | Sum.inl u => Option.none\n  | Sum.inr s => Option.some s",
+      "values": [
+        { "reply": "Sum.inl Unit.unit" },
+        { "reply": "Sum.inr Shape.square" },
+        { "reply": "Sum.inr Shape.arrow" }
+      ],
+      "outro": "Both replies travel down the same kind of pipe. In the empty case, `none` is the value on the pipe, not the lack of a pipe or a reply."
+    },
     {
       "id": "with_default",
       "title": "Fallback",
       "kind": "def",
-      "intro": "The output is the number the option holds, or the number on the other input when the option is empty.",
+      "intro": "The display needs a number even when the reading is missing. The Match already passes a reading through in the `some` case; the display has a spare number on a separate input.",
       "statement": "(d : Nat) (o : Option Nat) : Nat",
       "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "start": "match o with\n  | Option.none => _\n  | Option.some a => a",
-      "solution": "match o with\n  | Option.none => d\n  | Option.some a => a",
-      "values": [{ "d": "7", "o": "Option.none" }, { "d": "7", "o": "Option.some 2" }]
-    },
-    {
-      "id": "first_of",
-      "title": "First number",
-      "kind": "def",
-      "intro": "The output is the number in `a` if it has one. If `a` is empty, the output is the number in `b`, or `d` if both are empty.",
-      "statement": "(a b : Option Nat) (d : Nat) : Nat",
-      "showNames": ["a", "b", "d"],
-      "allows": { "constants": [], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "solution": "match a with\n  | Option.none => match b with\n    | Option.none => d\n    | Option.some y => y\n  | Option.some x => x",
+      "start": "match o with\n  | Option.none => _\n  | Option.some reading => reading",
+      "solution": "match o with\n  | Option.none => d\n  | Option.some reading => reading",
       "values": [
-        { "a": "Option.none", "b": "Option.some 5", "d": "9" },
-        { "a": "Option.some 2", "b": "Option.some 5", "d": "9" },
-        { "a": "Option.none", "b": "Option.none", "d": "9" }
-      ]
+        { "d": "7", "o": "Option.some 2" },
+        { "d": "7", "o": "Option.none" },
+        { "d": "7", "o": "Option.some 0" }
+      ],
+      "outro": "The fallback belongs only to the `none` case. A reading of zero still arrives as `some 0`, so it goes to the display as zero."
     },
     {
       "id": "split_sides",
-      "title": "Two options",
+      "title": "Two readings",
       "kind": "def",
-      "intro": "The output is a pair of options: the first holds the number if the sum has one, and the second holds the Bool if it has one. The other option is empty.",
+      "intro": "One sensor reports either a count or a yes-or-no inspection result. The display has a spot for each, so a report in one spot leaves the other spot blank.",
       "statement": "(x : Nat ⊕ Bool) : Option Nat × Option Bool",
       "allows": { "constants": ["Option.none", "Option.some", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
-      "highlights": ["Option.none", "Option.some"],
+      "start": "match x with\n  | Sum.inl n => Prod.mk _ _\n  | Sum.inr b => Prod.mk _ _",
       "solution": "match x with\n  | Sum.inl n => Prod.mk (Option.some n) Option.none\n  | Sum.inr b => Prod.mk Option.none (Option.some b)",
-      "values": [{ "x": "Sum.inl 3" }, { "x": "Sum.inr Bool.true" }]
+      "values": [{ "x": "Sum.inl 3" }, { "x": "Sum.inr Bool.true" }, { "x": "Sum.inr Bool.false" }],
+      "outro": "The output is always a pair, even though only one of its readings is present."
     },
     {
       "id": "MaybePair",
       "title": "Maybe a pair",
       "kind": "def",
-      "intro": "This board makes a type, not a value. The output is the type of an option that holds a number and a Bool together, or nothing.",
+      "intro": "A shipment report has both readings or no report at all. The `Option` block is already in place; `Prod` makes a pair type from two types, whereas the “pair” block you used before took two readings.",
       "statement": ": Type",
       "allows": { "constants": ["Option", "Prod", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "highlights": ["Prod"],
       "start": "Option _",
       "solution": "Option (Nat × Bool)",
-      "outro": "`Option` takes a type and gives back another type. Something that does that is called a type operator."
+      "outro": "The order of the blocks decides what can be absent. Putting one `Option` around the whole pair type lets the whole report be absent, but never just its count. A function from types to types, like `Option`, is called a type operator."
     },
     {
       "id": "MaybeTwo",
       "title": "Maybe two",
       "kind": "def",
-      "intro": "This board’s output is a type operator. Whatever type arrives at the blueprint’s input, the blueprint gives the type of an option that holds two values of it.",
+      "intro": "A new report compares two readings from the same kind of sensor. The Blueprint is already in place and has one input for the reading type, whether it’s a count or a yes-or-no result.",
       "statement": ": Type → Type",
       "allows": { "constants": ["Option", "Prod"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": "fun α => Option _",
+      "start": "fun α => Option (_ × α)",
       "solution": "fun α => Option (α × α)",
-      "outro": "Your operator works like `Option`: for `Nat` it makes `Option (Nat × Nat)`, and for `Bool` it makes `Option (Bool × Bool)`."
+      "outro": "One type pipe serves both positions, so they always agree. The Blueprint delivers the whole function through its side port: `Type → Type` means it takes a type and returns a type."
+    },
+    {
+      "id": "ReportTypes",
+      "title": "Reuse a report",
+      "kind": "def",
+      "intro": "The station uses one report type for comparing counts and another for comparing yes-or-no results. The `MaybeTwo` block delivers your function; a Build already uses it on `Nat`. That function is available for the other sensor too.",
+      "statement": ": Type",
+      "allows": { "constants": ["MaybeTwo", "Prod", "Nat", "Bool"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": "Prod (MaybeTwo Nat) _",
+      "solution": "let report := MaybeTwo; Prod (report Nat) (report Bool)",
+      "outro": "The two Builds use the same rule, but the result types differ: one can hold two numbers and the other can hold two Bools. Neither Build makes the readings themselves."
     },
     {
       "id": "TwoDeep",
       "title": "Two deep",
       "kind": "def",
-      "intro": "`F` is a type operator you know nothing about. The output is an operator that uses `F` on a type and then uses `F` again on what comes out.",
+      "intro": "An optional reading can itself be optional: an absent report (`none`) is different from a report that says its reading is missing (`some none`). The incoming `F` could be `Option` or another type operator. A Blueprint gives the new operator a Type input to work from.",
       "statement": "(F : Type → Type) : Type → Type",
       "showNames": ["F"],
       "allows": { "constants": [], "match": false, "self": false, "blueprint": true, "build": true, "lambda": true },
       "solution": "fun α => F (F α)",
-      "outro": "With `Option` as `F`, your operator makes an option that holds an option. You used a function twice before, and here the function works on types."
+      "outro": "The first Build gives a type that the second Build can take as input. For `Option` and `Nat`, those types are `Option Nat` and then `Option (Option Nat)`; for `MaybeTwo` and `Nat`, each reading of the outer pair is itself an optional pair."
     }
   ],
   "scenes": [
     {
       "id": "maybe",
-      "before": "with_default",
+      "before": "shape_reply",
       "beats": [
         {
           "id": "b1",
-          "text": "In a `Unit ⊕ Nat`, only the right side holds a number. An `Option Nat` holds one number or nothing and has blocks that say which: “some” puts a number into it.",
-          "board": { "statement": ": Option Nat", "term": "Option.some 3", "play": "run", "values": {} }
+          "text": "When no shape was ready, `Unit ⊕ Shape` sent `unit` on the left as a stand-in. The right side held the shape when there was one."
         },
         {
           "id": "b2",
-          "text": "A “none” block makes an empty option, one that holds nothing.",
-          "board": { "statement": ": Option Nat", "term": "Option.none", "play": "run", "values": {} }
+          "text": "`Option Shape` says directly what a reply can hold: one shape or no shape. The “none” block makes the empty reply without a stand-in.",
+          "board": {
+            "statement": ": Option Shape × Option Shape",
+            "term": "Prod.mk Option.none (Option.some Shape.square)",
+            "focus": ["Option.none"],
+            "values": {}
+          }
         },
         {
           "id": "b3",
-          "text": "A Match on such a value has two cases. The “some” case hands you the number, and the “none” case has nothing to hand you.",
+          "text": "The “some” block makes the other kind of reply. It takes the square and sends `some square`, also of type `Option Shape`.",
           "board": {
-            "statement": "(o : Option Nat) : Nat",
-            "term": "match o with\n  | Option.none => _\n  | Option.some a => _"
+            "statement": ": Option Shape × Option Shape",
+            "term": "Prod.mk Option.none (Option.some Shape.square)",
+            "focus": ["Option.some", "Shape.square"],
+            "values": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "read_option",
+      "before": "with_default",
+      "title": "Reading or no reading",
+      "beats": [
+        {
+          "id": "present",
+          "text": "A Match on `Option Nat` can open a reading if one arrives. With `some 2` at its input, the `some` case has a `Nat` port that gives `2`.",
+          "board": {
+            "statement": "(d : Nat) (o : Option Nat) : Nat",
+            "term": "match o with | Option.none => _ | Option.some reading => reading",
+            "focus": ["o", "reading"],
+            "values": { "d": "7", "o": "Option.some 2" }
+          }
+        },
+        {
+          "id": "absent",
+          "text": "With `none` at the same input, the `none` case has no reading to give. The display still needs a `Nat`.",
+          "board": {
+            "statement": "(d : Nat) (o : Option Nat) : Nat",
+            "term": "match o with | Option.none => _ | Option.some reading => reading",
+            "focus": ["o", "output"],
+            "values": { "d": "7", "o": "Option.none" }
           }
         }
       ]
@@ -104,20 +164,43 @@
     {
       "id": "type_blocks",
       "before": "MaybePair",
-      "title": "Blocks that make types",
+      "title": "One absence or two",
       "beats": [
         {
           "id": "b1",
-          "text": "Each option so far came with its type already made. A pair that may be missing needs a type nobody has made for you."
+          "text": "Both inputs show a count of `3` and an inspection result of `true`. On the left one `some` holds the entire pair; on the right each reading has its own `some`.",
+          "board": {
+            "statement": "(report : Option (Nat × Bool)) (readings : Option Nat × Option Bool) : Option (Nat × Bool) × (Option Nat × Option Bool)",
+            "term": "Prod.mk report readings",
+            "focus": ["report", "readings"],
+            "values": {
+              "report": "Option.some (Prod.mk 3 Bool.true)",
+              "readings": "Prod.mk (Option.some 3) (Option.some Bool.true)"
+            }
+          },
+          "bubble": { "text": "Two ways to carry a report", "ports": ["report", "readings"] }
+        },
+        {
+          "id": "partial",
+          "text": "When the inspection is missing, the right input can still carry `(some 3, none)`. The left input has no place for `3` by itself, so the whole report is `none`.",
+          "board": {
+            "statement": "(report : Option (Nat × Bool)) (readings : Option Nat × Option Bool) : Option (Nat × Bool) × (Option Nat × Option Bool)",
+            "term": "Prod.mk report readings",
+            "focus": ["report", "readings"],
+            "values": { "report": "Option.none", "readings": "Prod.mk (Option.some 3) Option.none" }
+          },
+          "bubble": { "text": "Two ways to carry a report", "ports": ["report", "readings"] }
         },
         {
           "id": "b2",
-          "text": "Here the board itself makes a type. The `Option` block takes the type `Nat` and makes the type `Option Nat`.",
-          "board": { "statement": ": Type", "term": "Option Nat" }
+          "text": "On the next board the result is a type, not a reading or a report. Here the block `Option` takes `Nat`, the type, rather than a number like `3`, and gives back the type `Option Nat`.",
+          "board": { "statement": ": Type", "term": "Option Nat", "focus": ["Nat", "Option", "output"] },
+          "bubble": { "text": "This port takes a type", "ports": ["output"] }
         },
         {
           "id": "b3",
-          "text": "No values run on such a board: you pipe types into each other, and the output takes the one you made."
+          "text": "Here a pipe at a port labeled `Type` carries a type on the {canvasLevel:0} itself. There’s no Layers control in this topic: these types are what the board makes, not annotations to pipe on a higher layer.",
+          "bubble": { "text": "This port takes a type", "ports": ["output"] }
         }
       ]
     }

@@ -35,20 +35,10 @@ def reverse (α : Type) (xs : List α) : List α :=
 def single (α : Type) (x : α) : Tree α :=
   Tree.node (Tree.leaf (α := α)) x (Tree.leaf (α := α))
 
-def top_or (d : Nat) (t : Tree Nat) : Nat :=
-  match t with
-  | Tree.leaf => d
-  | Tree.node _ x _ => x
-
 def mirror (α : Type) (t : Tree α) : Tree α :=
   match t with
   | Tree.leaf => Tree.leaf
   | Tree.node l x r => Tree.node (mirror α r) x (mirror α l)
-
-def total (t : Tree Nat) : Nat :=
-  match t with
-  | Tree.leaf => Nat.zero
-  | Tree.node l x r => total l + x + total r
 
 def flatten (α : Type) (t : Tree α) : List α :=
   match t with

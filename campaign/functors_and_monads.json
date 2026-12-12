@@ -1,208 +1,337 @@
 {
   "id": "FunctorsAndMonads",
   "title": "Functors and monads",
-  "intro": "A step takes a value and gives the next result. Here you chain steps that can fail, steps that give many results and steps that pass a count along.",
+  "intro": "Some steps can fail. Others branch into several results or pass a count along. The next step needs a different kind of connection in each case.",
   "needs": ["Products", "TypeOperators", "ListsAndTrees"],
   "layers": false,
   "types": [
     { "name": "State", "signature": "(α : Type) : Type", "fields": { "run": "Nat → α × Nat" } }
   ],
+  "zones": {
+    "map": { "Option": "option_map" },
+    "bind": { "Option": "and_then", "List": "for_each", "State": "pass_count" }
+  },
   "levels": [
     {
       "id": "option_map",
-      "title": "An optional change",
-      "intro": "The function takes a number, but the option may be empty, so the function cannot take the option itself.",
+      "title": "Change what’s inside",
+      "intro": "The first example doubles 3. The function gives a plain number, but the output still has to be an option.",
       "kind": "def",
-      "statement": "(f : Nat → Nat) (o : Option Nat) : Option Nat",
+      "statement": "(α β : Type) (o : Option α) (f : α → β) : Option β",
       "allows": { "constants": ["Option.none", "Option.some"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
+      "start": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some _",
       "solution": "match o with\n  | Option.none => Option.none\n  | Option.some a => Option.some (f a)",
-      "values": [{ "f": "fun x => x + x", "o": "Option.some 3" }, { "f": "fun x => x + x", "o": "Option.none" }],
-      "leanNote": "Lean calls this `Option.map`. A type with a `map` like this is called a functor.",
-      "start": "match o with\n  | Option.none => Option.none\n  | Option.some a => _"
+      "values": [
+        { "α": "Nat", "β": "Nat", "o": "Option.some 3", "f": "fun x => x + x" },
+        {
+          "α": "Nat",
+          "β": "Bool",
+          "o": "Option.some 3",
+          "f": "fun x => match x with | Nat.zero => Bool.true | Nat.succ _ => Bool.false"
+        },
+        { "α": "Nat", "β": "Nat", "o": "Option.none", "f": "fun x => x + x" }
+      ],
+      "exampleLabels": ["Nat → Nat: some 3, double", "Nat → Bool: some 3, is zero?", "Nat → Nat: none, double"],
+      "outro": "The new value goes back inside an option, even if it has a different type, like the `Bool` in the second example. Option and List are functors: both let you map a function over the values inside.",
+      "leanNote": "Lean calls this `Option.map`. A functor supports this kind of mapping."
     },
     {
       "id": "and_then",
-      "title": "And then",
+      "title": "An optional step",
+      "intro": "This time the function can fail, so its result is already an option. `some 0` reaches the function and can fail there; `none` never reaches it.",
       "kind": "def",
-      "intro": "When the option is empty, the Match returns an empty option. When it holds a value, the step itself returns an option, so its result needs no “some” block.",
       "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
       "allows": { "constants": ["Option.none"], "match": true, "self": false, "blueprint": false, "build": true, "lambda": false },
       "start": "match box with\n  | Option.none => Option.none\n  | Option.some x => _",
       "solution": "match box with\n  | Option.none => Option.none\n  | Option.some x => f x",
-      "outro": "Your board is now a block, “and then”, in the Blocks panel. It takes an option and a step to run on what the option holds.",
-      "leanNote": "This is `bind` for options, which Lean calls `Option.bind`. A type with `bind`, and `pure` to hand back a plain value, is called a monad."
+      "values": [
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "box": "Option.some 3",
+          "f": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k"
+        },
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "box": "Option.some 0",
+          "f": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k"
+        },
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "box": "Option.none",
+          "f": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k"
+        }
+      ],
+      "exampleLabels": [
+        "Nat option: step back from some 3",
+        "Nat option: step back from some 0",
+        "Nat option: step back from none"
+      ],
+      "outro": "The option from the function goes straight to the output. There’s no second layer of wrapping. That’s the operation called bind.",
+      "leanNote": "Lean calls this `Option.bind`."
     },
     {
       "id": "three_steps",
-      "title": "Three steps",
-      "intro": "“and then” takes an option and a step, and runs the step only if the option holds a number; otherwise it hands on an empty option. The one on the board uses the step a second time.",
+      "title": "Three steps back",
+      "intro": "The board already tries the step twice. Bind zone in Blocks places a block with a blueprint already attached. The block takes an option; the blueprint takes the value inside it and returns the next whole option.",
       "kind": "def",
       "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
-      "allows": { "constants": ["and_then"], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false },
-      "highlights": ["and_then"],
-      "start": { "detached": "and_then _ _ (step n) step" },
-      "solution": "and_then _ _ (and_then _ _ (step n) step) step",
-      "outro": "After the first empty option, every later “and then” hands it on without running the step."
+      "allows": { "constants": [], "match": false, "self": false, "blueprint": false, "build": true, "lambda": false, "bind": true },
+      "highlights": ["bind"],
+      "start": { "detached": "and_then _ _ (step n) (fun x => step x)" },
+      "solution": "and_then _ _ (and_then _ _ (step n) (fun x => step x)) (fun y => step y)",
+      "values": [
+        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "2" },
+        { "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k", "n": "3" }
+      ],
+      "exampleLabels": ["Step back from 2", "Step back from 3"],
+      "outro": "From 2, the third step gets 0 and fails. From 3, it gets 1 and succeeds with `some 0`. Bind runs the next step only when there’s a value for it."
     },
     {
-      "id": "add_maybe",
-      "title": "Sum, if any",
-      "intro": "A step can be a blueprint: the number in the option arrives at the blueprint’s input.",
+      "id": "pair_maybe",
+      "title": "Pair, if present",
+      "intro": "Map zone in Blocks comes with a blueprint, just like Bind zone. Map opens the second option and wraps the plain pair made inside. That pair needs the first number from Bind’s blueprint and the second from Map’s.",
       "kind": "def",
-      "statement": "(a b : Option Nat) : Option Nat",
-      "allows": { "constants": ["and_then", "Option.some", "Nat.add"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "start": "and_then _ _ a (fun x => and_then _ _ b (fun y => Option.some _))",
-      "solution": "and_then _ _ a (fun x => and_then _ _ b (fun y => Option.some (x + y)))",
-      "values": [{ "a": "Option.some 2", "b": "Option.some 5" }, { "a": "Option.some 4", "b": "Option.none" }],
-      "outro": "If either option is empty, so is the result. The inner blueprint stands inside the outer one, so it can use both numbers."
+      "statement": "(a b : Option Nat) : Option (Nat × Nat)",
+      "showNames": ["a", "b"],
+      "allows": { "constants": ["Prod.mk"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "bind": true, "map": true },
+      "highlights": ["map"],
+      "start": "and_then _ _ a (fun x => _)",
+      "solution": "and_then _ _ a (fun x => option_map _ _ b (fun y => Prod.mk x y))",
+      "values": [
+        { "a": "Option.some 2", "b": "Option.some 5" },
+        { "a": "Option.some 4", "b": "Option.none" },
+        { "a": "Option.none", "b": "Option.some 5" }
+      ],
+      "outro": "Map’s blueprint uses one number from the enclosing blueprint and one from its own input. Making their pair can’t fail, so Map puts it in an option. That whole option is the result of Bind’s blueprint."
+    },
+    {
+      "id": "all_or_nothing",
+      "title": "All or nothing",
+      "intro": "Each value in the input list may fail to give a result. Even when the input is empty, the output has to distinguish a successful list from failure.",
+      "kind": "def",
+      "statement": "(α β : Type) (step : α → Option β) (xs : List α) : Option (List β)",
+      "allows": { "constants": ["Option.some", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false, "bind": true, "map": true },
+      "start": "match xs with\n  | List.nil => _\n  | List.cons h t => and_then _ _ (step h) (fun y => _)",
+      "solution": "match xs with\n  | List.nil => Option.some List.nil\n  | List.cons h t =>\n    and_then _ _ (step h) (fun y => option_map _ _ (all_or_nothing α β step t) (fun ys => List.cons y ys))",
+      "values": [
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k",
+          "xs": "List.cons 3 (List.cons 0 List.nil)"
+        },
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k",
+          "xs": "List.nil"
+        },
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k",
+          "xs": "List.cons 3 (List.cons 1 List.nil)"
+        }
+      ],
+      "exampleLabels": ["Nat list: step back on [3, 0]", "Nat list: step back on []", "Nat list: step back on [3, 1]"],
+      "outro": "`none` means the list couldn’t be made. `some []` means it was made successfully and had no entries."
     },
     {
       "id": "for_each",
-      "title": "For each",
-      "intro": "“join” makes one list from two, with the values of the first in front.",
+      "title": "Join the results",
+      "intro": "The Build already makes the first value’s list of results. This board supplies a built-in `join`. Like the one from Lists and trees, it puts its first list before its second.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β",
       "allows": { "constants": ["List.nil", "List.append"], "match": true, "self": true, "blueprint": false, "build": true, "lambda": false },
-      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.append _ (for_each α β t f)",
+      "start": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.append (f h) _",
       "solution": "match xs with\n  | List.nil => List.nil\n  | List.cons h t => List.append (f h) (for_each α β t f)",
-      "outro": "Your board is now a block, “for each”, in the Blocks panel. Its step can give several values for one, or none.",
-      "leanNote": "This is `bind` for lists, which Lean calls `List.flatMap`."
+      "values": [
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "xs": "List.cons 2 (List.cons 0 (List.cons 5 List.nil))",
+          "f": "fun x => match x with | Nat.zero => List.nil | Nat.succ k => List.cons x (List.cons k List.nil)"
+        },
+        { "α": "Nat", "β": "Nat", "xs": "List.nil", "f": "fun x => List.cons x List.nil" }
+      ],
+      "exampleLabels": ["Nat list: expand [2, 0, 5]", "Nat list: expand []"],
+      "outro": "An empty list from the step contributes nothing; the other results still come through. The lists join in the order of the original values.",
+      "leanNote": "This is list bind, which Lean calls `List.flatMap`. The supplied `join` is Lean’s `List.append`."
     },
     {
       "id": "all_pairs",
       "title": "Every pair",
-      "intro": "A step for “for each” has to give a list, even when it makes only one pair.",
+      "intro": "The zip board stopped at the shorter list; this board needs every combination, even when the lengths differ. Bind zone (List) in Blocks takes a list. Its blueprint takes one value at a time; the block joins the lists it gets back.",
       "kind": "def",
       "statement": "(α β : Type) (xs : List α) (ys : List β) : List (α × β)",
-      "allows": { "constants": ["for_each", "Prod.mk", "List.cons", "List.nil"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
-      "highlights": ["for_each"],
+      "showNames": ["xs", "ys"],
+      "allows": { "constants": ["Prod.mk", "List.cons", "List.nil"], "match": false, "self": false, "blueprint": false, "build": false, "lambda": false, "bind": true },
+      "start": "for_each _ _ xs (fun x => _)",
       "solution": "for_each _ _ xs (fun x => for_each _ _ ys (fun y => List.cons (Prod.mk x y) List.nil))",
-      "outro": "The inner blueprint runs once for every value of the second list, and all of that happens again for every value of the first."
+      "values": [
+        {
+          "α": "Nat",
+          "β": "Nat",
+          "xs": "List.cons 1 (List.cons 5 List.nil)",
+          "ys": "List.cons 2 (List.cons 3 (List.cons 4 List.nil))"
+        },
+        { "α": "Nat", "β": "Nat", "xs": "List.cons 1 List.nil", "ys": "List.nil" }
+      ],
+      "exampleLabels": ["Nat lists: [1, 5] and [2, 3, 4]", "Nat lists: [1] and []"],
+      "outro": "Each pair starts as a one-entry list. The inner Bind collects all the pairs for one first value; the outer Bind joins those groups together."
     },
     {
       "id": "tick",
-      "title": "Tick",
-      "intro": "The count arrives at the blueprint’s input. The pair’s first value is the reading, and its second is the new count.",
+      "title": "One tick",
+      "intro": "The `state` block holds a blueprint for later. The starting count enters that blueprint when it runs. The pair keeps the reading apart from the count to pass on.",
       "kind": "def",
       "statement": ": State Nat",
       "allows": { "constants": ["State.mk", "Prod.mk", "Nat.succ"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
       "start": "State.mk (fun n => Prod.mk _ _)",
       "solution": "State.mk (fun n => Prod.mk n (Nat.succ n))",
-      "outro": "The pair keeps the reading apart from the new count, and whatever runs next counts from the new one."
+      "outro": "A tick from 4 would report 4 and pass on 5. The blueprint can do that from any starting count."
     },
     {
       "id": "two_readings",
-      "title": "Two readings",
-      "intro": "“run” takes a `State` value and a count, and uses the value’s function on that count. “tick” gives one reading from the input count and another from the new count. The result pairs those readings in order.",
+      "title": "Read again",
+      "intro": "In the first example, the meter’s first reading is 8, but the next count is 5. The `run` block takes a `State` and a count; the Match separates the two numbers it gives back.",
       "kind": "def",
-      "statement": "(n : Nat) : Nat × Nat",
-      "allows": { "constants": ["tick", "State.run", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
+      "statement": "(meter : State Nat) (n : Nat) : Nat × Nat",
+      "allows": { "constants": ["State.run", "Prod.mk"], "match": true, "self": false, "blueprint": false, "build": false, "lambda": false },
       "highlights": ["State.run"],
-      "start": "match State.run tick n with\n  | Prod.mk a m => _",
-      "solution": "match State.run tick n with\n  | Prod.mk a m => match State.run tick m with\n    | Prod.mk b _ => Prod.mk a b",
-      "values": [{ "n": "4" }, { "n": "0" }]
+      "start": "match State.run meter n with\n  | Prod.mk a m => _",
+      "solution": "match State.run meter n with\n  | Prod.mk a m => match State.run meter m with\n    | Prod.mk b _ => Prod.mk a b",
+      "values": [
+        { "meter": "State.mk (fun s => Prod.mk (s + s) (Nat.succ s))", "n": "4" },
+        { "meter": "State.mk (fun s => Prod.mk (Nat.succ s) (s + s))", "n": "3" }
+      ],
+      "exampleLabels": ["Start at 4: read double, count up one", "Start at 3: read one more, double the count"],
+      "outro": "From 4, the output is `(8, 10)`: the second run starts from 5. Starting it from 4 again would give `(8, 8)`."
     },
     {
       "id": "pass_count",
-      "title": "State and then",
-      "intro": "Running the first `State` gives a value and a new count. The function makes the next `State` from that value.",
+      "title": "Pass the count",
+      "intro": "The first run sends its value to Build, which makes the next `State`. Which count goes into the next run?",
       "kind": "def",
       "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
       "allows": { "constants": ["State.mk", "State.run"], "match": true, "self": false, "blueprint": true, "build": true, "lambda": true },
       "start": "State.mk (fun s => match State.run first s with | Prod.mk x next => State.run (f x) _)",
       "solution": "State.mk (fun s =>\n  match State.run first s with\n  | Prod.mk x next => State.run (f x) next)",
-      "outro": "Your board is now a block, “state and then”, in the Blocks panel. Each `State` counts on from where the one before it stopped.",
-      "leanNote": "`State` with this operation is known as the state monad."
+      "outro": "The step gets the first value. The next run gets the updated count. Those two handoffs make bind for `State`."
     },
     {
       "id": "count_twice",
-      "title": "Two ticks",
-      "intro": "“state and then” feeds its step only the value, and looks after the count itself. “state” can make a `State` that hands back any value and leaves the count as it was.",
+      "title": "Keep both readings",
+      "intro": "Both ticks are already attached to Bind zones. In Bind zone (State), the blueprint gets the reading and the block passes on the count separately. The inner blueprint still needs a `State` that reports the pair without taking another tick.",
       "kind": "def",
       "statement": ": State (Nat × Nat)",
-      "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true },
+      "allows": { "constants": ["tick", "State.mk", "Prod.mk"], "match": false, "self": false, "blueprint": true, "build": false, "lambda": true, "bind": true },
       "highlights": ["State.mk"],
       "start": "pass_count _ _ tick (fun before => pass_count _ _ tick (fun after => _))",
       "solution": "pass_count _ _ tick (fun before =>\n  pass_count _ _ tick (fun after =>\n    State.mk (fun n => Prod.mk (Prod.mk before after) n)))",
-      "outro": "Your function hands back the readings 0 and 1 when the count starts at 0, and leaves the count at 2.",
-      "leanNote": "Handing back a value and leaving the state alone is `pure` for the state monad."
-    },
-    {
-      "id": "all_or_nothing",
-      "title": "All or nothing",
-      "intro": "The step runs on every value of the list. The result holds the list of results only if every step succeeds, and is an empty option if any one fails.",
-      "kind": "def",
-      "statement": "(α β : Type) (step : α → Option β) (xs : List α) : Option (List β)",
-      "allows": { "constants": ["and_then", "Option.some", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": true, "build": true, "lambda": true },
-      "solution": "match xs with\n  | List.nil => Option.some List.nil\n  | List.cons h t =>\n    and_then _ _ (step h) (fun y => and_then _ _ (all_or_nothing α β step t) (fun ys => Option.some (List.cons y ys)))"
+      "outro": "From count 4 the readings are 4 and 5, and the final count is 6. Returning the readings takes no extra tick.",
+      "leanNote": "Handing back a value without changing the state is `pure` for `State`. Together with bind, it makes `State` a monad."
     },
     {
       "id": "number_all",
-      "title": "Numbering",
-      "intro": "The output pairs each list value with a number of its own, counting up from the front of the list.",
+      "title": "Number the list",
+      "intro": "The supplied tick gives the head its number. Self gives a `State` for the whole tail, which Bind zone (State) in Blocks can run from the updated count. Putting the finished list together takes no extra tick.",
       "kind": "def",
       "statement": "(α : Type) (xs : List α) : State (List (Nat × α))",
-      "allows": { "constants": ["tick", "pass_count", "State.mk", "Prod.mk", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": true },
+      "allows": { "constants": ["tick", "State.mk", "Prod.mk", "List.nil", "List.cons"], "match": true, "self": true, "blueprint": true, "build": false, "lambda": true, "bind": true },
       "start": "match xs with\n  | List.nil => State.mk (fun s => Prod.mk List.nil s)\n  | List.cons h t => pass_count _ _ tick (fun n => _)",
-      "solution": "match xs with\n  | List.nil => State.mk (fun s => Prod.mk List.nil s)\n  | List.cons h t =>\n    pass_count _ _ tick (fun n =>\n      pass_count _ _ (number_all α t) (fun rest => State.mk (fun s => Prod.mk (List.cons (Prod.mk n h) rest) s)))"
+      "solution": "match xs with\n  | List.nil => State.mk (fun s => Prod.mk List.nil s)\n  | List.cons h t =>\n    pass_count _ _ tick (fun n =>\n      pass_count _ _ (number_all α t) (fun rest => State.mk (fun s => Prod.mk (List.cons (Prod.mk n h) rest) s)))",
+      "values": [{ "α": "Nat", "xs": "List.cons 7 (List.cons 2 List.nil)" }, { "α": "Nat", "xs": "List.nil" }],
+      "exampleLabels": ["Nat list: [7, 2]", "Nat list: []"],
+      "outro": "Starting from 4, `[7, 2]` gives `[(4, 7), (5, 2)]` and leaves the count at 6. An empty list leaves it at 4."
     }
   ],
   "scenes": [
     {
       "id": "opening",
       "before": "and_then",
+      "title": "Two kinds of step",
       "beats": [
         {
           "id": "twice",
-          "text": "Here the step counts one back, as in “Step back”. From 1 its first use gives 0 and its second finds no number before 0, so the result is an empty option.",
+          "text": "Both steps start from 3. Doubling gives the number 6 and needs `some` to put it in an option; stepping back gives `some 2` directly.",
           "board": {
-            "statement": "(step : Nat → Option Nat) (n : Nat) : Option Nat",
-            "term": "match step n with\n  | Option.none => Option.none\n  | Option.some k => step k",
+            "statement": "(n : Nat) (double : Nat → Nat) (back : Nat → Option Nat) : Option Nat × Option Nat",
+            "term": "Prod.mk (Option.some (double n)) (back n)",
             "values": {
-              "step": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k",
-              "n": "1"
-            }
+              "n": "3",
+              "double": "fun x => x + x",
+              "back": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k"
+            },
+            "play": "run"
           }
         },
         {
           "id": "b1",
-          "text": "A step that can fail hands back an `Option`, so before the next step, a Match has to check that there is a number to use."
+          "text": "At 0, doubling still gives a number, so its result is `some 0`. Stepping back has no answer, so it gives `none`.",
+          "board": {
+            "statement": "(n : Nat) (double : Nat → Nat) (back : Nat → Option Nat) : Option Nat × Option Nat",
+            "term": "Prod.mk (Option.some (double n)) (back n)",
+            "values": {
+              "n": "0",
+              "double": "fun x => x + x",
+              "back": "fun x => match x with | Nat.zero => Option.none | Nat.succ k => Option.some k"
+            },
+            "play": "run"
+          }
         },
         {
           "id": "b2",
-          "text": "The first result here is an `Option Nat`, but the same check works on any `Option α`. If the option holds an `α`, the next step takes that value and returns an `Option β`."
+          "text": "The right-hand Build already gives an option. Wrapping that result again would turn even `none` into a present value: `some none`."
         }
-      ],
-      "title": "A step that can fail"
+      ]
     },
     {
       "id": "several",
       "before": "for_each",
-      "title": "Several results",
+      "title": "Zero or two results",
       "beats": [
         {
           "id": "b1",
-          "text": "A step can also give a whole list of results. Here it gives each number twice, so from 7 it makes `[7, 7]`.",
+          "text": "This step gives a number and its predecessor if there is one, and no results at 0. For the inputs 2 and 0, the Builds give `[2, 1]` and `[]`.",
           "board": {
-            "statement": ": List Nat",
-            "term": "let copies := fun x => List.cons x (List.cons x List.nil); copies 7",
-            "values": {}
+            "statement": "(a b : Nat) (f : Nat → List Nat) : List Nat",
+            "term": "List.append (f a) (f b)",
+            "values": {
+              "a": "2",
+              "b": "0",
+              "f": "fun x => match x with | Nat.zero => List.nil | Nat.succ k => List.cons x (List.cons k List.nil)"
+            },
+            "play": "run"
           }
         },
         {
           "id": "b2",
-          "text": "The step takes one number, not a list. On a whole list, the same step runs on each number, and the resulting lists join into one."
+          "text": "With inputs 2 and 5, the lists `[2, 1]` and `[5, 4]` both contribute. The first list goes in front, so `join` gives `[2, 1, 5, 4]`.",
+          "board": {
+            "statement": "(a b : Nat) (f : Nat → List Nat) : List Nat",
+            "term": "List.append (f a) (f b)",
+            "values": {
+              "a": "2",
+              "b": "5",
+              "f": "fun x => match x with | Nat.zero => List.nil | Nat.succ k => List.cons x (List.cons k List.nil)"
+            },
+            "play": "run"
+          }
         }
       ]
     },
     {
       "id": "many",
       "before": "all_pairs",
-      "title": "Once for each value",
+      "title": "Groups in order",
       "beats": [
         {
           "id": "b1",
-          "text": "“for each” runs its step once for each value of a list and joins the lists that come out, in order. Here the step makes each number and the one after it, so `[1, 5]` becomes `[1, 2, 5, 6]`.",
+          "text": "The step gives each number and the one after it. The block from the last board runs it on 1 and 5 and joins the two lists, giving `[1, 2, 5, 6]`.",
           "board": {
             "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
             "term": "for_each _ _ xs f",
@@ -212,6 +341,10 @@
             },
             "play": "run"
           }
+        },
+        {
+          "id": "b2",
+          "text": "Each input can make a whole group. If the step also has a list to work through, one input can make a group of pairs."
         }
       ]
     },
@@ -222,8 +355,44 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Numbering things takes a count that each step reads and passes on. In a `State Nat`, the “run” field holds a function that takes the count and hands back a number together with the new count.",
-          "board": { "statement": "(s : State Nat) (n : Nat) : Nat × Nat", "term": "State.run s n" }
+          "text": "Numbering a list from 4 means giving the first value 4 and leaving 5 for the next. A `State Nat` holds a function that can report a number and pass on a count.",
+          "board": {
+            "statement": "(s : State Nat) (n : Nat) : Nat × Nat",
+            "term": "State.run s n",
+            "values": { "s": "State.mk (fun c => Prod.mk c (Nat.succ c))", "n": "4" },
+            "play": "run"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "The `run` block takes the starting count. In the result `(4, 5)`, 4 is the reading and 5 is the count that belongs to the next step.",
+          "bubble": { "text": "(reading, next count)", "ports": ["output"] }
+        }
+      ]
+    },
+    {
+      "id": "handoff",
+      "before": "count_twice",
+      "title": "Two handoffs",
+      "beats": [
+        {
+          "id": "b1",
+          "text": "Starting from 3, the first run gives a reading of 6 and a new count of 4. The next step adds the reading to the new count and doubles the count, giving `(10, 8)`.",
+          "board": {
+            "statement": "(first : State Nat) (f : Nat → State Nat) (n : Nat) : Nat × Nat",
+            "term": "State.run (pass_count _ _ first f) n",
+            "values": {
+              "first": "State.mk (fun c => Prod.mk (c + c) (Nat.succ c))",
+              "f": "fun x => State.mk (fun c => Prod.mk (x + c) (c + c))",
+              "n": "3"
+            },
+            "play": "run"
+          }
+        },
+        {
+          "id": "b2",
+          "text": "If the next run got the original count, 3, it would give `(9, 6)` instead. The reading picks the next step; the count tells it where to start.",
+          "bubble": { "text": "(reading, final count)", "ports": ["output"] }
         }
       ]
     },
@@ -234,24 +403,50 @@
       "beats": [
         {
           "id": "b1",
-          "text": "Each of your three blocks runs a step on what came before. “and then” takes an option and a step, and runs the step only if the option holds a value.",
+          "text": "With options, the absence of a value skips the next step. This step would go from 3 to `some 4`, but the input is `none`.",
           "board": {
-            "statement": "(α β : Type) (box : Option α) (f : α → Option β) : Option β",
-            "term": "and_then _ _ box f"
+            "statement": "(box : Option Nat) (f : Nat → Option Nat) : Option Nat",
+            "term": "and_then _ _ box f",
+            "values": { "box": "Option.none", "f": "fun x => Option.some (Nat.succ x)" },
+            "play": "run"
           }
         },
         {
           "id": "b2",
-          "text": "“for each” runs its step on every value of a list and joins the results.",
-          "board": { "statement": "(α β : Type) (xs : List α) (f : α → List β) : List β", "term": "for_each _ _ xs f" }
+          "text": "With lists, every value can open up more results. Here 0 contributes nothing, but 3 still contributes `[3, 2]`.",
+          "board": {
+            "statement": "(xs : List Nat) (f : Nat → List Nat) : List Nat",
+            "term": "for_each _ _ xs f",
+            "values": {
+              "xs": "List.cons 0 (List.cons 3 List.nil)",
+              "f": "fun x => match x with | Nat.zero => List.nil | Nat.succ k => List.cons x (List.cons k List.nil)"
+            },
+            "play": "run"
+          }
         },
         {
           "id": "b3",
-          "text": "“state and then” runs its step on the value of a `State`, and hands the count from the first `State` to the next.",
+          "text": "With `State`, the next step uses the updated count. The same chain numbers both values and returns the count for a third: 6.",
           "board": {
-            "statement": "(α β : Type) (first : State α) (f : α → State β) : State β",
-            "term": "pass_count _ _ first f"
+            "statement": "(xs : List Nat) (n : Nat) : List (Nat × Nat) × Nat",
+            "term": "State.run (number_all _ xs) n",
+            "values": { "xs": "List.cons 7 (List.cons 2 List.nil)", "n": "4" },
+            "play": "run"
           }
+        },
+        {
+          "id": "empty",
+          "text": "With an empty list, no count gets used. Starting from 4 still leaves 4 for whatever runs next.",
+          "board": {
+            "statement": "(xs : List Nat) (n : Nat) : List (Nat × Nat) × Nat",
+            "term": "State.run (number_all _ xs) n",
+            "values": { "xs": "List.nil", "n": "4" },
+            "play": "run"
+          }
+        },
+        {
+          "id": "b4",
+          "text": "Option, List and State are monads: each has a way to chain steps with Bind and a way to return a plain value. Option puts it in `some`, List puts it in a one-entry list, and State reports it without changing the count."
         }
       ]
     }
